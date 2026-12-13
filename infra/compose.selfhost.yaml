@@ -14,7 +14,7 @@
 
 services:
   db:
-    image: postgres:18.6-alpine3.23@sha256:885cf05d376c7cf27afef02073e6bdac3841252537f16e244fd1c1e6a7c99fb1
+    image: docker.io/library/postgres:18.6-alpine3.23@sha256:885cf05d376c7cf27afef02073e6bdac3841252537f16e244fd1c1e6a7c99fb1
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -74,7 +74,7 @@ services:
 
   # Antivirus ClamAV (~1,5 Go RAM) — activé via --profile clamav (obligatoire en production, optionnel en local/VM)
   clamav:
-    image: clamav/clamav:1.5.4@sha256:ebec5bc138401b36ae987caa1a3fa3c3b2a21ed3d51f0bfa5852825e663e67b0
+    image: docker.io/clamav/clamav:1.5.4@sha256:ebec5bc138401b36ae987caa1a3fa3c3b2a21ed3d51f0bfa5852825e663e67b0
     profiles: ["clamav"]
     restart: unless-stopped
     security_opt:
@@ -130,7 +130,7 @@ services:
 
   # Reverse proxy HTTPS automatique (activé via --profile caddy)
   caddy:
-    image: caddy:2.11.7-alpine@sha256:d8542f48d34a9cf4e4c11a478865229840e87e4c96ea3f439101f31a5d35f75f
+    image: docker.io/library/caddy:2.11.7-alpine@sha256:d8542f48d34a9cf4e4c11a478865229840e87e4c96ea3f439101f31a5d35f75f
     profiles: ["caddy"]
     restart: unless-stopped
     read_only: true

@@ -11,6 +11,8 @@
 # Usage :
 #   ./install.sh                       Assistant interactif (auto ou manuel)
 #   ./install.sh --manual              Mode manuel guidé
+#   ./install.sh --upgrade             Met à jour Toron sans redéployer (backup + pull + build + migrations)
+#   ./install.sh --backup              Sauvegarde PostgreSQL compressée dans backups/
 #   ./install.sh --create-bootstrap    Crée le compte admin temporaire (mot de passe unique)
 #   ./install.sh --revoke-bootstrap    Révoque/supprime l'admin temporaire
 #   ./install.sh --status              Vérifie l'état de l'instance et des comptes
@@ -27,6 +29,7 @@ MANUAL_GUIDE="${SCRIPT_DIR}/DEPLOY_MANUAL.md"
 K8S_SECRET_LOCAL="${SCRIPT_DIR}/infra/k8s/02-secret.local.yaml"
 K8S_LOCAL_DIR="${SCRIPT_DIR}/infra/k8s/.local"
 PODMAN_POD_LOCAL="${SCRIPT_DIR}/infra/podman/toron-pod.local.yaml"
+BACKUP_DIR="${SCRIPT_DIR}/backups"
 
 if [ -t 1 ]; then
   C_BOLD='\033[1m'
@@ -53,11 +56,18 @@ Toron — Installateur auto-hébergé (Docker Compose / Podman / Kubernetes)
 Usage :
   ./install.sh                              Assistant interactif complet
   ./install.sh --manual                     Mode manuel guidé (génère configs + DEPLOY_MANUAL.md)
-  ./install.sh --create-bootstrap [--email <addr>] [--force]
+  ./install.sh --upgrade [--target <moteur>] [--no-pull] [--no-backup]
+                                            Met à jour Toron sans redéployer (raccourci : ./upgrade.sh)
+  ./install.sh --backup  [--target <moteur>] [--output <fichier.sql.gz>]
+                                            Sauvegarde PostgreSQL compressée (chmod 600)
+  ./install.sh --create-bootstrap [--target <moteur>] [--email <addr>] [--force]
                                             Crée un compte administrateur temporaire
-  ./install.sh --revoke-bootstrap [--force] Révoque et supprime le compte admin temporaire
-  ./install.sh --status                     Affiche l'état de l'instance et des comptes
+  ./install.sh --revoke-bootstrap [--target <moteur>] [--force]
+                                            Révoque et supprime le compte admin temporaire
+  ./install.sh --status  [--target <moteur>] Affiche l'état de l'instance et des comptes
   ./install.sh --help                       Affiche cette aide
+
+Moteurs acceptés pour --target : docker, podman, podman-pod, k8s (auto-détecté par défaut).
 EOF
 }
 
@@ -451,30 +461,74 @@ load_env_file() {
   set +a
 }
 
-run_admin_cli() {
-  local subcmd="$1"
-  shift
-  load_env_file
+COMPOSE_PROFILES=()
 
-  # 1. Kubernetes actif avec déploiement toron-worker
+build_compose_profiles() {
+  COMPOSE_PROFILES=()
+  [ "${TORON_PROXY_MODE:-}" = "caddy" ] && COMPOSE_PROFILES+=(--profile caddy)
+  [ "${TORON_SMTP_ENABLED:-false}" = "true" ] && COMPOSE_PROFILES+=(--profile smtp)
+  [ "${TORON_CLAMAV_ENABLED:-true}" = "true" ] && COMPOSE_PROFILES+=(--profile clamav)
+}
+
+detect_active_deployment() {
+  local requested="${1:-${TORON_CLI_TARGET:-}}"
+  if [ -n "$requested" ]; then
+    case "$requested" in
+      docker|podman|podman-pod|k8s)
+        printf "%s" "$requested"
+        return 0
+        ;;
+      *)
+        err "Moteur invalide : ${requested} (valeurs attendues : docker, podman, podman-pod, k8s)."
+        return 1
+        ;;
+    esac
+  fi
+
+  if [ -f "$ENV_FILE" ]; then
+    local saved_target=""
+    saved_target="$(awk -F= '/^TORON_TARGET=/ {print $2; exit}' "$ENV_FILE" | tr -d '\r"'"'"' ')"
+    case "$saved_target" in
+      docker|podman|podman-pod|k8s)
+        printf "%s" "$saved_target"
+        return 0
+        ;;
+    esac
+  fi
+
   local kcmd=""
   if kcmd="$(kubectl_bin 2>/dev/null)" && $kcmd -n toron get deploy toron-worker >/dev/null 2>&1; then
-    # shellcheck disable=SC2086
-    $kcmd -n toron exec deploy/toron-worker -- node packages/db/src/admin-cli.ts "$subcmd" "$@"
-    return $?
+    printf "k8s"
+    return 0
   fi
 
-  # 2. Pod Podman natif actif
   if command -v podman >/dev/null 2>&1 && podman pod exists toron >/dev/null 2>&1; then
-    podman exec toron-worker node packages/db/src/admin-cli.ts "$subcmd" "$@"
-    return $?
+    printf "podman-pod"
+    return 0
   fi
 
-  # 3. Docker Compose / Podman Compose
-  local compose_cmd=""
-  if compose_cmd="$(detect_compose_cmd auto)"; then
+  local ccmd=""
+  if ccmd="$(detect_compose_cmd docker 2>/dev/null)" && $ccmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" ps -q db 2>/dev/null | grep -q .; then
+    printf "docker"
+    return 0
+  fi
+
+  if ccmd="$(detect_compose_cmd podman 2>/dev/null)" && $ccmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" ps -q db 2>/dev/null | grep -q .; then
+    printf "podman"
+    return 0
+  fi
+
+  return 1
+}
+
+run_compose_admin_cli() {
+  local compose_cmd="$1"
+  local subcmd="$2"
+  shift 2
+
+  if $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" ps -q worker 2>/dev/null | grep -q .; then
     # shellcheck disable=SC2086
-    $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" run --rm \
+    $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T \
       -e DATABASE_URL_ADMIN="${DATABASE_URL_ADMIN:-}" \
       -e DATABASE_URL_AUTH="${DATABASE_URL_AUTH:-}" \
       -e PUBLIC_BASE_URL="${PUBLIC_BASE_URL:-}" \
@@ -483,14 +537,340 @@ run_admin_cli() {
     return $?
   fi
 
-  # 4. Node local
+  # shellcheck disable=SC2086
+  $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" run --rm \
+    -e DATABASE_URL_ADMIN="${DATABASE_URL_ADMIN:-}" \
+    -e DATABASE_URL_AUTH="${DATABASE_URL_AUTH:-}" \
+    -e PUBLIC_BASE_URL="${PUBLIC_BASE_URL:-}" \
+    -e TORON_BOOTSTRAP_EMAIL="${TORON_BOOTSTRAP_EMAIL:-}" \
+    worker node packages/db/src/admin-cli.ts "$subcmd" "$@"
+}
+
+run_admin_cli() {
+  local subcmd="$1"
+  shift
+  local target_opt="${TORON_CLI_TARGET:-}"
+  local passthrough=()
+  while [ "$#" -gt 0 ]; do
+    if [ "$1" = "--target" ] && [ "$#" -ge 2 ]; then
+      target_opt="$2"
+      shift 2
+    else
+      passthrough+=("$1")
+      shift
+    fi
+  done
+
+  load_env_file
+
+  local active_target=""
+  if active_target="$(detect_active_deployment "$target_opt" 2>/dev/null)"; then
+    case "$active_target" in
+      k8s)
+        local kcmd=""
+        if kcmd="$(kubectl_bin 2>/dev/null)" && $kcmd -n toron get deploy toron-worker >/dev/null 2>&1; then
+          # shellcheck disable=SC2086
+          $kcmd -n toron exec deploy/toron-worker -- node packages/db/src/admin-cli.ts "$subcmd" "${passthrough[@]}"
+          return $?
+        fi
+        err "Moteur cible 'k8s' mais le déploiement toron-worker est introuvable dans le namespace 'toron'."
+        return 1
+        ;;
+      podman-pod)
+        if command -v podman >/dev/null 2>&1 && podman pod exists toron >/dev/null 2>&1; then
+          podman exec toron-worker node packages/db/src/admin-cli.ts "$subcmd" "${passthrough[@]}"
+          return $?
+        fi
+        err "Moteur cible 'podman-pod' mais le pod 'toron' n'est pas actif."
+        return 1
+        ;;
+      docker|podman)
+        local compose_cmd=""
+        if compose_cmd="$(detect_compose_cmd "$active_target")"; then
+          run_compose_admin_cli "$compose_cmd" "$subcmd" "${passthrough[@]}"
+          return $?
+        fi
+        err "Commande '${active_target} compose' introuvable."
+        return 1
+        ;;
+    esac
+  fi
+
+  # Fallback Node local si aucun orchestrateur actif
   if command -v node >/dev/null 2>&1; then
-    (cd "$SCRIPT_DIR" && node packages/db/src/admin-cli.ts "$subcmd" "$@")
+    (cd "$SCRIPT_DIR" && node packages/db/src/admin-cli.ts "$subcmd" "${passthrough[@]}")
     return $?
   fi
 
-  err "Aucun moteur (docker compose, podman, kubectl ou node) disponible pour exécuter admin-cli.ts."
+  err "Aucun moteur actif (docker compose, podman, kubectl ou node) détecté pour exécuter admin-cli.ts."
   exit 1
+}
+
+cmd_backup() {
+  local target_opt=""
+  local out_file=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --target)
+        [ "$#" -ge 2 ] || { err "Option --target requiert une valeur."; exit 1; }
+        target_opt="$2"
+        shift 2
+        ;;
+      --output|-o)
+        [ "$#" -ge 2 ] || { err "Option $1 requiert un chemin de fichier."; exit 1; }
+        out_file="$2"
+        shift 2
+        ;;
+      *)
+        err "Option inconnue pour --backup : $1"
+        exit 1
+        ;;
+    esac
+  done
+
+  load_env_file
+  local active_target=""
+  if ! active_target="$(detect_active_deployment "$target_opt")"; then
+    err "Impossible de détecter le moteur déployé. Précisez --target <docker|podman|podman-pod|k8s>."
+    exit 1
+  fi
+
+  mkdir -p "$BACKUP_DIR"
+  chmod 700 "$BACKUP_DIR"
+  if [ -z "$out_file" ]; then
+    out_file="${BACKUP_DIR}/toron-${active_target}-$(date -u '+%Y%m%d-%H%M%S').sql.gz"
+  fi
+
+  local pg_user="${POSTGRES_USER:-toron_admin}"
+  info "Sauvegarde PostgreSQL (${active_target}) vers ${out_file}..."
+
+  case "$active_target" in
+    k8s)
+      local kcmd=""
+      kcmd="$(kubectl_bin)" || { err "kubectl introuvable."; exit 1; }
+      # shellcheck disable=SC2086
+      $kcmd -n toron exec statefulset/toron-db -- pg_dump -U "$pg_user" -d toron --clean --if-exists | gzip -c > "$out_file"
+      ;;
+    podman-pod)
+      podman exec toron-db pg_dump -U "$pg_user" -d toron --clean --if-exists | gzip -c > "$out_file"
+      ;;
+    docker|podman)
+      local compose_cmd=""
+      compose_cmd="$(detect_compose_cmd "$active_target")" || { err "'${active_target} compose' introuvable."; exit 1; }
+      # shellcheck disable=SC2086
+      $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T db pg_dump -U "$pg_user" -d toron --clean --if-exists | gzip -c > "$out_file"
+      ;;
+  esac
+
+  chmod 600 "$out_file"
+  if [ ! -s "$out_file" ] || ! gzip -t "$out_file" >/dev/null 2>&1; then
+    err "La sauvegarde générée semble vide ou corrompue : ${out_file}"
+    rm -f "$out_file"
+    exit 1
+  fi
+
+  local size_h
+  size_h="$(du -h "$out_file" | awk '{print $1}')"
+  ok "Sauvegarde vérifiée : ${out_file} (${size_h}, chmod 600)."
+}
+
+cmd_upgrade() {
+  local target_opt=""
+  local do_pull="true"
+  local do_backup="true"
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --target)
+        [ "$#" -ge 2 ] || { err "Option --target requiert une valeur."; exit 1; }
+        target_opt="$2"
+        shift 2
+        ;;
+      --no-pull)
+        do_pull="false"
+        shift
+        ;;
+      --no-backup)
+        do_backup="false"
+        shift
+        ;;
+      -h|--help)
+        usage
+        exit 0
+        ;;
+      *)
+        err "Option inconnue pour --upgrade : $1"
+        exit 1
+        ;;
+    esac
+  done
+
+  load_env_file
+  local active_target=""
+  if ! active_target="$(detect_active_deployment "$target_opt")"; then
+    err "Aucune instance Toron active détectée. Précisez --target <docker|podman|podman-pod|k8s>."
+    exit 1
+  fi
+
+  section "Mise à jour Toron sans redéploiement (${active_target})"
+  info "Instance : ${PUBLIC_BASE_URL:-inconnue} · Moteur : ${active_target}"
+  info "Vos volumes PostgreSQL, secrets (infra/.env.selfhost) et comptes sont conservés."
+
+  # 1/4 : Sauvegarde automatique avant mise à jour
+  if [ "$do_backup" = "true" ]; then
+    info "1/4 · Sauvegarde préventive de la base PostgreSQL..."
+    cmd_backup --target "$active_target"
+  else
+    info "1/4 · Sauvegarde ignorée (--no-backup)."
+  fi
+
+  # 2/4 : Mise à jour des sources Git
+  if [ "$do_pull" = "true" ]; then
+    if command -v git >/dev/null 2>&1 && git -C "$SCRIPT_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+      if [ -n "$(git -C "$SCRIPT_DIR" status --porcelain --untracked-files=no)" ]; then
+        warn "2/4 · Modifications locales non commitées détectées : 'git pull' ignoré (mise à jour depuis le code local)."
+      else
+        local old_rev new_rev
+        old_rev="$(git -C "$SCRIPT_DIR" rev-parse --short HEAD)"
+        info "2/4 · Récupération des dernières mises à jour (git pull --ff-only)..."
+        git -C "$SCRIPT_DIR" pull --ff-only
+        new_rev="$(git -C "$SCRIPT_DIR" rev-parse --short HEAD)"
+        if [ "$old_rev" = "$new_rev" ]; then
+          ok "Code déjà à jour (${new_rev})."
+        else
+          ok "Code mis à jour : ${old_rev} -> ${new_rev}."
+        fi
+      fi
+    else
+      info "2/4 · Dépôt Git non détecté : reconstruction depuis les fichiers locaux."
+    fi
+  else
+    info "2/4 · Mise à jour Git ignorée (--no-pull)."
+  fi
+
+  # 3/4 : Reconstruction des images, migrations idempotentes et redémarrage
+  info "3/4 · Reconstruction des images applicatives et application des migrations..."
+  case "$active_target" in
+    k8s)
+      local kcmd=""
+      kcmd="$(kubectl_bin)" || { err "kubectl introuvable."; exit 1; }
+
+      local build_engine=""
+      if command -v docker >/dev/null 2>&1; then
+        build_engine="$(docker_bin)"
+      elif command -v podman >/dev/null 2>&1; then
+        build_engine="podman"
+      else
+        err "Ni docker ni podman n'est installé pour reconstruire les images."
+        exit 1
+      fi
+
+      local web_img="toron-web:local"
+      local worker_img="toron-worker:local"
+      local pull_policy="Never"
+
+      # shellcheck disable=SC2086
+      (cd "$SCRIPT_DIR" && $build_engine build -f infra/web.Dockerfile -t "$web_img" .)
+      # shellcheck disable=SC2086
+      (cd "$SCRIPT_DIR" && $build_engine build -f infra/worker.Dockerfile -t "$worker_img" .)
+
+      if command -v k3s >/dev/null 2>&1; then
+        info "Import des nouvelles images dans containerd (k3s)..."
+        # shellcheck disable=SC2086
+        $build_engine save "$web_img" | run_as_root k3s ctr images import -
+        # shellcheck disable=SC2086
+        $build_engine save "$worker_img" | run_as_root k3s ctr images import -
+      else
+        pull_policy="IfNotPresent"
+      fi
+
+      if [ ! -f "${K8S_LOCAL_DIR}/init-job.yaml" ]; then
+        write_k8s_local_files "$web_img" "$worker_img" "$pull_policy"
+      fi
+
+      info "Application des migrations SQL et référentiels (idempotent)..."
+      # shellcheck disable=SC2086
+      $kcmd -n toron delete job toron-init-db --ignore-not-found >/dev/null 2>&1 || true
+      # shellcheck disable=SC2086
+      $kcmd apply -f "${K8S_LOCAL_DIR}/init-job.yaml"
+      # shellcheck disable=SC2086
+      if ! $kcmd -n toron wait --for=condition=complete job/toron-init-db --timeout=180s; then
+        err "Les migrations ont échoué. Logs :"
+        # shellcheck disable=SC2086
+        $kcmd -n toron logs job/toron-init-db --tail=60 || true
+        exit 1
+      fi
+      # shellcheck disable=SC2086
+      $kcmd -n toron logs job/toron-init-db || true
+
+      info "Redémarrage progressif de toron-worker et toron-web (base PostgreSQL non interrompue)..."
+      # shellcheck disable=SC2086
+      $kcmd -n toron rollout restart deploy/toron-worker deploy/toron-web
+      if $kcmd -n toron get deploy toron-mail >/dev/null 2>&1; then
+        # shellcheck disable=SC2086
+        $kcmd -n toron rollout restart deploy/toron-mail
+      fi
+      # shellcheck disable=SC2086
+      $kcmd -n toron rollout status deploy/toron-worker --timeout=180s
+      # shellcheck disable=SC2086
+      $kcmd -n toron rollout status deploy/toron-web --timeout=180s
+      ;;
+
+    docker|podman)
+      local compose_cmd=""
+      compose_cmd="$(detect_compose_cmd "$active_target")" || { err "'${active_target} compose' introuvable."; exit 1; }
+      build_compose_profiles
+      local app_services=(web worker)
+      [ "${TORON_SMTP_ENABLED:-false}" = "true" ] && app_services+=(mail)
+
+      # shellcheck disable=SC2086
+      $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "${COMPOSE_PROFILES[@]}" build "${app_services[@]}"
+
+      info "Redémarrage du worker et exécution des migrations SQL..."
+      # shellcheck disable=SC2086
+      $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "${COMPOSE_PROFILES[@]}" up -d --no-deps worker
+      sleep 2
+      TORON_CLI_TARGET="$active_target" run_admin_cli init
+
+      info "Redémarrage de l'application web (base PostgreSQL non interrompue)..."
+      local web_services=(web)
+      [ "${TORON_SMTP_ENABLED:-false}" = "true" ] && web_services+=(mail)
+      # shellcheck disable=SC2086
+      $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "${COMPOSE_PROFILES[@]}" up -d --no-deps "${web_services[@]}"
+
+      if command -v curl >/dev/null 2>&1; then
+        local check_port="${TORON_PORT:-3000}"
+        info "Vérification HTTP sur http://127.0.0.1:${check_port}/connexion..."
+        for _ in $(seq 1 30); do
+          if curl -fsS -o /dev/null "http://127.0.0.1:${check_port}/connexion" 2>/dev/null; then
+            break
+          fi
+          sleep 2
+        done
+      fi
+      ;;
+
+    podman-pod)
+      (cd "$SCRIPT_DIR" && podman build -f infra/web.Dockerfile -t localhost/toron-web:local .)
+      (cd "$SCRIPT_DIR" && podman build -f infra/worker.Dockerfile -t localhost/toron-worker:local .)
+      write_podman_local_pod
+      info "Mise à jour du pod Podman (volume PostgreSQL toron-pgdata conservé)..."
+      podman kube play --replace "$PODMAN_POD_LOCAL"
+
+      info "Attente de PostgreSQL..."
+      for _ in $(seq 1 30); do
+        if podman exec toron-db pg_isready -U "${POSTGRES_USER:-toron_admin}" -d toron >/dev/null 2>&1; then
+          break
+        fi
+        sleep 2
+      done
+      podman exec toron-worker node packages/db/src/admin-cli.ts init
+      ;;
+  esac
+
+  # 4/4 : Vérification finale
+  info "4/4 · Vérification de l'état de l'instance..."
+  TORON_CLI_TARGET="$active_target" run_admin_cli status
+  ok "Mise à jour terminée avec succès (${active_target}) !"
 }
 
 write_env_file() {
@@ -511,6 +891,8 @@ write_env_file() {
   local db_host="${15:-db}"
   local clamav_enabled="${16:-true}"
   local clamav_host="${17:-clamav}"
+  local target_engine="${18:-docker}"
+  local proxy_mode_val="${19:-http}"
 
   local pg_admin_pw app_pw auth_pw mail_pw auth_secret outbox_key
   pg_admin_pw="$(gen_db_pw)"
@@ -533,6 +915,8 @@ write_env_file() {
 # Généré par ./install.sh le $(date -u '+%Y-%m-%dT%H:%M:%SZ')
 # NE JAMAIS COMMITER CE FICHIER (droits 600, ignoré par .gitignore).
 
+TORON_TARGET=${target_engine}
+TORON_PROXY_MODE=${proxy_mode_val}
 TORON_ENV=${toron_env}
 TORON_DOMAIN=${domain}
 TORON_BIND_HOST=${bind_host}
@@ -945,6 +1329,21 @@ EOF
 )
   fi
 
+  local clamav_block=""
+  local clamav_vol_block=""
+  if [ "${TORON_CLAMAV_ENABLED:-true}" = "true" ]; then
+    clamav_block=$(cat <<'EOF'
+    - name: clamav
+      image: docker.io/clamav/clamav:1.5.4@sha256:ebec5bc138401b36ae987caa1a3fa3c3b2a21ed3d51f0bfa5852825e663e67b0
+      volumeMounts:
+        - { name: clamav-db, mountPath: /var/lib/clamav }
+      securityContext:
+        allowPrivilegeEscalation: false
+EOF
+)
+    clamav_vol_block='    - { name: clamav-db, persistentVolumeClaim: { claimName: toron-clamav } }'
+  fi
+
   cat > "$PODMAN_POD_LOCAL" <<EOF
 # Pod Podman local généré par ./install.sh — NE JAMAIS COMMITER (chmod 600).
 apiVersion: v1
@@ -968,14 +1367,7 @@ spec:
         - { name: initdb, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
       securityContext:
         allowPrivilegeEscalation: false
-
-    - name: clamav
-      image: docker.io/clamav/clamav:1.5.4@sha256:ebec5bc138401b36ae987caa1a3fa3c3b2a21ed3d51f0bfa5852825e663e67b0
-      volumeMounts:
-        - { name: clamav-db, mountPath: /var/lib/clamav }
-      securityContext:
-        allowPrivilegeEscalation: false
-
+${clamav_block}
     - name: web
       image: localhost/toron-web:local
       ports:
@@ -991,7 +1383,7 @@ spec:
         - { name: BETTER_AUTH_SECRET, value: "${BETTER_AUTH_SECRET}" }
         - { name: BETTER_AUTH_URL, value: "${PUBLIC_BASE_URL}" }
         - { name: MAIL_OUTBOX_KEY, value: "${MAIL_OUTBOX_KEY}" }
-        - { name: CLAMAV_URL, value: "tcp://127.0.0.1:3310" }
+        - { name: CLAMAV_URL, value: "${CLAMAV_URL:-tcp://127.0.0.1:3310}" }
       securityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true
@@ -1013,7 +1405,7 @@ spec:
 ${mail_block}
   volumes:
     - { name: pgdata, persistentVolumeClaim: { claimName: toron-pgdata } }
-    - { name: clamav-db, persistentVolumeClaim: { claimName: toron-clamav } }
+${clamav_vol_block}
     - { name: initdb, hostPath: { path: "${SCRIPT_DIR}/infra/selfhost/initdb", type: Directory } }
     - { name: web-tmp, emptyDir: {} }
     - { name: web-cache, emptyDir: {} }
@@ -1142,10 +1534,10 @@ deploy_compose_auto() {
   $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "${extra_args[@]}" up -d --build
 
   info "Initialisation du schéma PostgreSQL et des référentiels intégrés..."
-  run_admin_cli init
+  TORON_CLI_TARGET="$target" run_admin_cli init
 
   info "Création du compte administrateur temporaire..."
-  run_admin_cli create-bootstrap --email "$bootstrap_email"
+  TORON_CLI_TARGET="$target" run_admin_cli create-bootstrap --email "$bootstrap_email"
 
   ok "Toron est déployé et prêt sur : ${public_url}"
   info "Après avoir invité votre vrai Propriétaire, supprimez l'admin temporaire via le bandeau UI ou : ./install.sh --revoke-bootstrap"
@@ -1506,13 +1898,13 @@ wizard() {
     warn "Un fichier ${ENV_FILE} existe déjà."
     if ask_yes_no "Écraser ${ENV_FILE} et régénérer les secrets ?" "n"; then
       write_env_file "$toron_env" "$domain" "$bind_host" "$port" "$public_url" "$allow_signup" \
-        "$smtp_enabled" "$smtp_host" "$smtp_port" "$smtp_tls" "$smtp_user" "$smtp_pass" "$mail_from" "$bootstrap_email" "$db_host" "$clamav_enabled" "$clamav_host"
+        "$smtp_enabled" "$smtp_host" "$smtp_port" "$smtp_tls" "$smtp_user" "$smtp_pass" "$mail_from" "$bootstrap_email" "$db_host" "$clamav_enabled" "$clamav_host" "$target" "$proxy_mode"
     else
       info "Conservation du fichier ${ENV_FILE} existant."
     fi
   else
     write_env_file "$toron_env" "$domain" "$bind_host" "$port" "$public_url" "$allow_signup" \
-      "$smtp_enabled" "$smtp_host" "$smtp_port" "$smtp_tls" "$smtp_user" "$smtp_pass" "$mail_from" "$bootstrap_email" "$db_host" "$clamav_enabled" "$clamav_host"
+      "$smtp_enabled" "$smtp_host" "$smtp_port" "$smtp_tls" "$smtp_user" "$smtp_pass" "$mail_from" "$bootstrap_email" "$db_host" "$clamav_enabled" "$clamav_host" "$target" "$proxy_mode"
   fi
 
   write_proxy_snippet "$proxy_mode" "$domain" "$port"
@@ -1543,6 +1935,14 @@ main() {
     --manual)
       wizard "manual"
       ;;
+    --upgrade)
+      shift
+      cmd_upgrade "$@"
+      ;;
+    --backup)
+      shift
+      cmd_backup "$@"
+      ;;
     --create-bootstrap)
       shift
       run_admin_cli create-bootstrap "$@"
@@ -1552,7 +1952,8 @@ main() {
       run_admin_cli revoke-bootstrap "$@"
       ;;
     --status)
-      run_admin_cli status
+      shift
+      run_admin_cli status "$@"
       ;;
     -h|--help)
       usage

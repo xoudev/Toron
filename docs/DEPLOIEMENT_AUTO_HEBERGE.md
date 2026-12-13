@@ -61,7 +61,31 @@ Par sécurité, aucune base de production ne contient d'identifiant par défaut.
 
 ---
 
-## 3. Déploiement manuel (sans lancer l'assistant automatique)
+## 3. Mise à jour sans redéploiement (`./upgrade.sh`) et sauvegardes
+
+Pour appliquer une nouvelle version de Toron sans toucher à vos données, volumes PostgreSQL ni secrets :
+
+```bash
+./upgrade.sh
+```
+
+Ce raccourci exécute `./install.sh --upgrade` qui détecte automatiquement votre moteur actif (`docker`, `podman`, `podman-pod` ou `k8s`) et réalise les 4 étapes suivantes :
+1. **Sauvegarde préventive** : dump compressé (`pg_dump | gzip`) dans `backups/toron-<moteur>-YYYYMMDD-HHMMSS.sql.gz` (`chmod 600`), vérifié avec `gzip -t`.
+2. **Mise à jour du code** : `git pull --ff-only` (ignoré proprement si vous passez `--no-pull` ou avez des modifications locales).
+3. **Reconstruction et migrations idempotentes** : reconstruit `web` et `worker`, exécute uniquement les nouvelles migrations SQL (`admin-cli.ts init`) et redémarre les conteneurs applicatifs sans toucher à PostgreSQL.
+4. **Contrôle final** : affiche l'état des comptes et organisations (`./install.sh --status`).
+
+Pour déclencher une sauvegarde manuelle à tout moment (ou l'automatiser dans un cron) :
+
+```bash
+./install.sh --backup
+```
+
+Options utiles : `--target <docker|podman|podman-pod|k8s>`, `--no-pull`, `--no-backup`.
+
+---
+
+## 4. Déploiement manuel (sans lancer l'assistant automatique)
 
 ### A. Docker Compose ou Podman Compose
 

@@ -8,11 +8,11 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 const isDev = process.env.NODE_ENV === 'development';
 
-function buildCsp(nonce: string): string {
+function buildCsp(nonce: string, isHttps: boolean): string {
   // 'strict-dynamic' : les scripts chargés par un script noncé héritent de la
   // confiance — pas de liste d'hôtes à maintenir. 'unsafe-inline' n'est gardé
   // que pour les STYLES (attributs style=), pas pour les scripts.
-  return [
+  const directives = [
     `default-src 'self'`,
     `base-uri 'self'`,
     `object-src 'none'`,
@@ -23,8 +23,12 @@ function buildCsp(nonce: string): string {
     `img-src 'self' data: blob:`,
     `font-src 'self'`,
     `connect-src 'self'`,
-    `upgrade-insecure-requests`,
-  ].join('; ');
+  ];
+  // N'activer upgrade-insecure-requests qu'en HTTPS : sur une IP LAN/intranet
+  // en HTTP, cette directive force le navigateur à réécrire /_next/static/* en
+  // https://, ce qui bloque tout le CSS et le JS.
+  if (isHttps) directives.push('upgrade-insecure-requests');
+  return directives.join('; ');
 }
 
 // ── Rate limiting en mémoire borné (fenêtre fixe) ───────────────────────
@@ -134,7 +138,11 @@ export function proxy(req: NextRequest): NextResponse {
   const bytes = new Uint8Array(16);
   crypto.getRandomValues(bytes);
   const nonce = btoa(String.fromCharCode(...bytes));
-  const csp = buildCsp(nonce);
+  const isHttps =
+    req.nextUrl.protocol === 'https:' ||
+    req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() === 'https' ||
+    (process.env.BETTER_AUTH_URL ?? '').startsWith('https://');
+  const csp = buildCsp(nonce, isHttps);
 
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set('x-nonce', nonce);

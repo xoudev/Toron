@@ -16,6 +16,8 @@ dist/
 !.env.example
 !.env.*.example
 infra/k8s/02-secret.local.yaml
+infra/k8s/.local/
+infra/podman/*.local.yaml
 infra/selfhost/proxies/*.local.*
 DEPLOY_MANUAL.md
 

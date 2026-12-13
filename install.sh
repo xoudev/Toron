@@ -2,13 +2,15 @@
 # ============================================================================
 # Toron — Installateur & assistant de déploiement auto-hébergé
 # ============================================================================
-# Déploie Toron sur votre propre infrastructure (Docker Compose, Podman ou
-# Kubernetes) en mode automatique OU manuel guidé, sans aucun compte par défaut.
-# Vérifie les prérequis système et propose de les installer s'ils manquent.
+# Déploie Toron de bout en bout sur votre propre infrastructure :
+#   - Mode Automatique : installe les prérequis manquants (avec confirmation),
+#     génère les secrets, déploie Docker Compose / Podman / Kubernetes,
+#     initialise la base + référentiels et crée le compte admin temporaire.
+#   - Mode Manuel guidé : génère les fichiers et le guide pas-à-pas sans rien lancer.
 #
 # Usage :
 #   ./install.sh                       Assistant interactif (auto ou manuel)
-#   ./install.sh --manual              Mode manuel guidé (génère configs + guide)
+#   ./install.sh --manual              Mode manuel guidé
 #   ./install.sh --create-bootstrap    Crée le compte admin temporaire (mot de passe unique)
 #   ./install.sh --revoke-bootstrap    Révoque/supprime l'admin temporaire
 #   ./install.sh --status              Vérifie l'état de l'instance et des comptes
@@ -23,8 +25,9 @@ ENV_FILE="${SCRIPT_DIR}/infra/.env.selfhost"
 COMPOSE_FILE="${SCRIPT_DIR}/infra/compose.selfhost.yaml"
 MANUAL_GUIDE="${SCRIPT_DIR}/DEPLOY_MANUAL.md"
 K8S_SECRET_LOCAL="${SCRIPT_DIR}/infra/k8s/02-secret.local.yaml"
+K8S_LOCAL_DIR="${SCRIPT_DIR}/infra/k8s/.local"
+PODMAN_POD_LOCAL="${SCRIPT_DIR}/infra/podman/toron-pod.local.yaml"
 
-# Couleurs ANSI (désactivées si pas de TTY)
 if [ -t 1 ]; then
   C_BOLD='\033[1m'
   C_VOLT='\033[38;5;190m'
@@ -68,11 +71,10 @@ gen_hex() {
 }
 
 gen_db_pw() {
-  # Alphanumérique hexadécimal (32 car., 128 bits d'entropie) : sûr dans les URLs PostgreSQL.
   gen_hex 16
 }
 
-# ── Helpers de saisie interactive (sans sous-shell : le prompt s'affiche toujours) ──
+# ── Helpers de saisie interactive (sans sous-shell) ────────────────────────
 
 ask() {
   local _var="$1"
@@ -198,20 +200,42 @@ install_system_packages() {
       run_as_root apt-get update
       run_as_root apt-get install -y "$@"
       ;;
-    dnf)
-      run_as_root dnf install -y "$@"
-      ;;
-    yum)
-      run_as_root yum install -y "$@"
-      ;;
-    apk)
-      run_as_root apk add --no-cache "$@"
-      ;;
+    dnf) run_as_root dnf install -y "$@" ;;
+    yum) run_as_root yum install -y "$@" ;;
+    apk) run_as_root apk add --no-cache "$@" ;;
     *)
       err "Gestionnaire de paquets non reconnu (apt/dnf/yum/apk). Installez manuellement : $*"
       return 1
       ;;
   esac
+}
+
+docker_bin() {
+  if docker info >/dev/null 2>&1; then
+    printf "docker"
+  else
+    printf "sudo docker"
+  fi
+}
+
+kubectl_bin() {
+  if command -v kubectl >/dev/null 2>&1 && kubectl cluster-info >/dev/null 2>&1; then
+    printf "kubectl"
+    return 0
+  fi
+  if command -v k3s >/dev/null 2>&1; then
+    if [ "$(id -u)" -eq 0 ]; then
+      printf "k3s kubectl"
+    else
+      printf "sudo k3s kubectl"
+    fi
+    return 0
+  fi
+  if command -v kubectl >/dev/null 2>&1; then
+    printf "kubectl"
+    return 0
+  fi
+  return 1
 }
 
 ensure_docker_installed() {
@@ -232,7 +256,6 @@ ensure_docker_installed() {
     apt)
       info "Installation de Docker et Docker Compose via apt..."
       run_as_root apt-get update
-      # Ubuntu 24.04+ / Debian 12+ fournissent docker.io + docker-compose-v2
       if apt-cache show docker-compose-v2 >/dev/null 2>&1; then
         run_as_root apt-get install -y docker.io docker-compose-v2
       else
@@ -248,7 +271,7 @@ ensure_docker_installed() {
       install_system_packages apk docker docker-cli-compose
       ;;
     *)
-      err "Impossible d'installer Docker automatiquement sur ce système. Suivez https://docs.docker.com/engine/install/"
+      err "Impossible d'installer Docker automatiquement. Suivez https://docs.docker.com/engine/install/"
       return 1
       ;;
   esac
@@ -258,7 +281,6 @@ ensure_docker_installed() {
   fi
   if [ "$(id -u)" -ne 0 ] && [ -n "${USER:-}" ] && getent group docker >/dev/null 2>&1; then
     run_as_root usermod -aG docker "$USER" || true
-    info "Utilisateur '${USER}' ajouté au groupe docker (effectif à la prochaine session ; sudo sera utilisé automatiquement pour cette installation)."
   fi
   ok "Docker et Docker Compose installés."
   return 0
@@ -288,25 +310,11 @@ ensure_podman_installed() {
   local pm
   pm="$(detect_pkg_manager)"
   case "$pm" in
-    apt)
-      if [ "$need_compose" = "yes" ]; then
-        install_system_packages apt podman podman-compose
-      else
-        install_system_packages apt podman
-      fi
-      ;;
-    dnf|yum)
+    apt|dnf|yum|apk)
       if [ "$need_compose" = "yes" ]; then
         install_system_packages "$pm" podman podman-compose
       else
         install_system_packages "$pm" podman
-      fi
-      ;;
-    apk)
-      if [ "$need_compose" = "yes" ]; then
-        install_system_packages apk podman podman-compose
-      else
-        install_system_packages apk podman
       fi
       ;;
     *)
@@ -318,38 +326,52 @@ ensure_podman_installed() {
   return 0
 }
 
-ensure_kubectl_installed() {
-  if command -v kubectl >/dev/null 2>&1; then
-    ok "kubectl est déjà installé."
-    return 0
+ensure_k8s_ready() {
+  local mode="$1"
+  local kcmd=""
+
+  if kcmd="$(kubectl_bin 2>/dev/null)" && $kcmd cluster-info >/dev/null 2>&1; then
+    ok "Cluster Kubernetes détecté et joignable (${kcmd})."
+  else
+    if [ "$mode" = "manual" ]; then
+      info "Aucun cluster Kubernetes local détecté (mode manuel : les manifests seront générés prêts à appliquer)."
+      return 0
+    fi
+    warn "Aucun cluster Kubernetes joignable n'est détecté sur cette machine."
+    if ask_yes_no "Voulez-vous installer un cluster Kubernetes léger local (k3s) automatiquement ?" "o"; then
+      if ! command -v curl >/dev/null 2>&1; then
+        install_system_packages "$(detect_pkg_manager)" curl
+      fi
+      info "Installation de k3s (cluster Kubernetes léger avec Traefik intégré)..."
+      curl -sfL https://get.k3s.io | run_as_root sh -
+      info "Attente du démarrage du nœud k3s..."
+      for _ in $(seq 1 30); do
+        if run_as_root k3s kubectl get nodes >/dev/null 2>&1; then
+          break
+        fi
+        sleep 2
+      done
+      ok "Cluster k3s prêt."
+    else
+      warn "Aucun cluster Kubernetes disponible : passage en mode manuel guidé."
+      return 1
+    fi
   fi
 
-  warn "kubectl n'est pas installé sur cette machine (nécessaire pour appliquer infra/k8s/ sur votre cluster)."
-  if ! ask_yes_no "Voulez-vous installer kubectl maintenant ?" "n"; then
-    info "Installation de kubectl ignorée (vous pourrez appliquer les manifests générés depuis un autre poste)."
-    return 0
+  # En mode automatique, il faut docker ou podman pour construire les images Toron
+  if [ "$mode" = "auto" ]; then
+    if ! command -v docker >/dev/null 2>&1 && ! command -v podman >/dev/null 2>&1; then
+      warn "Un moteur de build (Docker ou Podman) est nécessaire pour construire les images Toron."
+      ensure_docker_installed || return 1
+    fi
   fi
-
-  if command -v snap >/dev/null 2>&1; then
-    run_as_root snap install kubectl --classic
-    ok "kubectl installé via snap."
-    return 0
-  fi
-  local pm
-  pm="$(detect_pkg_manager)"
-  if [ "$pm" = "apk" ]; then
-    install_system_packages apk kubectl
-    ok "kubectl installé."
-    return 0
-  fi
-  warn "Installez kubectl depuis https://kubernetes.io/docs/tasks/tools/ (non disponible directement dans les dépôts par défaut)."
   return 0
 }
 
 ensure_prerequisites() {
   local target="$1"
+  local mode="$2"
 
-  # Vérification d'openssl (pour des secrets 256 bits)
   if ! command -v openssl >/dev/null 2>&1; then
     warn "openssl n'est pas installé (recommandé pour générer les clés cryptographiques)."
     if ask_yes_no "Voulez-vous installer openssl maintenant ?" "o"; then
@@ -358,18 +380,10 @@ ensure_prerequisites() {
   fi
 
   case "$target" in
-    docker)
-      ensure_docker_installed || return 1
-      ;;
-    podman)
-      ensure_podman_installed "yes" || return 1
-      ;;
-    podman-pod)
-      ensure_podman_installed "no" || return 1
-      ;;
-    k8s)
-      ensure_kubectl_installed || true
-      ;;
+    docker)     ensure_docker_installed || return 1 ;;
+    podman)     ensure_podman_installed "yes" || return 1 ;;
+    podman-pod) ensure_podman_installed "no" || return 1 ;;
+    k8s)        ensure_k8s_ready "$mode" || return 1 ;;
   esac
   return 0
 }
@@ -377,12 +391,8 @@ ensure_prerequisites() {
 detect_compose_cmd() {
   local target="${1:-auto}"
   if [ "$target" = "docker" ]; then
-    if docker compose version >/dev/null 2>&1; then
-      if docker info >/dev/null 2>&1; then
-        printf "docker compose"
-      else
-        printf "sudo docker compose"
-      fi
+    if docker compose version >/dev/null 2>&1 || run_as_root docker compose version >/dev/null 2>&1; then
+      printf "%s compose" "$(docker_bin)"
       return 0
     fi
     return 1
@@ -397,12 +407,8 @@ detect_compose_cmd() {
     fi
     return 1
   fi
-  if docker compose version >/dev/null 2>&1; then
-    if docker info >/dev/null 2>&1; then
-      printf "docker compose"
-    else
-      printf "sudo docker compose"
-    fi
+  if docker compose version >/dev/null 2>&1 || run_as_root docker compose version >/dev/null 2>&1; then
+    printf "%s compose" "$(docker_bin)"
     return 0
   elif podman compose version >/dev/null 2>&1; then
     printf "podman compose"
@@ -431,6 +437,21 @@ run_admin_cli() {
   shift
   load_env_file
 
+  # 1. Kubernetes actif avec déploiement toron-worker
+  local kcmd=""
+  if kcmd="$(kubectl_bin 2>/dev/null)" && $kcmd -n toron get deploy toron-worker >/dev/null 2>&1; then
+    # shellcheck disable=SC2086
+    $kcmd -n toron exec deploy/toron-worker -- node packages/db/src/admin-cli.ts "$subcmd" "$@"
+    return $?
+  fi
+
+  # 2. Pod Podman natif actif
+  if command -v podman >/dev/null 2>&1 && podman pod exists toron >/dev/null 2>&1; then
+    podman exec toron-worker node packages/db/src/admin-cli.ts "$subcmd" "$@"
+    return $?
+  fi
+
+  # 3. Docker Compose / Podman Compose
   local compose_cmd=""
   if compose_cmd="$(detect_compose_cmd auto)"; then
     # shellcheck disable=SC2086
@@ -443,17 +464,13 @@ run_admin_cli() {
     return $?
   fi
 
-  if command -v kubectl >/dev/null 2>&1 && kubectl -n toron get deploy toron-worker >/dev/null 2>&1; then
-    kubectl -n toron exec deploy/toron-worker -- node packages/db/src/admin-cli.ts "$subcmd" "$@"
-    return $?
-  fi
-
+  # 4. Node local
   if command -v node >/dev/null 2>&1; then
     (cd "$SCRIPT_DIR" && node packages/db/src/admin-cli.ts "$subcmd" "$@")
     return $?
   fi
 
-  err "Aucun moteur (docker compose, podman compose, kubectl ou node) disponible pour exécuter admin-cli.ts."
+  err "Aucun moteur (docker compose, podman, kubectl ou node) disponible pour exécuter admin-cli.ts."
   exit 1
 }
 
@@ -530,8 +547,14 @@ EOF
 }
 
 write_k8s_local_files() {
+  local web_image="${1:-toron-web:local}"
+  local worker_image="${2:-toron-worker:local}"
+  local pull_policy="${3:-IfNotPresent}"
   load_env_file
+
+  mkdir -p "$K8S_LOCAL_DIR"
   local k8s_db="toron-db"
+
   cat > "$K8S_SECRET_LOCAL" <<EOF
 # Secret Kubernetes généré localement par ./install.sh — NE JAMAIS COMMITER (ignoré par .gitignore).
 apiVersion: v1
@@ -556,7 +579,302 @@ stringData:
   SMTP_PASS: "${SMTP_PASS}"
 EOF
   chmod 600 "$K8S_SECRET_LOCAL"
-  ok "Secret Kubernetes local généré : ${K8S_SECRET_LOCAL} (chmod 600)."
+
+  cat > "${K8S_LOCAL_DIR}/configmap.yaml" <<EOF
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: toron-config
+  namespace: toron
+data:
+  TORON_ENV: "${TORON_ENV}"
+  ALLOW_PUBLIC_SIGNUP: "${ALLOW_PUBLIC_SIGNUP}"
+  NEXT_TELEMETRY_DISABLED: "1"
+  PUBLIC_BASE_URL: "${PUBLIC_BASE_URL}"
+  BETTER_AUTH_URL: "${PUBLIC_BASE_URL}"
+  CLAMAV_URL: "tcp://toron-clamav:3310"
+  MAIL_TRANSPORT: "smtp"
+  SMTP_HOST: "${SMTP_HOST}"
+  SMTP_PORT: "${SMTP_PORT}"
+  SMTP_TLS: "${SMTP_TLS}"
+  MAIL_FROM: "${MAIL_FROM}"
+  TORON_BOOTSTRAP_EMAIL: "${TORON_BOOTSTRAP_EMAIL}"
+EOF
+
+  cat > "${K8S_LOCAL_DIR}/web.yaml" <<EOF
+apiVersion: v1
+kind: Service
+metadata:
+  name: toron-web
+  namespace: toron
+spec:
+  type: NodePort
+  selector:
+    app: toron-web
+  ports:
+    - port: 80
+      targetPort: 3000
+      nodePort: 30080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: toron-web
+  namespace: toron
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: toron-web
+  template:
+    metadata:
+      labels:
+        app: toron-web
+    spec:
+      containers:
+        - name: web
+          image: ${web_image}
+          imagePullPolicy: ${pull_policy}
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: toron-config
+          env:
+            - name: DATABASE_URL_APP
+              valueFrom: { secretKeyRef: { name: toron-secrets, key: DATABASE_URL_APP } }
+            - name: DATABASE_URL_AUTH
+              valueFrom: { secretKeyRef: { name: toron-secrets, key: DATABASE_URL_AUTH } }
+            - name: BETTER_AUTH_SECRET
+              valueFrom: { secretKeyRef: { name: toron-secrets, key: BETTER_AUTH_SECRET } }
+            - name: MAIL_OUTBOX_KEY
+              valueFrom: { secretKeyRef: { name: toron-secrets, key: MAIL_OUTBOX_KEY } }
+          readinessProbe:
+            httpGet: { path: /connexion, port: 3000 }
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          securityContext:
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: next-cache, mountPath: /app/apps/web/.next/cache }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+        - { name: next-cache, emptyDir: {} }
+EOF
+
+  cat > "${K8S_LOCAL_DIR}/worker.yaml" <<EOF
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: toron-worker
+  namespace: toron
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: toron-worker
+  template:
+    metadata:
+      labels:
+        app: toron-worker
+    spec:
+      containers:
+        - name: worker
+          image: ${worker_image}
+          imagePullPolicy: ${pull_policy}
+          envFrom:
+            - configMapRef:
+                name: toron-config
+          env:
+            - name: DATABASE_URL_APP
+              valueFrom: { secretKeyRef: { name: toron-secrets, key: DATABASE_URL_APP } }
+            - name: DATABASE_URL_AUTH
+              valueFrom: { secretKeyRef: { name: toron-secrets, key: DATABASE_URL_AUTH } }
+            - name: DATABASE_URL_ADMIN
+              valueFrom: { secretKeyRef: { name: toron-secrets, key: DATABASE_URL_ADMIN } }
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+EOF
+
+  if [ "${TORON_SMTP_ENABLED:-false}" = "true" ]; then
+    cat >> "${K8S_LOCAL_DIR}/worker.yaml" <<EOF
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: toron-mail
+  namespace: toron
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: toron-mail
+  template:
+    metadata:
+      labels:
+        app: toron-mail
+    spec:
+      containers:
+        - name: mail
+          image: ${worker_image}
+          imagePullPolicy: ${pull_policy}
+          command: ["node", "workers/src/mail.ts"]
+          envFrom:
+            - configMapRef:
+                name: toron-config
+          env:
+            - name: DATABASE_URL_MAIL
+              valueFrom: { secretKeyRef: { name: toron-secrets, key: DATABASE_URL_MAIL } }
+            - name: MAIL_OUTBOX_KEY
+              valueFrom: { secretKeyRef: { name: toron-secrets, key: MAIL_OUTBOX_KEY } }
+            - name: SMTP_USER
+              valueFrom: { secretKeyRef: { name: toron-secrets, key: SMTP_USER } }
+            - name: SMTP_PASS
+              valueFrom: { secretKeyRef: { name: toron-secrets, key: SMTP_PASS } }
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+EOF
+  fi
+
+  if [ "${TORON_ENV:-local}" = "production" ]; then
+    cat > "${K8S_LOCAL_DIR}/ingress.yaml" <<EOF
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: toron
+  namespace: toron
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/proxy-body-size: "12m"
+spec:
+  tls:
+    - hosts: ["${TORON_DOMAIN}"]
+      secretName: toron-tls
+  rules:
+    - host: "${TORON_DOMAIN}"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: toron-web
+                port: { number: 80 }
+EOF
+  fi
+
+  ok "Manifests Kubernetes locaux générés (${K8S_SECRET_LOCAL} et ${K8S_LOCAL_DIR}/)."
+}
+
+write_podman_local_pod() {
+  load_env_file
+  local mail_block=""
+  if [ "${TORON_SMTP_ENABLED:-false}" = "true" ]; then
+    mail_block=$(cat <<EOF
+    - name: mail
+      image: localhost/toron-worker:local
+      command: ["node", "workers/src/mail.ts"]
+      env:
+        - { name: TORON_ENV, value: "${TORON_ENV}" }
+        - { name: DATABASE_URL_MAIL, value: "${DATABASE_URL_MAIL}" }
+        - { name: MAIL_OUTBOX_KEY, value: "${MAIL_OUTBOX_KEY}" }
+        - { name: MAIL_TRANSPORT, value: "smtp" }
+        - { name: SMTP_HOST, value: "${SMTP_HOST}" }
+        - { name: SMTP_PORT, value: "${SMTP_PORT}" }
+        - { name: SMTP_TLS, value: "${SMTP_TLS}" }
+        - { name: SMTP_USER, value: "${SMTP_USER}" }
+        - { name: SMTP_PASS, value: "${SMTP_PASS}" }
+        - { name: MAIL_FROM, value: "${MAIL_FROM}" }
+        - { name: PUBLIC_BASE_URL, value: "${PUBLIC_BASE_URL}" }
+      securityContext:
+        allowPrivilegeEscalation: false
+EOF
+)
+  fi
+
+  cat > "$PODMAN_POD_LOCAL" <<EOF
+# Pod Podman local généré par ./install.sh — NE JAMAIS COMMITER (chmod 600).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: toron
+spec:
+  restartPolicy: Always
+  containers:
+    - name: db
+      image: docker.io/library/postgres:18.6-alpine3.23@sha256:885cf05d376c7cf27afef02073e6bdac3841252537f16e244fd1c1e6a7c99fb1
+      env:
+        - { name: POSTGRES_DB, value: "toron" }
+        - { name: POSTGRES_USER, value: "${POSTGRES_USER}" }
+        - { name: POSTGRES_PASSWORD, value: "${POSTGRES_PASSWORD}" }
+        - { name: TORON_APP_DB_PASSWORD, value: "${TORON_APP_DB_PASSWORD}" }
+        - { name: TORON_AUTH_DB_PASSWORD, value: "${TORON_AUTH_DB_PASSWORD}" }
+        - { name: TORON_MAIL_DB_PASSWORD, value: "${TORON_MAIL_DB_PASSWORD}" }
+      volumeMounts:
+        - { name: pgdata, mountPath: /var/lib/postgresql }
+        - { name: initdb, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+      securityContext:
+        allowPrivilegeEscalation: false
+
+    - name: clamav
+      image: docker.io/clamav/clamav:1.5.4@sha256:ebec5bc138401b36ae987caa1a3fa3c3b2a21ed3d51f0bfa5852825e663e67b0
+      volumeMounts:
+        - { name: clamav-db, mountPath: /var/lib/clamav }
+      securityContext:
+        allowPrivilegeEscalation: false
+
+    - name: web
+      image: localhost/toron-web:local
+      ports:
+        - containerPort: 3000
+          hostIP: "${TORON_BIND_HOST}"
+          hostPort: ${TORON_PORT}
+      env:
+        - { name: TORON_ENV, value: "${TORON_ENV}" }
+        - { name: ALLOW_PUBLIC_SIGNUP, value: "${ALLOW_PUBLIC_SIGNUP}" }
+        - { name: NEXT_TELEMETRY_DISABLED, value: "1" }
+        - { name: DATABASE_URL_APP, value: "${DATABASE_URL_APP}" }
+        - { name: DATABASE_URL_AUTH, value: "${DATABASE_URL_AUTH}" }
+        - { name: BETTER_AUTH_SECRET, value: "${BETTER_AUTH_SECRET}" }
+        - { name: BETTER_AUTH_URL, value: "${PUBLIC_BASE_URL}" }
+        - { name: MAIL_OUTBOX_KEY, value: "${MAIL_OUTBOX_KEY}" }
+        - { name: CLAMAV_URL, value: "tcp://127.0.0.1:3310" }
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: { drop: ["ALL"] }
+      volumeMounts:
+        - { name: web-tmp, mountPath: /tmp }
+        - { name: web-cache, mountPath: /app/apps/web/.next/cache }
+
+    - name: worker
+      image: localhost/toron-worker:local
+      env:
+        - { name: DATABASE_URL_ADMIN, value: "${DATABASE_URL_ADMIN}" }
+        - { name: DATABASE_URL_APP, value: "${DATABASE_URL_APP}" }
+        - { name: DATABASE_URL_AUTH, value: "${DATABASE_URL_AUTH}" }
+        - { name: PUBLIC_BASE_URL, value: "${PUBLIC_BASE_URL}" }
+        - { name: TORON_BOOTSTRAP_EMAIL, value: "${TORON_BOOTSTRAP_EMAIL}" }
+      securityContext:
+        allowPrivilegeEscalation: false
+${mail_block}
+  volumes:
+    - { name: pgdata, persistentVolumeClaim: { claimName: toron-pgdata } }
+    - { name: clamav-db, persistentVolumeClaim: { claimName: toron-clamav } }
+    - { name: initdb, hostPath: { path: "${SCRIPT_DIR}/infra/selfhost/initdb", type: Directory } }
+    - { name: web-tmp, emptyDir: {} }
+    - { name: web-cache, emptyDir: {} }
+EOF
+  chmod 600 "$PODMAN_POD_LOCAL"
+  ok "Manifest Podman Pod local généré : ${PODMAN_POD_LOCAL} (chmod 600)."
 }
 
 write_proxy_snippet() {
@@ -600,130 +918,215 @@ write_manual_runbook() {
 
 ---
 
-## Étape 1 : Vérifier votre configuration
-
-Relisez \`infra/.env.selfhost\` (domaine, port, SMTP éventuel). Aucun mot de passe par défaut n'est utilisé.
+## Commandes de déploiement manuel
 
 EOF
 
   if [ "$target" = "k8s" ]; then
     cat >> "$MANUAL_GUIDE" <<EOF
-## Étape 2 : Construire et pousser les images sur votre registre privé
-
 \`\`\`bash
-docker build -f infra/web.Dockerfile    -t registry.votre-entreprise.fr/toron-web:latest .
-docker build -f infra/worker.Dockerfile -t registry.votre-entreprise.fr/toron-worker:latest .
-docker push registry.votre-entreprise.fr/toron-web:latest
-docker push registry.votre-entreprise.fr/toron-worker:latest
-\`\`\`
+# 1. Construire les images
+docker build -f infra/web.Dockerfile    -t toron-web:local .
+docker build -f infra/worker.Dockerfile -t toron-worker:local .
+# (Si cluster k3s local : importer dans containerd)
+docker save toron-web:local    | sudo k3s ctr images import -
+docker save toron-worker:local | sudo k3s ctr images import -
 
-Mettez à jour \`image:\` dans \`infra/k8s/05-migrations-job.yaml\`, \`07-web-deployment.yaml\` et \`08-workers-deployment.yaml\`, ainsi que le domaine \`${domain}\` dans \`01-configmap.yaml\` et \`09-ingress.yaml\`.
-
-## Étape 3 : Déployer dans Kubernetes
-
-\`\`\`bash
+# 2. Déployer dans Kubernetes
 kubectl apply -f infra/k8s/00-namespace.yaml
 kubectl apply -f infra/k8s/02-secret.local.yaml
-kubectl apply -k infra/k8s/
+kubectl apply -f infra/k8s/.local/configmap.yaml
+kubectl apply -f infra/k8s/03-postgres-init-configmap.yaml
+kubectl apply -f infra/k8s/04-postgres-statefulset.yaml
+kubectl apply -f infra/k8s/06-clamav-deployment.yaml
+kubectl apply -f infra/k8s/.local/web.yaml
+kubectl apply -f infra/k8s/.local/worker.yaml
+
+# 3. Initialiser la base + créer l'admin temporaire
 kubectl -n toron rollout status statefulset/toron-db
-\`\`\`
-
-## Étape 4 : Appliquer les migrations et créer l'admin temporaire
-
-\`\`\`bash
-kubectl apply -f infra/k8s/05-migrations-job.yaml
-kubectl -n toron wait --for=condition=complete job/toron-init-db --timeout=180s
+kubectl -n toron rollout status deploy/toron-worker
+kubectl -n toron exec deploy/toron-worker -- node packages/db/src/admin-cli.ts init
 kubectl -n toron exec deploy/toron-worker -- node packages/db/src/admin-cli.ts create-bootstrap --email "${bootstrap_email}"
-\`\`\`
-
-## Étape 5 : Supprimer l'admin temporaire après création de votre vrai Propriétaire
-
-\`\`\`bash
-kubectl -n toron exec deploy/toron-worker -- node packages/db/src/admin-cli.ts revoke-bootstrap
 \`\`\`
 EOF
   elif [ "$target" = "podman-pod" ]; then
     cat >> "$MANUAL_GUIDE" <<EOF
-## Étape 2 : Construire les images localement avec Podman
-
 \`\`\`bash
 podman build -f infra/web.Dockerfile    -t localhost/toron-web:local .
 podman build -f infra/worker.Dockerfile -t localhost/toron-worker:local .
-\`\`\`
-
-## Étape 3 : Lancer le Pod Podman natif
-
-\`\`\`bash
-podman kube play infra/podman/toron-pod.yaml
-\`\`\`
-
-## Étape 4 : Initialiser la base et créer l'admin temporaire
-
-\`\`\`bash
+podman kube play infra/podman/toron-pod.local.yaml
 podman exec toron-worker node packages/db/src/admin-cli.ts init
 podman exec toron-worker node packages/db/src/admin-cli.ts create-bootstrap --email "${bootstrap_email}"
-\`\`\`
-
-## Étape 5 : Révoquer l'admin temporaire
-
-\`\`\`bash
-podman exec toron-worker node packages/db/src/admin-cli.ts revoke-bootstrap
 \`\`\`
 EOF
   else
     cat >> "$MANUAL_GUIDE" <<EOF
-## Étape 2 : Construire et démarrer les conteneurs (${target})
-
 \`\`\`bash
 ${engine_cmd} -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost ${profile_flags}up -d --build
+./install.sh --create-bootstrap --email "${bootstrap_email}"
 \`\`\`
-
-## Étape 3 : Initialiser la base (migrations SQL + référentiels ISO 27001 / NIS 2 / RGPD / ISO 9001)
-
-\`\`\`bash
-set -a; . infra/.env.selfhost; set +a
-${engine_cmd} -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost run --rm \\
-  -e DATABASE_URL_ADMIN="\$DATABASE_URL_ADMIN" \\
-  worker node packages/db/src/admin-cli.ts init
-\`\`\`
-
-## Étape 4 : Créer le compte administrateur temporaire (mot de passe aléatoire unique)
-
-\`\`\`bash
-set -a; . infra/.env.selfhost; set +a
-${engine_cmd} -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost run --rm \\
-  -e DATABASE_URL_AUTH="\$DATABASE_URL_AUTH" \\
-  -e PUBLIC_BASE_URL="\$PUBLIC_BASE_URL" \\
-  worker node packages/db/src/admin-cli.ts create-bootstrap --email "${bootstrap_email}"
-\`\`\`
-
-## Étape 5 : Configurer votre vrai Propriétaire puis supprimer l'admin temporaire
-
-1. Ouvrez \`${public_url}/connexion\` avec le mot de passe unique affiché à l'étape 4.
-2. Créez votre organisation et invitez votre vrai compte **Propriétaire** dans **Paramètres > Membres**.
-3. Connectez-vous avec votre vrai compte **Propriétaire**.
-4. Cliquez sur **Supprimer l'admin temporaire** dans le bandeau d'alerte ou exécutez :
-
-\`\`\`bash
-./install.sh --revoke-bootstrap
-\`\`\`
-EOF
-  fi
-
-  if [ "$proxy_mode" = "existing" ]; then
-    cat >> "$MANUAL_GUIDE" <<EOF
-
----
-
-## Reverse proxy existant (Nginx ou Traefik)
-
-Toron écoute uniquement sur \`127.0.0.1:${port}\`. Des fichiers prêts à l'emploi ont été générés :
-- \`infra/selfhost/proxies/nginx.local.conf\`
-- \`infra/selfhost/proxies/traefik.local.yaml\`
 EOF
   fi
 
   ok "Guide manuel personnalisé écrit dans ${MANUAL_GUIDE}."
+}
+
+# ── Déploiements automatiques de bout en bout (0 commande manuelle) ────────
+
+deploy_compose_auto() {
+  local target="$1"
+  local proxy_mode="$2"
+  local smtp_enabled="$3"
+  local bootstrap_email="$4"
+  local public_url="$5"
+
+  section "Déploiement automatique (${target})"
+  local compose_cmd=""
+  if ! compose_cmd="$(detect_compose_cmd "$target")"; then
+    err "Impossible de trouver '${target} compose' sur ce serveur."
+    exit 1
+  fi
+
+  local extra_args=()
+  [ "$proxy_mode" = "caddy" ] && extra_args+=(--profile caddy)
+  [ "$smtp_enabled" = "true" ] && extra_args+=(--profile smtp)
+
+  info "Construction et démarrage des conteneurs via '${compose_cmd}'..."
+  # shellcheck disable=SC2086
+  $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "${extra_args[@]}" up -d --build
+
+  info "Initialisation du schéma PostgreSQL et des référentiels intégrés..."
+  run_admin_cli init
+
+  info "Création du compte administrateur temporaire..."
+  run_admin_cli create-bootstrap --email "$bootstrap_email"
+
+  ok "Toron est déployé et prêt sur : ${public_url}"
+  info "Après avoir invité votre vrai Propriétaire, supprimez l'admin temporaire via le bandeau UI ou : ./install.sh --revoke-bootstrap"
+}
+
+deploy_podman_pod_auto() {
+  local bootstrap_email="$1"
+  local public_url="$2"
+
+  section "Déploiement automatique (Podman Pod natif)"
+  info "Construction des images locales toron-web:local et toron-worker:local..."
+  (cd "$SCRIPT_DIR" && podman build -f infra/web.Dockerfile -t localhost/toron-web:local .)
+  (cd "$SCRIPT_DIR" && podman build -f infra/worker.Dockerfile -t localhost/toron-worker:local .)
+
+  write_podman_local_pod
+
+  if podman pod exists toron >/dev/null 2>&1; then
+    info "Redémarrage du pod toron existant..."
+    podman pod rm -f toron >/dev/null
+  fi
+
+  info "Lancement du pod Podman..."
+  podman kube play "$PODMAN_POD_LOCAL"
+
+  info "Attente de PostgreSQL..."
+  for _ in $(seq 1 30); do
+    if podman exec toron-db pg_isready -U toron_admin -d toron >/dev/null 2>&1; then
+      break
+    fi
+    sleep 2
+  done
+
+  info "Initialisation du schéma PostgreSQL et des référentiels intégrés..."
+  podman exec toron-worker node packages/db/src/admin-cli.ts init
+
+  info "Création du compte administrateur temporaire..."
+  podman exec toron-worker node packages/db/src/admin-cli.ts create-bootstrap --email "$bootstrap_email"
+
+  ok "Toron est déployé (Pod Podman) et prêt sur : ${public_url}"
+  info "Après avoir invité votre vrai Propriétaire, supprimez l'admin temporaire via le bandeau UI ou : ./install.sh --revoke-bootstrap"
+}
+
+deploy_k8s_auto() {
+  local bootstrap_email="$1"
+  local public_url="$2"
+
+  section "Déploiement automatique (Kubernetes)"
+  local kcmd=""
+  if ! kcmd="$(kubectl_bin)"; then
+    err "kubectl introuvable."
+    exit 1
+  fi
+
+  local build_engine=""
+  if command -v docker >/dev/null 2>&1; then
+    build_engine="$(docker_bin)"
+  elif command -v podman >/dev/null 2>&1; then
+    build_engine="podman"
+  else
+    err "Ni docker ni podman n'est installé pour construire les images."
+    exit 1
+  fi
+
+  local web_img="toron-web:local"
+  local worker_img="toron-worker:local"
+  local pull_policy="Never"
+
+  info "Construction des images Toron (${build_engine})..."
+  # shellcheck disable=SC2086
+  (cd "$SCRIPT_DIR" && $build_engine build -f infra/web.Dockerfile -t "$web_img" .)
+  # shellcheck disable=SC2086
+  (cd "$SCRIPT_DIR" && $build_engine build -f infra/worker.Dockerfile -t "$worker_img" .)
+
+  if command -v k3s >/dev/null 2>&1; then
+    info "Import direct des images dans le containerd local de k3s..."
+    # shellcheck disable=SC2086
+    $build_engine save "$web_img" | run_as_root k3s ctr images import -
+    # shellcheck disable=SC2086
+    $build_engine save "$worker_img" | run_as_root k3s ctr images import -
+  else
+    pull_policy="IfNotPresent"
+    warn "Cluster Kubernetes non-k3s détecté : si vos nœuds sont distants, poussez les images sur votre registre privé."
+  fi
+
+  write_k8s_local_files "$web_img" "$worker_img" "$pull_policy"
+
+  info "Application des manifests Kubernetes dans le namespace 'toron'..."
+  # shellcheck disable=SC2086
+  $kcmd apply -f "${SCRIPT_DIR}/infra/k8s/00-namespace.yaml"
+  # shellcheck disable=SC2086
+  $kcmd apply -f "$K8S_SECRET_LOCAL"
+  # shellcheck disable=SC2086
+  $kcmd apply -f "${K8S_LOCAL_DIR}/configmap.yaml"
+  # shellcheck disable=SC2086
+  $kcmd apply -f "${SCRIPT_DIR}/infra/k8s/03-postgres-init-configmap.yaml"
+  # shellcheck disable=SC2086
+  $kcmd apply -f "${SCRIPT_DIR}/infra/k8s/04-postgres-statefulset.yaml"
+  # shellcheck disable=SC2086
+  $kcmd apply -f "${SCRIPT_DIR}/infra/k8s/06-clamav-deployment.yaml"
+  # shellcheck disable=SC2086
+  $kcmd apply -f "${K8S_LOCAL_DIR}/web.yaml"
+  # shellcheck disable=SC2086
+  $kcmd apply -f "${K8S_LOCAL_DIR}/worker.yaml"
+  if [ -f "${K8S_LOCAL_DIR}/ingress.yaml" ]; then
+    # shellcheck disable=SC2086
+    $kcmd apply -f "${K8S_LOCAL_DIR}/ingress.yaml"
+  fi
+
+  info "Attente du démarrage de PostgreSQL et des pods Toron..."
+  # shellcheck disable=SC2086
+  $kcmd -n toron rollout status statefulset/toron-db --timeout=180s
+  # shellcheck disable=SC2086
+  $kcmd -n toron rollout status deploy/toron-worker --timeout=180s
+  # shellcheck disable=SC2086
+  $kcmd -n toron rollout status deploy/toron-web --timeout=180s
+
+  info "Initialisation du schéma PostgreSQL et des référentiels intégrés..."
+  # shellcheck disable=SC2086
+  $kcmd -n toron exec deploy/toron-worker -- node packages/db/src/admin-cli.ts init
+
+  info "Création du compte administrateur temporaire..."
+  # shellcheck disable=SC2086
+  $kcmd -n toron exec deploy/toron-worker -- node packages/db/src/admin-cli.ts create-bootstrap --email "$bootstrap_email"
+
+  ok "Toron est déployé sur Kubernetes !"
+  info "Accès direct (NodePort) : http://127.0.0.1:30080 (ou ${public_url} si votre Ingress DNS est configuré)."
+  info "Après avoir invité votre vrai Propriétaire, supprimez l'admin temporaire via le bandeau UI ou : ./install.sh --revoke-bootstrap"
 }
 
 wizard() {
@@ -743,8 +1146,8 @@ wizard() {
     info "Mode sélectionné : Manuel guidé (aucun conteneur ne sera démarré automatiquement)."
   else
     section "1/5 · Mode de déploiement"
-    printf "  1) Automatique  (vérifie/installe les prérequis, déploie les conteneurs, migre la base et crée l'admin temporaire)\n"
-    printf "  2) Manuel guidé (génère la config sécurisée + manifests + guide pas-à-pas DEPLOY_MANUAL.md)\n\n"
+    printf "  1) Automatique  (installe tout de A à Z : prérequis, conteneurs/pods, base et admin temporaire)\n"
+    printf "  2) Manuel guidé (génère uniquement les fichiers + guide pas-à-pas DEPLOY_MANUAL.md)\n\n"
     local m_choice=""
     ask_choice m_choice "Votre choix (1 ou 2)" "1" 1 2
     [ "$m_choice" = "2" ] && mode="manual"
@@ -752,10 +1155,10 @@ wizard() {
 
   # 2. Cible d'orchestration
   section "2/5 · Moteur de conteneurs / orchestration"
-  printf "  1) Docker Compose (recommandé pour un serveur dédié / VM)\n"
+  printf "  1) Docker Compose (le plus simple pour une VM / serveur dédié)\n"
   printf "  2) Podman Compose (rootless Podman)\n"
-  printf "  3) Podman Pod natif (infra/podman/toron-pod.yaml)\n"
-  printf "  4) Kubernetes (manifests infra/k8s/ + Kustomize)\n\n"
+  printf "  3) Podman Pod natif (pod unique via podman kube play)\n"
+  printf "  4) Kubernetes (cluster existant ou installation auto de k3s)\n\n"
   local t_choice="" target="docker"
   ask_choice t_choice "Votre choix (1 à 4)" "1" 1 4
   case "$t_choice" in
@@ -765,9 +1168,9 @@ wizard() {
     *) target="docker" ;;
   esac
 
-  # Vérification des prérequis système dès le choix de la cible (propose l'installation si manquants)
+  # Vérification / installation interactive des prérequis
   section "Vérification des prérequis (${target})"
-  if ! ensure_prerequisites "$target"; then
+  if ! ensure_prerequisites "$target" "$mode"; then
     if [ "$mode" = "auto" ]; then
       warn "Prérequis non installés : bascule en mode manuel guidé (vos fichiers seront tout de même générés)."
       mode="manual"
@@ -775,18 +1178,31 @@ wizard() {
   fi
 
   # 3. Reverse proxy & HTTPS
-  local proxy_mode="existing"
+  local proxy_mode="http"
   local toron_env="production"
-  local domain="grc.mon-entreprise.fr"
-  local bind_host="127.0.0.1"
+  local domain="127.0.0.1"
+  local bind_host="0.0.0.0"
   local port="3000"
   local public_url=""
 
   section "3/5 · Exposition réseau et HTTPS"
   if [ "$target" = "k8s" ]; then
-    proxy_mode="k8s-ingress"
-    ask domain "Nom de domaine public de votre instance Toron (Ingress TLS)" "grc.mon-entreprise.fr"
-    public_url="https://${domain}"
+    printf "  1) Accès local / VM sans domaine (http://127.0.0.1:30080 via NodePort, idéal pour tester)\n"
+    printf "  2) Domaine public HTTPS (nécessite un vrai nom de domaine DNS + Ingress TLS)\n\n"
+    local kp_choice=""
+    ask_choice kp_choice "Votre choix (1 ou 2)" "1" 1 2
+    if [ "$kp_choice" = "2" ]; then
+      proxy_mode="k8s-ingress"
+      toron_env="production"
+      ask domain "Nom de domaine public de votre instance Toron" "grc.mon-entreprise.fr"
+      public_url="https://${domain}"
+    else
+      proxy_mode="k8s-nodeport"
+      toron_env="local"
+      ask domain "IP ou hôte de cette machine (ex. 127.0.0.1 ou IP de la VM)" "127.0.0.1"
+      port="30080"
+      public_url="http://${domain}:30080"
+    fi
   else
     printf "  1) Caddy HTTPS automatique (nécessite un vrai domaine DNS pointé sur ce serveur)\n"
     printf "  2) Reverse proxy existant (Nginx/Traefik déjà installé -> Toron écoute sur 127.0.0.1)\n"
@@ -796,6 +1212,8 @@ wizard() {
     case "$p_choice" in
       1)
         proxy_mode="caddy"
+        toron_env="production"
+        bind_host="127.0.0.1"
         ask domain "Nom de domaine pointant vers l'IP publique de ce serveur (DNS A/AAAA)" "grc.mon-entreprise.fr"
         public_url="https://${domain}"
         ;;
@@ -809,6 +1227,8 @@ wizard() {
         ;;
       *)
         proxy_mode="existing"
+        toron_env="production"
+        bind_host="127.0.0.1"
         ask domain "Nom de domaine configuré sur votre reverse proxy" "grc.mon-entreprise.fr"
         ask_port port "Port local d'écoute sur 127.0.0.1" "3000"
         public_url="https://${domain}"
@@ -816,7 +1236,7 @@ wizard() {
     esac
   fi
 
-  # 4. Messagerie SMTP auto-hébergée (optionnelle !)
+  # 4. Messagerie SMTP (optionnelle)
   section "4/5 · Messagerie SMTP (optionnelle)"
   printf "  1) Sans serveur SMTP pour l'instant (Toron fonctionne entièrement ; invitations par lien direct)\n"
   printf "  2) Configurer un serveur SMTP maintenant (relais d'entreprise, OVH, Infomaniak, Brevo, Postfix...)\n\n"
@@ -843,10 +1263,10 @@ wizard() {
     fi
     ask mail_from "Adresse d'expédition (MAIL_FROM)" "ne-pas-repondre@${default_mail_domain}"
   else
-    info "Service SMTP désactivé (activable plus tard en renseignant SMTP_HOST dans infra/.env.selfhost et --profile smtp)."
+    info "Service SMTP désactivé (activable plus tard en renseignant SMTP_HOST dans infra/.env.selfhost)."
   fi
 
-  # 5. Politique de comptes & admin temporaire
+  # 5. Comptes & admin temporaire
   section "5/5 · Comptes, inscriptions et administrateur temporaire"
   local allow_signup="false"
   if ask_yes_no "Autoriser l'inscription libre sur /inscription ? (Non recommandé en auto-hébergement)" "n"; then
@@ -855,9 +1275,9 @@ wizard() {
   local bootstrap_email=""
   ask bootstrap_email "Adresse du compte administrateur temporaire (à supprimer après config)" "bootstrap@${default_mail_domain}"
 
-  # Récapitulatif clair avant toute écriture ou exécution
+  # Récapitulatif clair
   section "Récapitulatif de votre configuration"
-  printf "  Mode               : %s\n" "$mode"
+  printf "  Mode               : %s\n" "$([ "$mode" = "auto" ] && echo "Automatique (tout-en-un)" || echo "Manuel guidé")"
   printf "  Orchestrateur      : %s\n" "$target"
   printf "  Exposition / HTTPS : %s (%s)\n" "$proxy_mode" "$public_url"
   if [ "$smtp_enabled" = "true" ]; then
@@ -868,7 +1288,7 @@ wizard() {
   printf "  Inscriptions /reg  : %s\n" "$([ "$allow_signup" = "true" ] && echo "Ouvertes" || echo "Fermées (invitations uniquement)")"
   printf "  Admin temporaire   : %s (mot de passe aléatoire unique)\n\n" "$bootstrap_email"
 
-  if ! ask_yes_no "Valider et générer la configuration ?" "o"; then
+  if ! ask_yes_no "Valider et lancer ?" "o"; then
     warn "Installation annulée. Aucun fichier n'a été modifié."
     exit 0
   fi
@@ -891,44 +1311,22 @@ wizard() {
   fi
 
   write_proxy_snippet "$proxy_mode" "$domain" "$port"
-  [ "$target" = "k8s" ] && write_k8s_local_files
-  write_manual_runbook "$target" "$proxy_mode" "$smtp_enabled" "$domain" "$port" "$public_url" "$bootstrap_email"
 
-  if [ "$mode" = "manual" ] || [ "$target" = "k8s" ] || [ "$target" = "podman-pod" ]; then
+  if [ "$mode" = "manual" ]; then
+    [ "$target" = "k8s" ] && write_k8s_local_files
+    [ "$target" = "podman-pod" ] && write_podman_local_pod
+    write_manual_runbook "$target" "$proxy_mode" "$smtp_enabled" "$domain" "$port" "$public_url" "$bootstrap_email"
     section "Configuration terminée (mode manuel guidé)"
-    info "Tous vos fichiers sont prêts. Suivez le guide personnalisé : ${MANUAL_GUIDE}"
-    if [ "$mode" = "auto" ] && { [ "$target" = "k8s" ] || [ "$target" = "podman-pod" ]; }; then
-      info "Pour ${target}, lancez les commandes exactes listées dans ${MANUAL_GUIDE}."
-    fi
+    info "Vos fichiers sont prêts. Suivez le guide généré : ${MANUAL_GUIDE}"
     return 0
   fi
 
-  # Mode Automatique (Docker Compose ou Podman Compose)
-  section "Déploiement automatique (${target})"
-  local compose_cmd=""
-  if ! compose_cmd="$(detect_compose_cmd "$target")"; then
-    err "Impossible de trouver '${target} compose' sur ce serveur."
-    err "Suivez les étapes manuelles générées dans ${MANUAL_GUIDE}."
-    exit 1
-  fi
-
-  local extra_args=()
-  [ "$proxy_mode" = "caddy" ] && extra_args+=(--profile caddy)
-  [ "$smtp_enabled" = "true" ] && extra_args+=(--profile smtp)
-
-  info "Construction et démarrage des services via '${compose_cmd}'..."
-  # shellcheck disable=SC2086
-  $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "${extra_args[@]}" up -d --build
-
-  info "Initialisation du schéma PostgreSQL et chargement des référentiels intégrés..."
-  run_admin_cli init
-
-  info "Création du compte administrateur temporaire (mot de passe aléatoire unique)..."
-  run_admin_cli create-bootstrap --email "$bootstrap_email"
-
-  ok "Toron est déployé et accessible sur : ${public_url}"
-  info "Rappel : une fois votre vrai Propriétaire créé, supprimez le compte temporaire via :"
-  printf "  ./install.sh --revoke-bootstrap\n\n"
+  # Mode Automatique : exécute TOUT de bout en bout selon la cible choisie !
+  case "$target" in
+    docker|podman) deploy_compose_auto "$target" "$proxy_mode" "$smtp_enabled" "$bootstrap_email" "$public_url" ;;
+    podman-pod)    deploy_podman_pod_auto "$bootstrap_email" "$public_url" ;;
+    k8s)           deploy_k8s_auto "$bootstrap_email" "$public_url" ;;
+  esac
 }
 
 main() {

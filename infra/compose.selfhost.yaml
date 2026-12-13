@@ -93,10 +93,12 @@ services:
       db:
         condition: service_healthy
 
+  # Service d'envoi d'e-mails SMTP (activé via --profile smtp si un relais SMTP est configuré)
   mail:
     build:
       context: ..
       dockerfile: infra/worker.Dockerfile
+    profiles: ["smtp"]
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true

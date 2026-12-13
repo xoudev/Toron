@@ -4,6 +4,7 @@
 # ============================================================================
 # Déploie Toron sur votre propre infrastructure (Docker Compose, Podman ou
 # Kubernetes) en mode automatique OU manuel guidé, sans aucun compte par défaut.
+# Vérifie les prérequis système et propose de les installer s'ils manquent.
 #
 # Usage :
 #   ./install.sh                       Assistant interactif (auto ou manuel)
@@ -73,7 +74,6 @@ gen_db_pw() {
 
 # ── Helpers de saisie interactive (sans sous-shell : le prompt s'affiche toujours) ──
 
-# ask <var_name> <prompt> [default]
 ask() {
   local _var="$1"
   local _prompt="$2"
@@ -88,7 +88,6 @@ ask() {
   if ! IFS= read -r _reply; then
     _reply=""
   fi
-  # Supprime les espaces début/fin et éventuel \r
   _reply="${_reply%$'\r'}"
   _reply="${_reply#"${_reply%%[![:space:]]*}"}"
   _reply="${_reply%"${_reply##*[![:space:]]}"}"
@@ -100,7 +99,6 @@ ask() {
   fi
 }
 
-# ask_choice <var_name> <prompt> <default> <min> <max>
 ask_choice() {
   local _var="$1"
   local _prompt="$2"
@@ -119,7 +117,6 @@ ask_choice() {
   done
 }
 
-# ask_port <var_name> <prompt> <default>
 ask_port() {
   local _var="$1"
   local _prompt="$2"
@@ -136,7 +133,6 @@ ask_port() {
   done
 }
 
-# ask_secret <var_name> <prompt>
 ask_secret() {
   local _var="$1"
   local _prompt="$2"
@@ -150,7 +146,6 @@ ask_secret() {
   printf -v "$_var" '%s' "$_reply"
 }
 
-# ask_yes_no <prompt> [o|n]
 ask_yes_no() {
   local _prompt="$1"
   local _default="${2:-n}"
@@ -173,11 +168,221 @@ ask_yes_no() {
   done
 }
 
+# ── Détection et installation interactive des prérequis système ────────────
+
+run_as_root() {
+  if [ "$(id -u)" -eq 0 ]; then
+    "$@"
+  elif command -v sudo >/dev/null 2>&1; then
+    sudo "$@"
+  else
+    err "Droits administrateur (root ou sudo) requis pour installer des paquets."
+    return 1
+  fi
+}
+
+detect_pkg_manager() {
+  if command -v apt-get >/dev/null 2>&1; then printf "apt"
+  elif command -v dnf >/dev/null 2>&1; then printf "dnf"
+  elif command -v yum >/dev/null 2>&1; then printf "yum"
+  elif command -v apk >/dev/null 2>&1; then printf "apk"
+  else printf "none"
+  fi
+}
+
+install_system_packages() {
+  local pm="$1"
+  shift
+  case "$pm" in
+    apt)
+      run_as_root apt-get update
+      run_as_root apt-get install -y "$@"
+      ;;
+    dnf)
+      run_as_root dnf install -y "$@"
+      ;;
+    yum)
+      run_as_root yum install -y "$@"
+      ;;
+    apk)
+      run_as_root apk add --no-cache "$@"
+      ;;
+    *)
+      err "Gestionnaire de paquets non reconnu (apt/dnf/yum/apk). Installez manuellement : $*"
+      return 1
+      ;;
+  esac
+}
+
+ensure_docker_installed() {
+  if command -v docker >/dev/null 2>&1 && (docker compose version >/dev/null 2>&1 || run_as_root docker compose version >/dev/null 2>&1); then
+    ok "Docker et Docker Compose sont déjà installés."
+    return 0
+  fi
+
+  warn "Docker et/ou Docker Compose ne sont pas installés sur cette machine."
+  if ! ask_yes_no "Voulez-vous installer Docker et Docker Compose automatiquement maintenant ?" "o"; then
+    info "Installation de Docker ignorée."
+    return 1
+  fi
+
+  local pm
+  pm="$(detect_pkg_manager)"
+  case "$pm" in
+    apt)
+      info "Installation de Docker et Docker Compose via apt..."
+      run_as_root apt-get update
+      # Ubuntu 24.04+ / Debian 12+ fournissent docker.io + docker-compose-v2
+      if apt-cache show docker-compose-v2 >/dev/null 2>&1; then
+        run_as_root apt-get install -y docker.io docker-compose-v2
+      else
+        run_as_root apt-get install -y docker.io docker-compose-plugin
+      fi
+      ;;
+    dnf|yum)
+      info "Installation de Docker et Docker Compose via ${pm}..."
+      install_system_packages "$pm" docker docker-compose-plugin || install_system_packages "$pm" docker docker-compose
+      ;;
+    apk)
+      info "Installation de Docker et Docker Compose via apk..."
+      install_system_packages apk docker docker-cli-compose
+      ;;
+    *)
+      err "Impossible d'installer Docker automatiquement sur ce système. Suivez https://docs.docker.com/engine/install/"
+      return 1
+      ;;
+  esac
+
+  if command -v systemctl >/dev/null 2>&1; then
+    run_as_root systemctl enable --now docker || true
+  fi
+  if [ "$(id -u)" -ne 0 ] && [ -n "${USER:-}" ] && getent group docker >/dev/null 2>&1; then
+    run_as_root usermod -aG docker "$USER" || true
+    info "Utilisateur '${USER}' ajouté au groupe docker (effectif à la prochaine session ; sudo sera utilisé automatiquement pour cette installation)."
+  fi
+  ok "Docker et Docker Compose installés."
+  return 0
+}
+
+ensure_podman_installed() {
+  local need_compose="${1:-yes}"
+  local has_podman=0 has_compose=0
+  command -v podman >/dev/null 2>&1 && has_podman=1
+  if [ "$need_compose" = "no" ]; then
+    has_compose=1
+  elif podman compose version >/dev/null 2>&1 || command -v podman-compose >/dev/null 2>&1; then
+    has_compose=1
+  fi
+
+  if [ "$has_podman" -eq 1 ] && [ "$has_compose" -eq 1 ]; then
+    ok "Podman est déjà installé."
+    return 0
+  fi
+
+  warn "Podman (et/ou podman-compose) n'est pas installé sur cette machine."
+  if ! ask_yes_no "Voulez-vous installer Podman maintenant ?" "o"; then
+    info "Installation de Podman ignorée."
+    return 1
+  fi
+
+  local pm
+  pm="$(detect_pkg_manager)"
+  case "$pm" in
+    apt)
+      if [ "$need_compose" = "yes" ]; then
+        install_system_packages apt podman podman-compose
+      else
+        install_system_packages apt podman
+      fi
+      ;;
+    dnf|yum)
+      if [ "$need_compose" = "yes" ]; then
+        install_system_packages "$pm" podman podman-compose
+      else
+        install_system_packages "$pm" podman
+      fi
+      ;;
+    apk)
+      if [ "$need_compose" = "yes" ]; then
+        install_system_packages apk podman podman-compose
+      else
+        install_system_packages apk podman
+      fi
+      ;;
+    *)
+      err "Impossible d'installer Podman automatiquement sur ce système."
+      return 1
+      ;;
+  esac
+  ok "Podman installé."
+  return 0
+}
+
+ensure_kubectl_installed() {
+  if command -v kubectl >/dev/null 2>&1; then
+    ok "kubectl est déjà installé."
+    return 0
+  fi
+
+  warn "kubectl n'est pas installé sur cette machine (nécessaire pour appliquer infra/k8s/ sur votre cluster)."
+  if ! ask_yes_no "Voulez-vous installer kubectl maintenant ?" "n"; then
+    info "Installation de kubectl ignorée (vous pourrez appliquer les manifests générés depuis un autre poste)."
+    return 0
+  fi
+
+  if command -v snap >/dev/null 2>&1; then
+    run_as_root snap install kubectl --classic
+    ok "kubectl installé via snap."
+    return 0
+  fi
+  local pm
+  pm="$(detect_pkg_manager)"
+  if [ "$pm" = "apk" ]; then
+    install_system_packages apk kubectl
+    ok "kubectl installé."
+    return 0
+  fi
+  warn "Installez kubectl depuis https://kubernetes.io/docs/tasks/tools/ (non disponible directement dans les dépôts par défaut)."
+  return 0
+}
+
+ensure_prerequisites() {
+  local target="$1"
+
+  # Vérification d'openssl (pour des secrets 256 bits)
+  if ! command -v openssl >/dev/null 2>&1; then
+    warn "openssl n'est pas installé (recommandé pour générer les clés cryptographiques)."
+    if ask_yes_no "Voulez-vous installer openssl maintenant ?" "o"; then
+      install_system_packages "$(detect_pkg_manager)" openssl || warn "Fallback /dev/urandom utilisé."
+    fi
+  fi
+
+  case "$target" in
+    docker)
+      ensure_docker_installed || return 1
+      ;;
+    podman)
+      ensure_podman_installed "yes" || return 1
+      ;;
+    podman-pod)
+      ensure_podman_installed "no" || return 1
+      ;;
+    k8s)
+      ensure_kubectl_installed || true
+      ;;
+  esac
+  return 0
+}
+
 detect_compose_cmd() {
   local target="${1:-auto}"
   if [ "$target" = "docker" ]; then
     if docker compose version >/dev/null 2>&1; then
-      printf "docker compose"
+      if docker info >/dev/null 2>&1; then
+        printf "docker compose"
+      else
+        printf "sudo docker compose"
+      fi
       return 0
     fi
     return 1
@@ -193,7 +398,11 @@ detect_compose_cmd() {
     return 1
   fi
   if docker compose version >/dev/null 2>&1; then
-    printf "docker compose"
+    if docker info >/dev/null 2>&1; then
+      printf "docker compose"
+    else
+      printf "sudo docker compose"
+    fi
     return 0
   elif podman compose version >/dev/null 2>&1; then
     printf "podman compose"
@@ -255,14 +464,15 @@ write_env_file() {
   local port="$4"
   local public_url="$5"
   local allow_signup="$6"
-  local smtp_host="$7"
-  local smtp_port="$8"
-  local smtp_tls="$9"
-  local smtp_user="${10}"
-  local smtp_pass="${11}"
-  local mail_from="${12}"
-  local bootstrap_email="${13}"
-  local db_host="${14:-db}"
+  local smtp_enabled="$7"
+  local smtp_host="$8"
+  local smtp_port="$9"
+  local smtp_tls="${10}"
+  local smtp_user="${11}"
+  local smtp_pass="${12}"
+  local mail_from="${13}"
+  local bootstrap_email="${14}"
+  local db_host="${15:-db}"
 
   local pg_admin_pw app_pw auth_pw mail_pw auth_secret outbox_key
   pg_admin_pw="$(gen_db_pw)"
@@ -299,7 +509,8 @@ DATABASE_URL_MAIL=postgres://toron_mail_login:${mail_pw}@${db_host}:5432/toron
 BETTER_AUTH_SECRET=${auth_secret}
 MAIL_OUTBOX_KEY=${outbox_key}
 
-# Relais SMTP d'entreprise (auto-hébergé)
+# Relais SMTP d'entreprise (auto-hébergé — optionnel, activé via --profile smtp)
+TORON_SMTP_ENABLED=${smtp_enabled}
 MAIL_TRANSPORT=smtp
 SMTP_HOST=${smtp_host}
 SMTP_PORT=${smtp_port}
@@ -366,30 +577,32 @@ write_proxy_snippet() {
 write_manual_runbook() {
   local target="$1"
   local proxy_mode="$2"
-  local domain="$3"
-  local port="$4"
-  local public_url="$5"
-  local bootstrap_email="$6"
+  local smtp_enabled="$3"
+  local domain="$4"
+  local port="$5"
+  local public_url="$6"
+  local bootstrap_email="$7"
 
   local engine_cmd="docker compose"
-  local profile_flag=""
+  local profile_flags=""
   [ "$target" = "podman" ] && engine_cmd="podman compose"
-  [ "$proxy_mode" = "caddy" ] && profile_flag="--profile caddy "
+  [ "$proxy_mode" = "caddy" ] && profile_flags="${profile_flags}--profile caddy "
+  [ "$smtp_enabled" = "true" ] && profile_flags="${profile_flags}--profile smtp "
 
   cat > "$MANUAL_GUIDE" <<EOF
 # Guide de déploiement manuel Toron (généré par ./install.sh)
 
 - **Cible choisie** : \`${target}\`
 - **Reverse proxy / HTTPS** : \`${proxy_mode}\`
+- **SMTP** : \`$([ "$smtp_enabled" = "true" ] && echo "Activé (--profile smtp)" || echo "Désactivé (invitations par lien direct)")\`
 - **URL publique** : \`${public_url}\`
 - **Fichier d'environnement** : \`infra/.env.selfhost\` (déjà généré avec secrets uniques, droits 600)
-- **Inscriptions publiques** : contrôlées par \`ALLOW_PUBLIC_SIGNUP\` dans \`infra/.env.selfhost\`
 
 ---
 
 ## Étape 1 : Vérifier votre configuration
 
-Relisez \`infra/.env.selfhost\` (domaine, relais SMTP, port). Aucun mot de passe par défaut n'est utilisé.
+Relisez \`infra/.env.selfhost\` (domaine, port, SMTP éventuel). Aucun mot de passe par défaut n'est utilisé.
 
 EOF
 
@@ -440,8 +653,6 @@ podman build -f infra/worker.Dockerfile -t localhost/toron-worker:local .
 
 ## Étape 3 : Lancer le Pod Podman natif
 
-Créez le ConfigMap et le Secret (avec \`DATABASE_URL_*\` pointant sur \`127.0.0.1:5432\`), puis :
-
 \`\`\`bash
 podman kube play infra/podman/toron-pod.yaml
 \`\`\`
@@ -464,7 +675,7 @@ EOF
 ## Étape 2 : Construire et démarrer les conteneurs (${target})
 
 \`\`\`bash
-${engine_cmd} -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost ${profile_flag}up -d --build
+${engine_cmd} -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost ${profile_flags}up -d --build
 \`\`\`
 
 ## Étape 3 : Initialiser la base (migrations SQL + référentiels ISO 27001 / NIS 2 / RGPD / ISO 9001)
@@ -532,7 +743,7 @@ wizard() {
     info "Mode sélectionné : Manuel guidé (aucun conteneur ne sera démarré automatiquement)."
   else
     section "1/5 · Mode de déploiement"
-    printf "  1) Automatique  (génère la config, déploie les conteneurs, migre la base et crée l'admin temporaire)\n"
+    printf "  1) Automatique  (vérifie/installe les prérequis, déploie les conteneurs, migre la base et crée l'admin temporaire)\n"
     printf "  2) Manuel guidé (génère la config sécurisée + manifests + guide pas-à-pas DEPLOY_MANUAL.md)\n\n"
     local m_choice=""
     ask_choice m_choice "Votre choix (1 ou 2)" "1" 1 2
@@ -554,6 +765,15 @@ wizard() {
     *) target="docker" ;;
   esac
 
+  # Vérification des prérequis système dès le choix de la cible (propose l'installation si manquants)
+  section "Vérification des prérequis (${target})"
+  if ! ensure_prerequisites "$target"; then
+    if [ "$mode" = "auto" ]; then
+      warn "Prérequis non installés : bascule en mode manuel guidé (vos fichiers seront tout de même générés)."
+      mode="manual"
+    fi
+  fi
+
   # 3. Reverse proxy & HTTPS
   local proxy_mode="existing"
   local toron_env="production"
@@ -568,54 +788,63 @@ wizard() {
     ask domain "Nom de domaine public de votre instance Toron (Ingress TLS)" "grc.mon-entreprise.fr"
     public_url="https://${domain}"
   else
-    printf "  1) Caddy HTTPS automatique (Let's Encrypt, ouvre les ports 80 et 443)\n"
-    printf "  2) Reverse proxy existant (Nginx, Traefik, HAProxy -> Toron écoute sur 127.0.0.1)\n"
-    printf "  3) HTTP local / intranet sans TLS (tests ou réseau isolé uniquement)\n\n"
+    printf "  1) Caddy HTTPS automatique (nécessite un vrai domaine DNS pointé sur ce serveur)\n"
+    printf "  2) Reverse proxy existant (Nginx/Traefik déjà installé -> Toron écoute sur 127.0.0.1)\n"
+    printf "  3) HTTP local / VM / intranet sans domaine (idéal pour tester ou réseau privé)\n\n"
     local p_choice=""
-    ask_choice p_choice "Votre choix (1 à 3)" "1" 1 3
+    ask_choice p_choice "Votre choix (1 à 3)" "3" 1 3
     case "$p_choice" in
       1)
         proxy_mode="caddy"
-        ask domain "Nom de domaine pointant vers ce serveur (DNS A/AAAA)" "grc.mon-entreprise.fr"
+        ask domain "Nom de domaine pointant vers l'IP publique de ce serveur (DNS A/AAAA)" "grc.mon-entreprise.fr"
         public_url="https://${domain}"
         ;;
       3)
         proxy_mode="http"
         toron_env="local"
-        ask domain "Hôte ou adresse IP d'accès" "127.0.0.1"
+        ask domain "Hôte ou IP de cette machine (ex. 127.0.0.1 ou IP de la VM)" "127.0.0.1"
         ask_port port "Port HTTP d'écoute" "3000"
-        ask bind_host "Adresse d'écoute (127.0.0.1 ou 0.0.0.0 pour LAN)" "127.0.0.1"
+        ask bind_host "Adresse d'écoute (127.0.0.1 en local, 0.0.0.0 pour accéder depuis le réseau)" "0.0.0.0"
         public_url="http://${domain}:${port}"
         ;;
       *)
         proxy_mode="existing"
-        ask domain "Nom de domaine public géré par votre reverse proxy" "grc.mon-entreprise.fr"
+        ask domain "Nom de domaine configuré sur votre reverse proxy" "grc.mon-entreprise.fr"
         ask_port port "Port local d'écoute sur 127.0.0.1" "3000"
         public_url="https://${domain}"
         ;;
     esac
   fi
 
-  # 4. Messagerie SMTP auto-hébergée
-  section "4/5 · Relais SMTP d'entreprise (auto-hébergé)"
-  local smtp_host="" smtp_port="" smtp_tls="" smtp_user="" smtp_pass="" mail_from=""
+  # 4. Messagerie SMTP auto-hébergée (optionnelle !)
+  section "4/5 · Messagerie SMTP (optionnelle)"
+  printf "  1) Sans serveur SMTP pour l'instant (Toron fonctionne entièrement ; invitations par lien direct)\n"
+  printf "  2) Configurer un serveur SMTP maintenant (relais d'entreprise, OVH, Infomaniak, Brevo, Postfix...)\n\n"
+  local smtp_choice="" smtp_enabled="false"
+  local smtp_host="" smtp_port="587" smtp_tls="starttls" smtp_user="" smtp_pass="" mail_from=""
   local default_mail_domain="$domain"
   [[ "$default_mail_domain" =~ ^[0-9.]+$ ]] && default_mail_domain="toron.local"
 
-  ask smtp_host "Hôte SMTP (ex. smtp.mon-entreprise.fr ou relais interne)" "smtp.${default_mail_domain}"
-  ask_port smtp_port "Port SMTP (587 STARTTLS, 465 SMTPS, 25 relais interne)" "587"
-  while true; do
-    ask smtp_tls "Chiffrement SMTP (starttls / smtps / none)" "starttls"
-    case "${smtp_tls,,}" in
-      starttls|smtps|none) smtp_tls="${smtp_tls,,}"; break ;;
-      *) warn "Valeur attendue : starttls, smtps ou none." ;;
-    esac
-  done
-  ask smtp_user "Utilisateur SMTP (Entrée si relais interne sans authentification)" ""
-  if [ -n "$smtp_user" ]; then
-    ask_secret smtp_pass "Mot de passe SMTP"
+  ask_choice smtp_choice "Votre choix (1 ou 2)" "1" 1 2
+  if [ "$smtp_choice" = "2" ]; then
+    smtp_enabled="true"
+    ask smtp_host "Hôte SMTP (ex. smtp.mon-entreprise.fr ou ssl0.ovh.net)" "smtp.${default_mail_domain}"
+    ask_port smtp_port "Port SMTP (587 STARTTLS, 465 SMTPS, 25 relais interne)" "587"
+    while true; do
+      ask smtp_tls "Chiffrement SMTP (starttls / smtps / none)" "starttls"
+      case "${smtp_tls,,}" in
+        starttls|smtps|none) smtp_tls="${smtp_tls,,}"; break ;;
+        *) warn "Valeur attendue : starttls, smtps ou none." ;;
+      esac
+    done
+    ask smtp_user "Utilisateur SMTP (Entrée si relais interne sans authentification)" ""
+    if [ -n "$smtp_user" ]; then
+      ask_secret smtp_pass "Mot de passe SMTP"
+    fi
+    ask mail_from "Adresse d'expédition (MAIL_FROM)" "ne-pas-repondre@${default_mail_domain}"
+  else
+    info "Service SMTP désactivé (activable plus tard en renseignant SMTP_HOST dans infra/.env.selfhost et --profile smtp)."
   fi
-  ask mail_from "Adresse d'expédition (MAIL_FROM)" "ne-pas-repondre@${default_mail_domain}"
 
   # 5. Politique de comptes & admin temporaire
   section "5/5 · Comptes, inscriptions et administrateur temporaire"
@@ -631,7 +860,11 @@ wizard() {
   printf "  Mode               : %s\n" "$mode"
   printf "  Orchestrateur      : %s\n" "$target"
   printf "  Exposition / HTTPS : %s (%s)\n" "$proxy_mode" "$public_url"
-  printf "  Relais SMTP        : %s:%s (%s) · de %s\n" "$smtp_host" "$smtp_port" "$smtp_tls" "$mail_from"
+  if [ "$smtp_enabled" = "true" ]; then
+    printf "  Relais SMTP        : %s:%s (%s) · de %s\n" "$smtp_host" "$smtp_port" "$smtp_tls" "$mail_from"
+  else
+    printf "  Relais SMTP        : Désactivé (invitations par lien direct dans l'interface)\n"
+  fi
   printf "  Inscriptions /reg  : %s\n" "$([ "$allow_signup" = "true" ] && echo "Ouvertes" || echo "Fermées (invitations uniquement)")"
   printf "  Admin temporaire   : %s (mot de passe aléatoire unique)\n\n" "$bootstrap_email"
 
@@ -648,18 +881,18 @@ wizard() {
     warn "Un fichier ${ENV_FILE} existe déjà."
     if ask_yes_no "Écraser ${ENV_FILE} et régénérer les secrets ?" "n"; then
       write_env_file "$toron_env" "$domain" "$bind_host" "$port" "$public_url" "$allow_signup" \
-        "$smtp_host" "$smtp_port" "$smtp_tls" "$smtp_user" "$smtp_pass" "$mail_from" "$bootstrap_email" "$db_host"
+        "$smtp_enabled" "$smtp_host" "$smtp_port" "$smtp_tls" "$smtp_user" "$smtp_pass" "$mail_from" "$bootstrap_email" "$db_host"
     else
       info "Conservation du fichier ${ENV_FILE} existant."
     fi
   else
     write_env_file "$toron_env" "$domain" "$bind_host" "$port" "$public_url" "$allow_signup" \
-      "$smtp_host" "$smtp_port" "$smtp_tls" "$smtp_user" "$smtp_pass" "$mail_from" "$bootstrap_email" "$db_host"
+      "$smtp_enabled" "$smtp_host" "$smtp_port" "$smtp_tls" "$smtp_user" "$smtp_pass" "$mail_from" "$bootstrap_email" "$db_host"
   fi
 
   write_proxy_snippet "$proxy_mode" "$domain" "$port"
   [ "$target" = "k8s" ] && write_k8s_local_files
-  write_manual_runbook "$target" "$proxy_mode" "$domain" "$port" "$public_url" "$bootstrap_email"
+  write_manual_runbook "$target" "$proxy_mode" "$smtp_enabled" "$domain" "$port" "$public_url" "$bootstrap_email"
 
   if [ "$mode" = "manual" ] || [ "$target" = "k8s" ] || [ "$target" = "podman-pod" ]; then
     section "Configuration terminée (mode manuel guidé)"
@@ -675,12 +908,13 @@ wizard() {
   local compose_cmd=""
   if ! compose_cmd="$(detect_compose_cmd "$target")"; then
     err "Impossible de trouver '${target} compose' sur ce serveur."
-    err "Installez ${target} ou suivez les étapes manuelles générées dans ${MANUAL_GUIDE}."
+    err "Suivez les étapes manuelles générées dans ${MANUAL_GUIDE}."
     exit 1
   fi
 
   local extra_args=()
   [ "$proxy_mode" = "caddy" ] && extra_args+=(--profile caddy)
+  [ "$smtp_enabled" = "true" ] && extra_args+=(--profile smtp)
 
   info "Construction et démarrage des services via '${compose_cmd}'..."
   # shellcheck disable=SC2086

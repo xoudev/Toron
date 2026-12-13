@@ -64,7 +64,7 @@ COPY --from=deps /repo /repo
 WORKDIR /repo
 # Dépôt du transport fichier du service mail (hors production) : les e-mails
 # portent des liens à jeton, lisibles par toron seul.
-RUN addgroup -S toron && adduser -S toron -G toron \
- && install -d -o toron -g toron -m 700 /var/toron/courriels
-USER toron
+RUN addgroup -S -g 10001 toron && adduser -S -u 10001 -G toron toron \
+ && install -d -o 10001 -g 10001 -m 700 /var/toron/courriels
+USER 10001:10001
 CMD ["node", "workers/src/index.ts"]

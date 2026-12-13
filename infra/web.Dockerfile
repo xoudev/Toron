@@ -42,10 +42,10 @@ WORKDIR /app
 RUN apk upgrade --no-cache \
  && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
       /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-v* \
- && addgroup -S toron && adduser -S toron -G toron
-COPY --from=build --chown=toron:toron /repo/apps/web/.next/standalone ./
-COPY --from=build --chown=toron:toron /repo/apps/web/.next/static ./apps/web/.next/static
-USER toron
+ && addgroup -S -g 10001 toron && adduser -S -u 10001 -G toron toron
+COPY --from=build --chown=10001:10001 /repo/apps/web/.next/standalone ./
+COPY --from=build --chown=10001:10001 /repo/apps/web/.next/static ./apps/web/.next/static
+USER 10001:10001
 EXPOSE 3000
 ENV PORT=3000 HOSTNAME=0.0.0.0
 CMD ["node", "apps/web/server.js"]

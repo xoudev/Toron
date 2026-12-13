@@ -663,6 +663,8 @@ spec:
             periodSeconds: 5
           securityContext:
             runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
             readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities: { drop: ["ALL"] }
@@ -706,6 +708,8 @@ spec:
               valueFrom: { secretKeyRef: { name: toron-secrets, key: DATABASE_URL_ADMIN } }
           securityContext:
             runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
             allowPrivilegeEscalation: false
             capabilities: { drop: ["ALL"] }
 EOF
@@ -747,6 +751,8 @@ spec:
               valueFrom: { secretKeyRef: { name: toron-secrets, key: SMTP_PASS } }
           securityContext:
             runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
             allowPrivilegeEscalation: false
             capabilities: { drop: ["ALL"] }
 EOF
@@ -800,6 +806,8 @@ spec:
               valueFrom: { secretKeyRef: { name: toron-secrets, key: DATABASE_URL_ADMIN } }
           securityContext:
             runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
             allowPrivilegeEscalation: false
             capabilities: { drop: ["ALL"] }
 EOF

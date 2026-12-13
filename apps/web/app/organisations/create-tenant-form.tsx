@@ -52,6 +52,48 @@ export function CreateTenantForm({ open: initiallyOpen }: { open: boolean }) {
         Paramètres › Modules.
       </p>
       {state.erreur ? <p role="alert">{state.erreur}</p> : null}
+      {pending ? (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            padding: '10px 12px',
+            borderRadius: 8,
+            background: 'var(--bg-subtle)',
+            border: '1px solid var(--border)',
+            display: 'grid',
+            gap: 6,
+            fontSize: 12.5,
+          }}
+        >
+          <span style={{ color: 'var(--text)', fontWeight: 600 }}>
+            Création de votre espace en cours…
+          </span>
+          <span style={{ color: 'var(--text-2)' }}>
+            Initialisation du tenant isolé (PostgreSQL RLS), du premier périmètre et du journal d’audit.
+          </span>
+          <span
+            aria-hidden="true"
+            style={{
+              display: 'block',
+              height: 3,
+              borderRadius: 999,
+              background: 'var(--border)',
+              overflow: 'hidden',
+            }}
+          >
+            <span
+              style={{
+                display: 'block',
+                width: '65%',
+                height: '100%',
+                borderRadius: 999,
+                background: 'var(--accent)',
+              }}
+            />
+          </span>
+        </div>
+      ) : null}
       <div className="org-form-actions">
         {!initiallyOpen ? (
           <button className="btn btn-ghost" type="button" onClick={() => setOpen(false)} disabled={pending}>
@@ -59,7 +101,7 @@ export function CreateTenantForm({ open: initiallyOpen }: { open: boolean }) {
           </button>
         ) : null}
         <button className="btn btn-primary" type="submit" disabled={pending}>
-          {pending ? 'Création…' : 'Créer l’organisation'}
+          {pending ? 'Initialisation…' : 'Créer l’organisation'}
         </button>
       </div>
     </form>

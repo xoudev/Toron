@@ -509,6 +509,8 @@ write_env_file() {
   local mail_from="${13}"
   local bootstrap_email="${14}"
   local db_host="${15:-db}"
+  local clamav_enabled="${16:-true}"
+  local clamav_host="${17:-clamav}"
 
   local pg_admin_pw app_pw auth_pw mail_pw auth_secret outbox_key
   pg_admin_pw="$(gen_db_pw)"
@@ -517,6 +519,15 @@ write_env_file() {
   mail_pw="$(gen_db_pw)"
   auth_secret="$(gen_hex 32)"
   outbox_key="$(gen_hex 32)"
+
+  local clamav_url=""
+  local av_disabled=""
+  if [ "$clamav_enabled" = "true" ]; then
+    clamav_url="tcp://${clamav_host}:3310"
+  else
+    # En mode test/VM légère (< 8 Go RAM) : évite que clamd (~1,5 Go) ne fige la machine.
+    clamav_url="tcp://127.0.0.1:3310"
+  fi
 
   cat > "$ENV_FILE" <<EOF
 # Généré par ./install.sh le $(date -u '+%Y-%m-%dT%H:%M:%SZ')
@@ -555,8 +566,10 @@ SMTP_USER=${smtp_user}
 SMTP_PASS=${smtp_pass}
 MAIL_FROM=${mail_from}
 
-# Antivirus ClamAV
-CLAMAV_URL=tcp://clamav:3310
+# Antivirus ClamAV (~1,5 Go RAM — activé via --profile clamav)
+TORON_CLAMAV_ENABLED=${clamav_enabled}
+CLAMAV_URL=${clamav_url}
+ANTIVIRUS_DESACTIVE=${av_disabled}
 
 # Compte administrateur temporaire (à révoquer après création du vrai Propriétaire)
 TORON_BOOTSTRAP_EMAIL=${bootstrap_email}
@@ -619,7 +632,7 @@ data:
   NEXT_TELEMETRY_DISABLED: "1"
   PUBLIC_BASE_URL: "${PUBLIC_BASE_URL}"
   BETTER_AUTH_URL: "${PUBLIC_BASE_URL}"
-  CLAMAV_URL: "tcp://toron-clamav:3310"
+  CLAMAV_URL: "${CLAMAV_URL}"
   MAIL_TRANSPORT: "smtp"
   SMTP_HOST: "${SMTP_HOST}"
   SMTP_PORT: "${SMTP_PORT}"
@@ -1122,6 +1135,7 @@ deploy_compose_auto() {
   local extra_args=()
   [ "$proxy_mode" = "caddy" ] && extra_args+=(--profile caddy)
   [ "$smtp_enabled" = "true" ] && extra_args+=(--profile smtp)
+  [ "${TORON_CLAMAV_ENABLED:-true}" = "true" ] && extra_args+=(--profile clamav)
 
   info "Construction et démarrage des conteneurs via '${compose_cmd}'..."
   # shellcheck disable=SC2086
@@ -1218,7 +1232,7 @@ deploy_k8s_auto() {
 
   write_k8s_local_files "$web_img" "$worker_img" "$pull_policy"
 
-  info "1/3 · Déploiement de la base PostgreSQL et de ClamAV dans le namespace 'toron'..."
+  info "1/3 · Déploiement de la base PostgreSQL dans le namespace 'toron'..."
   # shellcheck disable=SC2086
   $kcmd apply -f "${SCRIPT_DIR}/infra/k8s/00-namespace.yaml"
   # shellcheck disable=SC2086
@@ -1229,8 +1243,13 @@ deploy_k8s_auto() {
   $kcmd apply -f "${SCRIPT_DIR}/infra/k8s/03-postgres-init-configmap.yaml"
   # shellcheck disable=SC2086
   $kcmd apply -f "${K8S_LOCAL_DIR}/postgres.yaml"
-  # shellcheck disable=SC2086
-  $kcmd apply -f "${SCRIPT_DIR}/infra/k8s/06-clamav-deployment.yaml"
+  if [ "${TORON_CLAMAV_ENABLED:-true}" = "true" ]; then
+    info "Déploiement de ClamAV (antivirus des fichiers déposés)..."
+    # shellcheck disable=SC2086
+    $kcmd apply -f "${SCRIPT_DIR}/infra/k8s/06-clamav-deployment.yaml"
+  else
+    info "ClamAV ignoré (mode VM légère ; réactivable plus tard avec infra/k8s/06-clamav-deployment.yaml)."
+  fi
 
   info "Attente du démarrage de PostgreSQL (peut prendre 1 à 2 min au premier téléchargement d'image)..."
   # shellcheck disable=SC2086
@@ -1431,12 +1450,32 @@ wizard() {
     info "Service SMTP désactivé (activable plus tard en renseignant SMTP_HOST dans infra/.env.selfhost)."
   fi
 
-  # 5. Comptes & admin temporaire
-  section "5/5 · Comptes, inscriptions et administrateur temporaire"
+  # 5. Comptes, antivirus & admin temporaire
+  section "5/5 · Sécurité, antivirus et administrateur temporaire"
   local allow_signup="false"
   if ask_yes_no "Autoriser l'inscription libre sur /inscription ? (Non recommandé en auto-hébergement)" "n"; then
     allow_signup="true"
   fi
+
+  local clamav_enabled="true"
+  local mem_gb=8
+  if [ -r /proc/meminfo ]; then
+    local mem_kb
+    mem_kb="$(awk '/MemTotal:/ {print $2}' /proc/meminfo)"
+    mem_gb=$(( (mem_kb + 524288) / 1048576 ))
+  fi
+  if [ "$toron_env" = "local" ] && [ "$mem_gb" -lt 8 ]; then
+    warn "RAM détectée : ~${mem_gb} Go. ClamAV (antivirus des uploads) consomme ~1,5 Go de RAM et peut saturer une petite VM."
+    if ! ask_yes_no "Activer quand même ClamAV maintenant ? (Non recommandé sous 8 Go RAM en test)" "n"; then
+      clamav_enabled="false"
+      info "ClamAV désactivé pour préserver la RAM de cette VM."
+    fi
+  else
+    if ! ask_yes_no "Activer l'antivirus ClamAV pour les fichiers déposés ? (~1,5 Go RAM)" "o"; then
+      clamav_enabled="false"
+    fi
+  fi
+
   local bootstrap_email=""
   ask bootstrap_email "Adresse du compte administrateur temporaire (à supprimer après config)" "bootstrap@${default_mail_domain}"
 
@@ -1450,6 +1489,7 @@ wizard() {
   else
     printf "  Relais SMTP        : Désactivé (invitations par lien direct dans l'interface)\n"
   fi
+  printf "  Antivirus ClamAV   : %s\n" "$([ "$clamav_enabled" = "true" ] && echo "Activé" || echo "Désactivé (mode VM légère)")"
   printf "  Inscriptions /reg  : %s\n" "$([ "$allow_signup" = "true" ] && echo "Ouvertes" || echo "Fermées (invitations uniquement)")"
   printf "  Admin temporaire   : %s (mot de passe aléatoire unique)\n\n" "$bootstrap_email"
 
@@ -1458,21 +1498,21 @@ wizard() {
     exit 0
   fi
 
-  local db_host="db"
-  [ "$target" = "podman-pod" ] && db_host="127.0.0.1"
-  [ "$target" = "k8s" ] && db_host="toron-db"
+  local db_host="db" clamav_host="clamav"
+  [ "$target" = "podman-pod" ] && db_host="127.0.0.1" && clamav_host="127.0.0.1"
+  [ "$target" = "k8s" ] && db_host="toron-db" && clamav_host="toron-clamav"
 
   if [ -f "$ENV_FILE" ]; then
     warn "Un fichier ${ENV_FILE} existe déjà."
     if ask_yes_no "Écraser ${ENV_FILE} et régénérer les secrets ?" "n"; then
       write_env_file "$toron_env" "$domain" "$bind_host" "$port" "$public_url" "$allow_signup" \
-        "$smtp_enabled" "$smtp_host" "$smtp_port" "$smtp_tls" "$smtp_user" "$smtp_pass" "$mail_from" "$bootstrap_email" "$db_host"
+        "$smtp_enabled" "$smtp_host" "$smtp_port" "$smtp_tls" "$smtp_user" "$smtp_pass" "$mail_from" "$bootstrap_email" "$db_host" "$clamav_enabled" "$clamav_host"
     else
       info "Conservation du fichier ${ENV_FILE} existant."
     fi
   else
     write_env_file "$toron_env" "$domain" "$bind_host" "$port" "$public_url" "$allow_signup" \
-      "$smtp_enabled" "$smtp_host" "$smtp_port" "$smtp_tls" "$smtp_user" "$smtp_pass" "$mail_from" "$bootstrap_email" "$db_host"
+      "$smtp_enabled" "$smtp_host" "$smtp_port" "$smtp_tls" "$smtp_user" "$smtp_pass" "$mail_from" "$bootstrap_email" "$db_host" "$clamav_enabled" "$clamav_host"
   fi
 
   write_proxy_snippet "$proxy_mode" "$domain" "$port"

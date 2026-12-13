@@ -56,7 +56,8 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Definissez BETTER_AUTH_SECRET (32+ car.)}
       BETTER_AUTH_URL: ${PUBLIC_BASE_URL:?Definissez PUBLIC_BASE_URL (https://grc.votre-domaine.fr)}
       MAIL_OUTBOX_KEY: ${MAIL_OUTBOX_KEY:?Definissez MAIL_OUTBOX_KEY (32+ car.)}
-      CLAMAV_URL: ${CLAMAV_URL:-tcp://clamav:3310}
+      CLAMAV_URL: ${CLAMAV_URL:-}
+      ANTIVIRUS_DESACTIVE: ${ANTIVIRUS_DESACTIVE:-}
       SERVER_ACTION_ALLOWED_ORIGINS: ${SERVER_ACTION_ALLOWED_ORIGINS:-}
     ports:
       # Écoute locale par défaut : exposer via Caddy (--profile caddy) ou votre reverse proxy TLS.
@@ -71,8 +72,10 @@ services:
       db:
         condition: service_healthy
 
+  # Antivirus ClamAV (~1,5 Go RAM) — activé via --profile clamav (obligatoire en production, optionnel en local/VM)
   clamav:
     image: clamav/clamav:1.5.4@sha256:ebec5bc138401b36ae987caa1a3fa3c3b2a21ed3d51f0bfa5852825e663e67b0
+    profiles: ["clamav"]
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true

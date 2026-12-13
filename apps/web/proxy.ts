@@ -117,6 +117,7 @@ export function proxy(req: NextRequest): NextResponse {
   const rule =
     pathname === RESET_REQUEST_PATH ? { bucket: 'reinit-demande', limit: RESET_LIMIT, windowMs: RESET_WINDOW_MS } :
     pathname === RESET_PATH ? { bucket: 'reinit', limit: RESET_LIMIT, windowMs: RESET_WINDOW_MS } :
+    pathname.startsWith('/api/v1/') ? { bucket: 'api-v1', limit: 120, windowMs: 60_000 } :
     pathname.startsWith('/api/auth') ? { bucket: 'auth', limit: 20, windowMs: 60_000 } :
     pathname.startsWith('/verifier') ? { bucket: 'verify', limit: 60, windowMs: 60_000 } :
     pathname.startsWith('/fournisseur/') ? { bucket: 'portal', limit: 60, windowMs: 60_000 } :

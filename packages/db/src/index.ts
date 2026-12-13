@@ -355,6 +355,8 @@ export {
   getDocumentRef,
   addVersion,
   getVersionBody,
+  submitVersionForReview,
+  returnVersionToDraft,
   publishVersion,
   listDocuments,
   listVersions,
@@ -428,3 +430,40 @@ export {
   type AssignmentNotice,
   type NotificationRow,
 } from './queries/notifications.ts';
+export {
+  listVulnerabilities,
+  createVulnerability,
+  updateVulnerability,
+  deleteVulnerability,
+  type VulnerabilityRow,
+  type CreateVulnerabilityInput,
+  type UpdateVulnerabilityInput,
+} from './queries/vulnerabilities.ts';
+export {
+  listDpiaAssessments,
+  createDpiaAssessment,
+  updateDpiaAssessment,
+  deleteDpiaAssessment,
+  listDsarRequests,
+  createDsarRequest,
+  updateDsarRequest,
+  type DpiaRow,
+  type CreateDpiaInput,
+  type DsarRow,
+  type CreateDsarInput,
+} from './queries/rgpd-ops.ts';
+export { listCalendarEvents } from './queries/calendar.ts';
+export {
+  listApiKeys,
+  createApiKeyRecord,
+  revokeApiKeyRecord,
+  resolveApiKeyByHash,
+  listWebhooks,
+  createWebhookRecord,
+  setWebhookActive,
+  deleteWebhookRecord,
+  recordWebhookDelivery,
+  type ApiKeyRow,
+  type ResolvedApiKey,
+  type WebhookRow,
+} from './queries/integrations.ts';

@@ -129,18 +129,57 @@ export async function getVersionBody(tx: TenantTx, versionId: string, opts: Vers
 }
 
 /**
- * Publie une version en brouillon (brouillon → publié). Ne touche jamais une
- * version déjà publiée (le trigger `document_versions_freeze` la protège).
- * Renvoie le nombre de lignes affectées (0 si l'id n'est pas un brouillon).
+ * Soumet un brouillon pour approbation (brouillon -> en_revue, ISO 27001 §7.5).
  */
-export async function publishVersion(tx: TenantTx, versionId: string): Promise<number> {
+export async function submitVersionForReview(tx: TenantTx, versionId: string, submittedBy: string): Promise<number> {
   const updated = await tx
     .update(schema.documentVersions)
-    .set({ status: 'publie', publishedAt: new Date() })
+    .set({ status: 'en_revue', submittedBy, submittedAt: new Date(), approvalComment: null })
+    .where(and(eq(schema.documentVersions.id, versionId), eq(schema.documentVersions.status, 'brouillon')))
+    .returning({ id: schema.documentVersions.id });
+  return updated.length;
+}
+
+/**
+ * Renvoie une version « en_revue » en brouillon avec commentaire de révision.
+ */
+export async function returnVersionToDraft(
+  tx: TenantTx,
+  versionId: string,
+  comment: string | null,
+): Promise<number> {
+  const updated = await tx
+    .update(schema.documentVersions)
+    .set({ status: 'brouillon', approvalComment: comment })
+    .where(and(eq(schema.documentVersions.id, versionId), eq(schema.documentVersions.status, 'en_revue')))
+    .returning({ id: schema.documentVersions.id });
+  return updated.length;
+}
+
+/**
+ * Publie une version en brouillon ou en approbation (brouillon|en_revue -> publié).
+ * Enregistre l'approbateur et son éventuel commentaire. Ne touche jamais une
+ * version déjà publiée (le trigger `document_versions_freeze` la protège).
+ */
+export async function publishVersion(
+  tx: TenantTx,
+  versionId: string,
+  approval?: { approvedBy?: string; comment?: string | null },
+): Promise<number> {
+  const now = new Date();
+  const updated = await tx
+    .update(schema.documentVersions)
+    .set({
+      status: 'publie',
+      publishedAt: now,
+      approvedBy: approval?.approvedBy ?? null,
+      approvedAt: approval?.approvedBy ? now : null,
+      approvalComment: approval?.comment ?? null,
+    })
     .where(
       and(
         eq(schema.documentVersions.id, versionId),
-        eq(schema.documentVersions.status, 'brouillon'),
+        sql`${schema.documentVersions.status} IN ('brouillon', 'en_revue')`,
       ),
     )
     .returning({ id: schema.documentVersions.id });
@@ -254,6 +293,9 @@ export interface DocumentVersionRow {
   hasContent: boolean;
   hasBody: boolean;
   createdByName: string | null;
+  submittedByName: string | null;
+  approvedByName: string | null;
+  approvalComment: string | null;
   createdAt: Date;
 }
 
@@ -262,8 +304,15 @@ export async function listVersions(tx: TenantTx, documentId: string, opts: Versi
   const rows = await tx.execute(sql`
     SELECT v.id, v.semver, v.status, v.file_name, (v.content IS NOT NULL) AS has_content,
            (v.body IS NOT NULL) AS has_body,
-           u.name AS created_by_name, v.created_at::text AS created_at
-    FROM document_versions v LEFT JOIN users u ON u.id = v.created_by
+           u.name AS created_by_name,
+           su.name AS submitted_by_name,
+           au.name AS approved_by_name,
+           v.approval_comment,
+           v.created_at::text AS created_at
+    FROM document_versions v
+    LEFT JOIN users u ON u.id = v.created_by
+    LEFT JOIN users su ON su.id = v.submitted_by
+    LEFT JOIN users au ON au.id = v.approved_by
     WHERE v.document_id = ${documentId}
       ${opts.publishedOnly ? sql`AND v.status = 'publie'` : sql``}
     ORDER BY v.created_at DESC
@@ -277,6 +326,9 @@ export async function listVersions(tx: TenantTx, documentId: string, opts: Versi
       has_content: boolean;
       has_body: boolean;
       created_by_name: string | null;
+      submitted_by_name: string | null;
+      approved_by_name: string | null;
+      approval_comment: string | null;
       created_at: string;
     }[]
   ).map((r) => ({
@@ -287,6 +339,9 @@ export async function listVersions(tx: TenantTx, documentId: string, opts: Versi
     hasContent: r.has_content,
     hasBody: r.has_body,
     createdByName: r.created_by_name,
+    submittedByName: r.submitted_by_name,
+    approvedByName: r.approved_by_name,
+    approvalComment: r.approval_comment,
     createdAt: new Date(r.created_at),
   }));
 }

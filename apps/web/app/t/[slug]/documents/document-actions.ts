@@ -17,7 +17,9 @@ import {
   listDocumentRequirementIds,
   listVersions,
   publishVersion,
+  returnVersionToDraft,
   setDocumentProcess,
+  submitVersionForReview,
   unlinkRequirement,
   updateDocument,
   withTenant,
@@ -36,6 +38,7 @@ import {
 } from '@/lib/action-guard';
 import { antivirusGate } from '@/lib/antivirus';
 import { appDb } from '@/lib/db';
+import { dispatchTenantWebhooks } from '@/lib/webhooks';
 
 export type { ActionResult };
 
@@ -259,14 +262,76 @@ export async function getVersionBodyAction(slug: string, input: unknown): Promis
   }
 }
 
-export async function publishVersionAction(slug: string, input: unknown): Promise<ActionResult> {
+export async function submitVersionForReviewAction(slug: string, input: unknown): Promise<ActionResult> {
   const auth = await authorizeManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ versionId: z.uuid() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence de version invalide.') };
   try {
     const n = await withTenant(appDb().db, auth.tenantId, async (tx) => {
-      const affected = await publishVersion(tx, parsed.data.versionId);
+      const affected = await submitVersionForReview(tx, parsed.data.versionId, auth.userId);
+      if (affected > 0) {
+        await writeAuditEntry(tx, {
+          tenantId: auth.tenantId,
+          actorUserId: auth.userId,
+          action: 'document.submit_review',
+          objectType: 'document_version',
+          objectId: parsed.data.versionId,
+          ip: auth.ip,
+          userAgent: auth.userAgent,
+        });
+      }
+      return affected;
+    });
+    if (n === 0) return { ok: false, error: appError('STATUT_INVALIDE', 'Seul un brouillon peut être soumis pour approbation.') };
+    revalidatePath(`/t/${slug}/documents`);
+    return { ok: true, data: undefined };
+  } catch (err) {
+    return { ok: false, error: logFailure(err, appError('ECHEC_SOUMISSION', 'La soumission pour approbation a échoué.')) };
+  }
+}
+
+export async function returnVersionToDraftAction(slug: string, input: unknown): Promise<ActionResult> {
+  const auth = await authorizeManager(slug);
+  if (isActionError(auth)) return { ok: false, error: auth };
+  const parsed = z.object({ versionId: z.uuid(), comment: z.string().trim().max(2000).optional() }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence de version invalide.') };
+  try {
+    const n = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const affected = await returnVersionToDraft(tx, parsed.data.versionId, parsed.data.comment ?? null);
+      if (affected > 0) {
+        await writeAuditEntry(tx, {
+          tenantId: auth.tenantId,
+          actorUserId: auth.userId,
+          action: 'document.return_draft',
+          objectType: 'document_version',
+          objectId: parsed.data.versionId,
+          after: { comment: parsed.data.comment ?? null },
+          ip: auth.ip,
+          userAgent: auth.userAgent,
+        });
+      }
+      return affected;
+    });
+    if (n === 0) return { ok: false, error: appError('STATUT_INVALIDE', 'Cette version n’est pas en attente d’approbation.') };
+    revalidatePath(`/t/${slug}/documents`);
+    return { ok: true, data: undefined };
+  } catch (err) {
+    return { ok: false, error: logFailure(err, appError('ECHEC_RETOUR', 'Le retour en brouillon a échoué.')) };
+  }
+}
+
+export async function publishVersionAction(slug: string, input: unknown): Promise<ActionResult> {
+  const auth = await authorizeManager(slug);
+  if (isActionError(auth)) return { ok: false, error: auth };
+  const parsed = z.object({ versionId: z.uuid(), comment: z.string().trim().max(2000).optional() }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence de version invalide.') };
+  try {
+    const n = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const affected = await publishVersion(tx, parsed.data.versionId, {
+        approvedBy: auth.userId,
+        comment: parsed.data.comment ?? null,
+      });
       if (affected > 0) {
         await writeAuditEntry(tx, {
           tenantId: auth.tenantId,
@@ -274,6 +339,7 @@ export async function publishVersionAction(slug: string, input: unknown): Promis
           action: 'document.publish',
           objectType: 'document_version',
           objectId: parsed.data.versionId,
+          after: { approvedBy: auth.userId, comment: parsed.data.comment ?? null },
           ip: auth.ip,
           userAgent: auth.userAgent,
         });
@@ -283,6 +349,7 @@ export async function publishVersionAction(slug: string, input: unknown): Promis
     if (n === 0) {
       return { ok: false, error: appError('DEJA_PUBLIEE', 'Cette version est déjà publiée ou n’existe plus (une version publiée est immuable).') };
     }
+    void dispatchTenantWebhooks(auth.tenantId, 'document.published', { versionId: parsed.data.versionId });
     revalidatePath(`/t/${slug}/documents`);
     return { ok: true, data: undefined };
   } catch (err) {

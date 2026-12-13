@@ -7,6 +7,7 @@ export const SECTIONS = [
   { key: 'modules', label: 'Modules' },
   { key: 'membres', label: 'Utilisateurs & rôles' },
   { key: 'securite', label: 'Sécurité' },
+  { key: 'integrations', label: 'Intégrations & API' },
   { key: 'journal', label: 'Journal d’audit' },
   { key: 'donnees', label: 'Données' },
 ] as const;

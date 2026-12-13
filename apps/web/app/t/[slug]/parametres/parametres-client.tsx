@@ -2,10 +2,11 @@
 
 import type { MembershipRole } from '@toron/core';
 import type {
-  AuditRow, InvitationRow, LegalEntityRow, OrganisationProfile, ScopeDetail, SiteRow, TenantMemberDetail,
+  ApiKeyRow, AuditRow, InvitationRow, LegalEntityRow, OrganisationProfile, ScopeDetail, SiteRow, TenantMemberDetail, WebhookRow,
 } from '@toron/db';
 
 import { SectionDonnees } from './section-donnees';
+import { SectionIntegrations, type InfraIntegrationsStatus } from './section-integrations';
 import { SectionJournal } from './section-journal';
 import { SectionMembres } from './section-membres';
 import { SectionModules } from './section-modules';
@@ -45,6 +46,9 @@ export function ParametresClient(props: {
   pendingInvitations: number;
   journal: JournalPage;
   exportTables: string[];
+  apiKeys: ApiKeyRow[];
+  webhooks: WebhookRow[];
+  infra: InfraIntegrationsStatus;
 }) {
   const { slug, section } = props;
   const badges: Partial<Record<Section, string>> = {
@@ -77,6 +81,9 @@ export function ParametresClient(props: {
         ) : null}
         {section === 'securite' ? (
           <SectionSecurite viewer={props.viewer} members={props.members} profile={props.profile} />
+        ) : null}
+        {section === 'integrations' ? (
+          <SectionIntegrations slug={slug} viewer={props.viewer} apiKeys={props.apiKeys} webhooks={props.webhooks} infra={props.infra} />
         ) : null}
         {section === 'journal' ? <SectionJournal slug={slug} journal={props.journal} /> : null}
         {section === 'donnees' ? (

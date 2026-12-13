@@ -67,6 +67,7 @@ export const actionOrigin = pgEnum('action_origin', [
   'supplier',
   'control',
   'exercise',
+  'vulnerability',
 ]);
 
 export const actionPriority = pgEnum('action_priority', ['p1', 'p2', 'p3']);
@@ -90,7 +91,7 @@ export const documentType = pgEnum('document_type', [
   'autre',
 ]);
 
-export const documentVersionStatus = pgEnum('document_version_status', ['brouillon', 'publie']);
+export const documentVersionStatus = pgEnum('document_version_status', ['brouillon', 'en_revue', 'publie']);
 
 export const evidenceType = pgEnum('evidence_type', [
   'capture',

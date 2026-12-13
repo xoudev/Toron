@@ -31,6 +31,7 @@ export const ACTION_ORIGINS = [
   'supplier',
   'control',
   'exercise',
+  'vulnerability',
 ] as const;
 export type ActionOrigin = (typeof ACTION_ORIGINS)[number];
 

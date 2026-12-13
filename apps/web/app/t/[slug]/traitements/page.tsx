@@ -1,5 +1,20 @@
-import { OBLIGATION_STATUS_LABEL, canManageControls, processingGaps, processorAgreementState } from '@toron/core';
-import { listEntitiesNis2, listObligations, listProcessing, listSuppliers, listTenantMembers, withTenant } from '@toron/db';
+import {
+  OBLIGATION_STATUS_LABEL,
+  canManageControls,
+  dsarDeadlineState,
+  processingGaps,
+  processorAgreementState,
+} from '@toron/core';
+import {
+  listDpiaAssessments,
+  listDsarRequests,
+  listEntitiesNis2,
+  listObligations,
+  listProcessing,
+  listSuppliers,
+  listTenantMembers,
+  withTenant,
+} from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
@@ -10,28 +25,48 @@ import { refCode, todayParis } from '@/lib/format';
 import { getTenantContext } from '@/lib/tenant-context-cache';
 
 import { ProcessingBoard } from './processing-board';
+import { DpiaBoard, DsarBoard } from './rgpd-ops-board';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Registre des traitements — Toron' };
+export const metadata: Metadata = { title: 'Conformité RGPD (Registre, AIPD, DSAR) — Toron' };
 
-export default async function TraitementsPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function TraitementsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { slug } = await params;
+  const sp = await searchParams;
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
 
-  const { items, suppliers, members, entities, obligation } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
-    items: await listProcessing(tx),
-    suppliers: await listSuppliers(tx),
-    members: await listTenantMembers(tx),
-    entities: await listEntitiesNis2(tx),
-    obligation: (await listObligations(tx)).find((o) => o.catalogKey === 'rgpd_registre') ?? null,
-  }));
+  const rawTab = typeof sp['onglet'] === 'string' ? sp['onglet'] : 'registre';
+  const tab: 'registre' | 'aipd' | 'dsar' =
+    rawTab === 'aipd' || rawTab === 'dsar' ? rawTab : 'registre';
+
+  const { items, suppliers, members, entities, obligation, dpias, dsars } = await withTenant(
+    appDb().db,
+    ctx.tenantId,
+    async (tx) => ({
+      items: await listProcessing(tx),
+      suppliers: await listSuppliers(tx),
+      members: await listTenantMembers(tx),
+      entities: await listEntitiesNis2(tx),
+      obligation: (await listObligations(tx)).find((o) => o.catalogKey === 'rgpd_registre') ?? null,
+      dpias: await listDpiaAssessments(tx),
+      dsars: await listDsarRequests(tx),
+    }),
+  );
 
   const today = todayParis();
   const incomplete = items.filter((p) => processingGaps(p).length > 0).length;
   const uncovered = new Map<string, string>();
   for (const p of items) for (const x of p.processors) if (processorAgreementState(x, today) !== 'couvert') uncovered.set(x.supplierId, x.name);
+  const openDsarCount = dsars.filter((d) => d.status === 'recue' || d.status === 'en_cours').length;
+  const overdueDsarCount = dsars.filter((d) => dsarDeadlineState(d, today) === 'en_retard').length;
 
   return (
     <>
@@ -43,37 +78,89 @@ export default async function TraitementsPage({ params }: { params: Promise<{ sl
       <main className="app-page">
         <div className="page-head">
           <div>
-            <h1>Registre des traitements</h1>
+            <h1>Conformité RGPD</h1>
             <p className="sub">
-              Une fiche par activité de traitement, avec les rubriques de l’article 30 du RGPD. Les sous-traitants
-              viennent du registre des fournisseurs : leur accord de traitement s’y enregistre une seule fois.
+              Pilotez au même endroit le registre des traitements (Art. 30), vos analyses d’impact (AIPD · Art. 35) et
+              le suivi des demandes d’exercice de droits sous 30 jours (DSAR · Art. 15 à 22).
             </p>
           </div>
         </div>
-        {incomplete > 0 || uncovered.size > 0 || obligation ? (
-          <div className="mut-band" style={{ marginBottom: 16 }}>
-            {incomplete > 0 ? <p><b>{incomplete} fiche{incomplete > 1 ? 's' : ''} incomplète{incomplete > 1 ? 's' : ''}</b> au regard de l’article 30 — les rubriques manquantes sont indiquées dans chaque fiche.</p> : null}
-            {uncovered.size > 0 ? (
-              <p>
-                <b>Sans accord de traitement valide :</b>{' '}
-                {[...uncovered].map(([id, name], i) => <span key={id}>{i > 0 ? ', ' : ''}<a href={`/t/${slug}/fournisseurs?ouvrir=${id}`}>{name}</a></span>)}
-                {' '}— ajoutez l’accord dans les attestations du fournisseur.
-              </p>
-            ) : null}
-            {obligation ? (
-              <p>Obligation liée : <a href={`/t/${slug}/obligations?ouvrir=${obligation.id}`}>{refCode('OBL', obligation.id)} · {obligation.title}</a> — {OBLIGATION_STATUS_LABEL[obligation.status]}.</p>
-            ) : null}
+
+        {/* Navigation par onglets sobres sans surcharger la barre latérale */}
+        <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
+          <a
+            href={`/t/${slug}/traitements?onglet=registre`}
+            className={tab === 'registre' ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'}
+          >
+            Registre Art. 30 ({items.length})
+          </a>
+          <a
+            href={`/t/${slug}/traitements?onglet=aipd`}
+            className={tab === 'aipd' ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'}
+          >
+            Analyses d’impact AIPD ({dpias.length})
+          </a>
+          <a
+            href={`/t/${slug}/traitements?onglet=dsar`}
+            className={tab === 'dsar' ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'}
+          >
+            Droits des personnes DSAR ({openDsarCount} ouvert{openDsarCount > 1 ? 's' : ''})
+          </a>
+        </div>
+
+        {overdueDsarCount > 0 ? (
+          <div className="mut-band" style={{ borderColor: '#ff5d73', marginBottom: 16 }}>
+            <p>
+              <b>{overdueDsarCount} demande{overdueDsarCount > 1 ? 's' : ''} DSAR hors délai légal (30 jours).</b>{' '}
+              <a href={`/t/${slug}/traitements?onglet=dsar`}>Traiter maintenant</a>
+            </p>
           </div>
         ) : null}
-        <ProcessingBoard
-          slug={slug}
-          today={today}
-          canManage={canManageControls(ctx.role)}
-          items={items}
-          suppliers={suppliers.map((s) => ({ id: s.id, name: s.name }))}
-          members={members}
-          entities={entities.map((e) => ({ id: e.id, name: e.name }))}
-        />
+
+        {tab === 'registre' ? (
+          <>
+            {incomplete > 0 || uncovered.size > 0 || obligation ? (
+              <div className="mut-band" style={{ marginBottom: 16 }}>
+                {incomplete > 0 ? <p><b>{incomplete} fiche{incomplete > 1 ? 's' : ''} incomplète{incomplete > 1 ? 's' : ''}</b> au regard de l’article 30 — les rubriques manquantes sont indiquées dans chaque fiche.</p> : null}
+                {uncovered.size > 0 ? (
+                  <p>
+                    <b>Sans accord de traitement valide :</b>{' '}
+                    {[...uncovered].map(([id, name], i) => <span key={id}>{i > 0 ? ', ' : ''}<a href={`/t/${slug}/fournisseurs?ouvrir=${id}`}>{name}</a></span>)}
+                    {' '}— ajoutez l’accord dans les attestations du fournisseur.
+                  </p>
+                ) : null}
+                {obligation ? (
+                  <p>Obligation liée : <a href={`/t/${slug}/obligations?ouvrir=${obligation.id}`}>{refCode('OBL', obligation.id)} · {obligation.title}</a> — {OBLIGATION_STATUS_LABEL[obligation.status]}.</p>
+                ) : null}
+              </div>
+            ) : null}
+            <ProcessingBoard
+              slug={slug}
+              today={today}
+              canManage={canManageControls(ctx.role)}
+              items={items}
+              suppliers={suppliers.map((s) => ({ id: s.id, name: s.name }))}
+              members={members}
+              entities={entities.map((e) => ({ id: e.id, name: e.name }))}
+            />
+          </>
+        ) : tab === 'aipd' ? (
+          <DpiaBoard
+            slug={slug}
+            canManage={canManageControls(ctx.role)}
+            dpias={dpias}
+            processings={items.map((p) => ({ id: p.id, name: p.name }))}
+            members={members.map((m) => ({ id: m.userId, name: m.name }))}
+          />
+        ) : (
+          <DsarBoard
+            slug={slug}
+            today={today}
+            canManage={canManageControls(ctx.role)}
+            dsars={dsars}
+            members={members.map((m) => ({ id: m.userId, name: m.name }))}
+          />
+        )}
       </main>
     </>
   );

@@ -247,13 +247,20 @@ export async function seedFrameworkCatalog(connectionString: string): Promise<vo
         RETURNING id`;
       const frameworkId = (fw as { id: string }).id;
       let sortOrder = 0;
+      const refToId = new Map<string, string>();
       for (const req of fwData.requirements) {
-        await sql`
+        const parentId = req.parentRef ? (refToId.get(req.parentRef) ?? null) : null;
+        const [row] = await sql`
           INSERT INTO requirements
             (tenant_id, framework_id, ref_id, parent_id, title_internal, guidance_internal, applicable_default, sort_order)
-          VALUES (NULL, ${frameworkId}, ${req.ref}, NULL, ${req.title}, NULL, true, ${sortOrder})
+          VALUES (NULL, ${frameworkId}, ${req.ref}, ${parentId}, ${req.title}, ${req.guidance ?? null}, true, ${sortOrder})
           ON CONFLICT ON CONSTRAINT requirements_framework_ref_unique
-          DO UPDATE SET title_internal = EXCLUDED.title_internal, sort_order = EXCLUDED.sort_order`;
+          DO UPDATE SET title_internal = EXCLUDED.title_internal,
+                        guidance_internal = EXCLUDED.guidance_internal,
+                        parent_id = EXCLUDED.parent_id,
+                        sort_order = EXCLUDED.sort_order
+          RETURNING id`;
+        refToId.set(req.ref, (row as { id: string }).id);
         sortOrder += 1;
       }
     }

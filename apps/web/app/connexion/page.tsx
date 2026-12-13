@@ -2,7 +2,7 @@
 
 import { BrandMark } from '@toron/ui';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 
 import { authClient } from '@/lib/auth-client';
 import { safeInternalPath } from '@/lib/safe-path';
@@ -16,12 +16,30 @@ export default function ConnexionPage() {
 }
 
 function ConnexionForm() {
-  const suite = safeInternalPath(useSearchParams().get('suite'));
+  const params = useSearchParams();
+  const suite = safeInternalPath(params.get('suite'));
+  const ssoErr = params.get('sso_err');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
-  const [erreur, setErreur] = useState<string | null>(null);
+  const [erreur, setErreur] = useState<string | null>(
+    ssoErr === 'unknown_user'
+      ? 'Votre compte SSO n’est pas encore invité sur cette instance Toron. Demandez une invitation à votre administrateur.'
+      : ssoErr
+        ? 'La connexion SSO a échoué. Réessayez ou utilisez vos identifiants habituels.'
+        : null,
+  );
   const [enCours, setEnCours] = useState(false);
+  const [ssoProvider, setSsoProvider] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch('/api/auth/sso/config')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { enabled?: boolean; providerName?: string } | null) => {
+        if (d?.enabled && d.providerName) setSsoProvider(d.providerName);
+      })
+      .catch(() => {});
+  }, []);
 
   async function seConnecter(e: React.FormEvent) {
     e.preventDefault();
@@ -97,6 +115,19 @@ function ConnexionForm() {
             <h1>Connexion</h1>
             <p style={{ marginTop: 4 }}>Accédez à votre espace organisationnel.</p>
           </div>
+
+          {ssoProvider ? (
+            <div style={{ display: 'grid', gap: 10 }}>
+              <a
+                className="btn btn-ghost"
+                style={{ justifyContent: 'center', width: '100%' }}
+                href={`/api/auth/sso/login?suite=${encodeURIComponent(suite)}`}
+              >
+                Se connecter avec {ssoProvider}
+              </a>
+              <div style={{ textAlign: 'center', fontSize: 12, opacity: 0.6 }}>ou par identifiants locaux</div>
+            </div>
+          ) : null}
 
           <form onSubmit={seConnecter}>
             <label>

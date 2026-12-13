@@ -37,7 +37,13 @@ export default async function AuditsPage({ params }: { params: Promise<{ slug: s
       <Topbar
         crumbRoot="Système de management"
         crumbCurrent="Audits internes"
-        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>{audits.length} AUDIT{audits.length > 1 ? 'S' : ''}</span><ThemeToggle /></>}
+        actions={
+          <>
+            <span className="topbar-crumb" style={{ marginRight: 4 }}>{audits.length} AUDIT{audits.length > 1 ? 'S' : ''}</span>
+            <a className="btn btn-primary btn-sm" href={`/t/${slug}/audits/pack`}>Pack d’audit (.zip)</a>
+            <ThemeToggle />
+          </>
+        }
       />
       <main className="app-page">
         <div className="page-head">

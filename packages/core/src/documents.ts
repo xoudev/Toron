@@ -25,16 +25,30 @@ export const DOCUMENT_TYPE_LABEL: Record<DocumentType, string> = {
   autre: 'Autre',
 };
 
-export const DOCUMENT_VERSION_STATUSES = ['brouillon', 'publie'] as const;
+export const DOCUMENT_VERSION_STATUSES = ['brouillon', 'en_revue', 'publie'] as const;
 export type DocumentVersionStatus = (typeof DOCUMENT_VERSION_STATUSES)[number];
+
+export const DOCUMENT_VERSION_STATUS_LABEL: Record<DocumentVersionStatus, string> = {
+  brouillon: 'Brouillon',
+  en_revue: 'En approbation',
+  publie: 'Publiée',
+};
 
 /**
  * RM §5.6 : une version PUBLIÉE est immuable ; seule une version en brouillon
- * peut être modifiée (contenu, statut). Reflète la contrainte posée en base
- * (trigger), réutilisable côté client avant l'aller-retour serveur.
+ * peut être modifiée (contenu, statut). Une version « en_revue » est figée
+ * en attente d'approbation (ou de retour en brouillon).
  */
 export function canEditVersion(status: DocumentVersionStatus): boolean {
   return status === 'brouillon';
+}
+
+export function canSubmitForReview(status: DocumentVersionStatus): boolean {
+  return status === 'brouillon';
+}
+
+export function canApproveVersionRole(role: string): boolean {
+  return role === 'owner' || role === 'direction' || role === 'rssi' || role === 'resp_qualite';
 }
 
 /**

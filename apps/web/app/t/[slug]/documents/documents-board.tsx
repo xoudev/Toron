@@ -25,7 +25,9 @@ import {
   getVersionBodyAction,
   getVersionsAction,
   publishVersionAction,
+  returnVersionToDraftAction,
   setDocumentProcessAction,
+  submitVersionForReviewAction,
   toggleDocumentRequirementAction,
   updateDocumentAction,
 } from './document-actions';
@@ -223,6 +225,14 @@ function VersionsDrawer({ slug, doc, canManage, members, processes, requirements
     setError(null);
     start(async () => { const res = await publishVersionAction(slug, { versionId }); if (res.ok) { await reload(); router.refresh(); } else setError(res.error.message); });
   }
+  function submitReview(versionId: string) {
+    setError(null);
+    start(async () => { const res = await submitVersionForReviewAction(slug, { versionId }); if (res.ok) { await reload(); router.refresh(); } else setError(res.error.message); });
+  }
+  function returnDraft(versionId: string) {
+    setError(null);
+    start(async () => { const res = await returnVersionToDraftAction(slug, { versionId }); if (res.ok) { await reload(); router.refresh(); } else setError(res.error.message); });
+  }
   function viewBody(versionId: string) {
     setError(null);
     getVersionBodyAction(slug, { versionId }).then((res) => { if (res.ok && res.data.body !== null) setViewing({ id: versionId, body: res.data.body }); });
@@ -278,11 +288,27 @@ function VersionsDrawer({ slug, doc, canManage, members, processes, requirements
             {versions.map((v) => (
               <div className="version-row" key={v.id}>
                 <span className="version-sem">v{v.semver}</span>
-                <span className={`doc-status doc-status--${v.status}`}>{v.status === 'publie' ? 'Publié' : 'Brouillon'}</span>
-                <span className="grow version-author">{v.createdByName ?? '—'} · {new Date(v.createdAt).toLocaleDateString('fr-FR')}</span>
+                <span className={`doc-status doc-status--${v.status}`}>
+                  {v.status === 'publie' ? 'Publié' : v.status === 'en_revue' ? 'En approbation' : 'Brouillon'}
+                </span>
+                <span className="grow version-author">
+                  {v.createdByName ?? '—'} · {new Date(v.createdAt).toLocaleDateString('fr-FR')}
+                  {v.approvedByName ? ` · Approuvé par ${v.approvedByName}` : v.submittedByName && v.status === 'en_revue' ? ` · Soumis par ${v.submittedByName}` : ''}
+                </span>
                 {v.hasContent ? <a className="link-btn" href={`/t/${slug}/documents/${v.id}`}>Télécharger</a> : null}
                 {v.hasBody ? <button className="link-btn" onClick={() => viewBody(v.id)}>Voir</button> : null}
-                {canManage && v.status === 'brouillon' ? <button className="btn btn-ghost btn-sm" disabled={pending} onClick={() => publish(v.id)}>Publier</button> : null}
+                {canManage && v.status === 'brouillon' ? (
+                  <>
+                    <button className="btn btn-ghost btn-sm" disabled={pending} onClick={() => submitReview(v.id)}>Soumettre</button>
+                    <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => publish(v.id)}>Publier</button>
+                  </>
+                ) : null}
+                {canManage && v.status === 'en_revue' ? (
+                  <>
+                    <button className="btn btn-ghost btn-sm" disabled={pending} onClick={() => returnDraft(v.id)}>Renvoyer</button>
+                    <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => publish(v.id)}>Approuver & publier</button>
+                  </>
+                ) : null}
               </div>
             ))}
           </div>

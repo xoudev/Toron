@@ -27,6 +27,12 @@ export function buildNav(slug: string, pathname: string, urgentWork = 0, disable
           badge: urgentWork > 0 ? String(urgentWork) : undefined,
         },
         {
+          label: 'Calendrier SMSI',
+          href: `${base}/calendrier`,
+          active: isActive(`${base}/calendrier`),
+          iconPath: 'M4 7.5h16v12.5H4z M8 4v3.5 M16 4v3.5 M4 11.5h16',
+        },
+        {
           label: 'Référentiels',
           href: `${base}/referentiels`,
           active: isActive(`${base}/referentiels`),
@@ -78,6 +84,12 @@ export function buildNav(slug: string, pathname: string, urgentWork = 0, disable
           href: `${base}/ebios`,
           active: isActive(`${base}/ebios`),
           iconPath: 'M6 4.5h4v4H6z M14 15.5h4v4h-4z M8 8.5v3a3 3 0 0 0 3 3h3',
+        },
+        {
+          label: 'Vulnérabilités',
+          href: `${base}/vulnerabilites`,
+          active: isActive(`${base}/vulnerabilites`),
+          iconPath: 'M12 3.5l7 3v5.5c0 4.5-3 7.5-7 8.5-4-1-7-4-7-8.5V6.5l7-3z M12 8.5v4 M12 15.2v.3',
         },
         {
           label: 'Incidents',

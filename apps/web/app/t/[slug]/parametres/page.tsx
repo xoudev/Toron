@@ -1,7 +1,7 @@
 import { canConfigureOrganisation, canManageMembers, invitationState } from '@toron/core';
 import {
-  countAuditLog, exportedTableNames, getAuditChainHead, getOrganisationProfile, listAuditLog, listInvitations, listLegalEntities,
-  listScopeDetails, listSites, listTenantMemberDetails, withTenant,
+  countAuditLog, exportedTableNames, getAuditChainHead, getOrganisationProfile, listApiKeys, listAuditLog, listInvitations, listLegalEntities,
+  listScopeDetails, listSites, listTenantMemberDetails, listWebhooks, withTenant,
 } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
@@ -10,6 +10,9 @@ import { redirect } from 'next/navigation';
 
 import { auth } from '@/lib/auth';
 import { appDb } from '@/lib/db';
+import { env } from '@/lib/env';
+import { getS3Config } from '@/lib/evidence-storage';
+import { getOidcConfig } from '@/lib/oidc';
 import { getTenantContext } from '@/lib/tenant-context-cache';
 
 import { ParametresClient } from './parametres-client';
@@ -49,9 +52,20 @@ export default async function ParametresPage({
     audit: await listAuditLog(tx, { limit: JOURNAL_PAGE_SIZE, offset: (page - 1) * JOURNAL_PAGE_SIZE, actionPrefix: filtre || undefined }),
     auditTotal: await countAuditLog(tx, { actionPrefix: filtre || undefined }),
     chainHead: await getAuditChainHead(tx),
+    apiKeys: await listApiKeys(tx),
+    webhooks: await listWebhooks(tx),
   }));
 
   const pendingInvitations = data.invitations.filter((i) => invitationState(i, now) === 'en_attente').length;
+  const oidc = getOidcConfig();
+  const s3 = getS3Config();
+  const infra = {
+    oidcEnabled: Boolean(oidc),
+    oidcProviderName: oidc?.providerName ?? null,
+    s3Enabled: Boolean(s3),
+    s3Bucket: s3?.bucket ?? null,
+    baseUrl: env().BETTER_AUTH_URL.replace(/\/$/, ''),
+  };
 
   return (
     <>
@@ -82,6 +96,9 @@ export default async function ParametresPage({
           pendingInvitations={pendingInvitations}
           journal={{ rows: data.audit, total: data.auditTotal, page, pageSize: JOURNAL_PAGE_SIZE, filtre, head: data.chainHead }}
           exportTables={exportedTableNames()}
+          apiKeys={data.apiKeys}
+          webhooks={data.webhooks}
+          infra={infra}
         />
       </main>
     </>

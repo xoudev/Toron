@@ -27,6 +27,11 @@ export * from './control-templates.ts';
 export * from './email.ts';
 export * from './password-reset.ts';
 export * from './net.ts';
+export * from './vulnerabilities.ts';
+export * from './rgpd-ops.ts';
+export * from './calendar.ts';
+export * from './zip.ts';
+export * from './integrations.ts';
 export {
   frameworksCovered,
   isMutualized,
@@ -120,8 +125,11 @@ export {
   DOCUMENT_TYPES,
   DOCUMENT_TYPE_LABEL,
   DOCUMENT_VERSION_STATUSES,
+  DOCUMENT_VERSION_STATUS_LABEL,
   DOCUMENT_TEMPLATES,
   canEditVersion,
+  canSubmitForReview,
+  canApproveVersionRole,
   nextSemver,
   reviewOverdue,
   documentTemplate,

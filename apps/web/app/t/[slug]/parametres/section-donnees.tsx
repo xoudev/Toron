@@ -18,9 +18,12 @@ export function SectionDonnees({ slug, viewer, profile, tables }: { slug: string
               verrouillage : vous repartez avec tout, à tout moment.
             </p>
           </div>
-          {viewer.canConfigure ? (
-            <a className="btn btn-primary btn-sm" href={`/t/${slug}/parametres/export`} download>Exporter toutes les données</a>
-          ) : <span className="pill pill--muted">Réservé aux responsables</span>}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <a className="btn btn-ghost btn-sm" href={`/t/${slug}/audits/pack`}>Pack d’audit (.zip)</a>
+            {viewer.canConfigure ? (
+              <a className="btn btn-primary btn-sm" href={`/t/${slug}/parametres/export`} download>Exporter toutes les données</a>
+            ) : <span className="pill pill--muted">Export JSON réservé aux responsables</span>}
+          </div>
         </div>
         <dl className="settings-kv">
           <dt>Format</dt><dd>JSON structuré, une collection par table, horodaté — importable dans un tableur ou un entrepôt de données</dd>

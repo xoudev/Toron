@@ -6,7 +6,7 @@ describe('modules activables', () => {
   it('propose des modules adaptés à la nature du périmètre', () => {
     expect(defaultDisabledModules('mixte')).toEqual([]);
     expect(defaultDisabledModules('smsi')).toEqual(['processus', 'non_conformites', 'satisfaction']);
-    expect(defaultDisabledModules('qms')).toEqual(['ebios', 'incidents', 'actifs']);
+    expect(defaultDisabledModules('qms')).toEqual(['ebios', 'vulnerabilites', 'incidents', 'actifs']);
   });
   it('ignore les valeurs inconnues et désactive EBIOS RM avec le registre des risques', () => {
     expect(normalizeDisabledModules(['audits', 'inconnu', 'audits'])).toEqual(['audits']);

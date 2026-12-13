@@ -133,3 +133,33 @@ docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost run
 Toron écoute par défaut uniquement sur `127.0.0.1:3000`. Des modèles prêts à l'emploi sont fournis dans :
 - [infra/selfhost/proxies/nginx.conf.template](../infra/selfhost/proxies/nginx.conf.template)
 - [infra/selfhost/proxies/traefik-dynamic.yaml.template](../infra/selfhost/proxies/traefik-dynamic.yaml.template)
+
+---
+
+## 5. Options entreprise : SSO OIDC & stockage objet S3 / MinIO
+
+### SSO d'entreprise (Microsoft Entra ID, Keycloak, Okta, Authentik)
+
+Ajoutez ces variables dans `infra/.env.selfhost` puis relancez `./upgrade.sh --no-pull` :
+
+```bash
+OIDC_PROVIDER_NAME="Microsoft Entra ID"
+OIDC_ISSUER_URL="https://login.microsoftonline.com/<tenant-id>/v2.0"
+OIDC_CLIENT_ID="<client-id>"
+OIDC_CLIENT_SECRET="<client-secret>"
+```
+
+URL de redirection (Callback URL) à déclarer côté fournisseur d'identité :
+`https://votre-domaine/api/auth/sso/callback`
+
+### Stockage objet S3 / MinIO (optionnel)
+
+Par défaut, les preuves sont stockées dans PostgreSQL (`bytea`). Pour externaliser de gros volumes vers MinIO, AWS S3, Scaleway ou OVH :
+
+```bash
+S3_ENDPOINT="https://s3.fr-par.scw.cloud"
+S3_BUCKET="toron-preuves"
+S3_REGION="fr-par"
+S3_ACCESS_KEY_ID="<access-key>"
+S3_SECRET_ACCESS_KEY="<secret-key>"
+```

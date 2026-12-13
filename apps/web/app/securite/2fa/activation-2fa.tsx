@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 
 import { QrCode } from '@/components/qr-code';
 import { authClient } from '@/lib/auth-client';
+import { copyToClipboard } from '@/lib/clipboard';
 
 type Etape = 'mot_de_passe' | 'verification' | 'active';
 
@@ -97,12 +98,7 @@ export function Activation2fa({ suite, retour }: { suite: string; retour: string
   }
 
   async function copierCodes() {
-    try {
-      await navigator.clipboard.writeText(backupCodes.join('\n'));
-      setCopie(true);
-    } catch {
-      setCopie(false);
-    }
+    setCopie(await copyToClipboard(backupCodes.join('\n')));
   }
 
   function telechargerCodes() {

@@ -24,6 +24,8 @@ import { Drawer } from '@toron/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 
+import { copyToClipboard } from '@/lib/clipboard';
+
 import { initials, refCode } from '@/lib/format';
 import { keepValues } from '@/lib/forms';
 import { useOpenItem } from '@/lib/use-open-item';
@@ -564,12 +566,7 @@ function RequestForm({ slug, supplier, today, onCancel, onCreated }: { slug: str
 function PortalLink({ link, expiresOn, email, onDone }: { link: string; expiresOn: string; email: string; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
+    setCopied(await copyToClipboard(link));
   }
   return (
     <div className="invite-link" role="status">

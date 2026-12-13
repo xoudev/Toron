@@ -3,6 +3,7 @@
 import { useState } from 'react';
 
 import { authClient } from '@/lib/auth-client';
+import { copyToClipboard } from '@/lib/clipboard';
 
 const MIN_PWD_LEN = 12;
 
@@ -87,8 +88,7 @@ export function AccountSecurityClient({
 
   async function copyCodes() {
     if (!backupCodes) return;
-    await navigator.clipboard.writeText(backupCodes.join('\n')).catch(() => {});
-    setCopied(true);
+    setCopied(await copyToClipboard(backupCodes.join('\n')));
   }
 
   function downloadCodes() {

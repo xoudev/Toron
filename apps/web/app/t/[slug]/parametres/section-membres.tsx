@@ -9,6 +9,7 @@ import { Dialog } from '@toron/ui';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
+import { copyToClipboard } from '@/lib/clipboard';
 import { initials } from '@/lib/format';
 import { keepValues } from '@/lib/forms';
 
@@ -179,12 +180,7 @@ function InviteCard({ slug, viewer, invitations }: { slug: string; viewer: Viewe
   }
   async function copy() {
     if (!created) return;
-    try {
-      await navigator.clipboard.writeText(created.link);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
+    setCopied(await copyToClipboard(created.link));
   }
 
   return (

@@ -19,11 +19,16 @@ const EnvSchema = z.object({
   BETTER_AUTH_URL: z.url('BETTER_AUTH_URL invalide — URL publique de l’application attendue.'),
   // Analyse antivirus des fichiers déposés (clamd). Sans scanneur, les dépôts
   // sont refusés ; la désactivation explicite n'est permise qu'en développement.
-  CLAMAV_URL: z
-    .string()
-    .regex(/^tcp:\/\/[A-Za-z0-9.-]+:\d{1,5}$/, 'CLAMAV_URL invalide — attendu tcp://hôte:port (démon clamd).')
-    .optional(),
-  ANTIVIRUS_DESACTIVE: z.enum(['1']).optional(),
+  CLAMAV_URL: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.string()
+      .regex(/^tcp:\/\/[A-Za-z0-9.-]+:\d{1,5}$/, 'CLAMAV_URL invalide — attendu tcp://hôte:port (démon clamd).')
+      .optional(),
+  ),
+  ANTIVIRUS_DESACTIVE: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['1']).optional(),
+  ),
   // Environnement de déploiement : NODE_ENV vaut production dans toutes les
   // images, compose local compris, et ne distingue donc rien.
   TORON_ENV: z
@@ -31,7 +36,10 @@ const EnvSchema = z.object({
     .default('local'),
   // Inscription libre (/inscription) : fermée par défaut en auto-hébergement
   // (staging/production) — seuls les comptes invités ou le compte bootstrap CLI peuvent entrer.
-  ALLOW_PUBLIC_SIGNUP: z.enum(['0', '1', 'true', 'false']).optional(),
+  ALLOW_PUBLIC_SIGNUP: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['0', '1', 'true', 'false']).optional(),
+  ),
   // Clé de scellement des liens déposés dans la file d'e-mails, partagée
   // avec le service mail. Absente en local : aucun e-mail n'est déposé.
   MAIL_OUTBOX_KEY: z.preprocess(

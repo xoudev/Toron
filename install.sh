@@ -469,9 +469,9 @@ COMPOSE_PROFILES=()
 
 build_compose_profiles() {
   COMPOSE_PROFILES=()
-  [ "${TORON_PROXY_MODE:-}" = "caddy" ] && COMPOSE_PROFILES+=(--profile caddy)
-  [ "${TORON_SMTP_ENABLED:-false}" = "true" ] && COMPOSE_PROFILES+=(--profile smtp)
-  [ "${TORON_CLAMAV_ENABLED:-true}" = "true" ] && COMPOSE_PROFILES+=(--profile clamav)
+  if [ "${TORON_PROXY_MODE:-}" = "caddy" ]; then COMPOSE_PROFILES+=(--profile caddy); fi
+  if [ "${TORON_SMTP_ENABLED:-false}" = "true" ]; then COMPOSE_PROFILES+=(--profile smtp); fi
+  if [ "${TORON_CLAMAV_ENABLED:-true}" = "true" ]; then COMPOSE_PROFILES+=(--profile clamav); fi
 }
 
 detect_active_deployment() {
@@ -825,7 +825,7 @@ cmd_upgrade() {
       compose_cmd="$(detect_compose_cmd "$active_target")" || { err "'${active_target} compose' introuvable."; exit 1; }
       build_compose_profiles
       local app_services=(web worker)
-      [ "${TORON_SMTP_ENABLED:-false}" = "true" ] && app_services+=(mail)
+      if [ "${TORON_SMTP_ENABLED:-false}" = "true" ]; then app_services+=(mail); fi
 
       # shellcheck disable=SC2086
       $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "${COMPOSE_PROFILES[@]}" build "${app_services[@]}"
@@ -838,7 +838,7 @@ cmd_upgrade() {
 
       info "Redémarrage de l'application web (base PostgreSQL non interrompue)..."
       local web_services=(web)
-      [ "${TORON_SMTP_ENABLED:-false}" = "true" ] && web_services+=(mail)
+      if [ "${TORON_SMTP_ENABLED:-false}" = "true" ]; then web_services+=(mail); fi
       # shellcheck disable=SC2086
       $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "${COMPOSE_PROFILES[@]}" up -d --no-deps "${web_services[@]}"
 
@@ -1531,9 +1531,9 @@ deploy_compose_auto() {
   fi
 
   local extra_args=()
-  [ "$proxy_mode" = "caddy" ] && extra_args+=(--profile caddy)
-  [ "$smtp_enabled" = "true" ] && extra_args+=(--profile smtp)
-  [ "${TORON_CLAMAV_ENABLED:-true}" = "true" ] && extra_args+=(--profile clamav)
+  if [ "$proxy_mode" = "caddy" ]; then extra_args+=(--profile caddy); fi
+  if [ "$smtp_enabled" = "true" ]; then extra_args+=(--profile smtp); fi
+  if [ "${TORON_CLAMAV_ENABLED:-true}" = "true" ]; then extra_args+=(--profile clamav); fi
 
   info "Construction et démarrage des conteneurs via '${compose_cmd}'..."
   # shellcheck disable=SC2086

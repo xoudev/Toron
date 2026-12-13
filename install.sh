@@ -9,7 +9,7 @@
 #   ./install.sh                       Assistant interactif (auto ou manuel)
 #   ./install.sh --manual              Mode manuel guidé (génère configs + guide)
 #   ./install.sh --create-bootstrap    Crée le compte admin temporaire (mot de passe unique)
-#   ./install.sh --revoke-bootstrap    Révoque/supprime l'admin temporaire (une fois le vrai Propriétaire prêt)
+#   ./install.sh --revoke-bootstrap    Révoque/supprime l'admin temporaire
 #   ./install.sh --status              Vérifie l'état de l'instance et des comptes
 #   ./install.sh --help                Affiche cette aide
 # ============================================================================
@@ -71,45 +71,106 @@ gen_db_pw() {
   gen_hex 16
 }
 
+# ── Helpers de saisie interactive (sans sous-shell : le prompt s'affiche toujours) ──
+
+# ask <var_name> <prompt> [default]
 ask() {
-  local prompt="$1"
-  local default="${2:-}"
-  local reply=""
-  if [ -n "$default" ]; then
-    printf "%b?%b %s [%s] : " "${C_VOLT}" "${C_RESET}" "$prompt" "$default"
+  local _var="$1"
+  local _prompt="$2"
+  local _default="${3:-}"
+  local _reply=""
+
+  if [ -n "$_default" ]; then
+    printf "%b>%b %s %b[défaut : %s]%b : " "${C_VOLT}${C_BOLD}" "${C_RESET}" "$_prompt" "${C_DIM}" "$_default" "${C_RESET}"
   else
-    printf "%b?%b %s : " "${C_VOLT}" "${C_RESET}" "$prompt"
+    printf "%b>%b %s : " "${C_VOLT}${C_BOLD}" "${C_RESET}" "$_prompt"
   fi
-  IFS= read -r reply || true
-  if [ -z "$reply" ]; then
-    printf "%s" "$default"
+  if ! IFS= read -r _reply; then
+    _reply=""
+  fi
+  # Supprime les espaces début/fin et éventuel \r
+  _reply="${_reply%$'\r'}"
+  _reply="${_reply#"${_reply%%[![:space:]]*}"}"
+  _reply="${_reply%"${_reply##*[![:space:]]}"}"
+
+  if [ -z "$_reply" ]; then
+    printf -v "$_var" '%s' "$_default"
   else
-    printf "%s" "$reply"
+    printf -v "$_var" '%s' "$_reply"
   fi
 }
 
+# ask_choice <var_name> <prompt> <default> <min> <max>
+ask_choice() {
+  local _var="$1"
+  local _prompt="$2"
+  local _default="$3"
+  local _min="$4"
+  local _max="$5"
+  local _val=""
+
+  while true; do
+    ask _val "$_prompt" "$_default"
+    if [[ "$_val" =~ ^[0-9]+$ ]] && [ "$_val" -ge "$_min" ] && [ "$_val" -le "$_max" ]; then
+      printf -v "$_var" '%s' "$_val"
+      return 0
+    fi
+    warn "Choix invalide (« ${_val} »). Entrez un chiffre entre ${_min} et ${_max}."
+  done
+}
+
+# ask_port <var_name> <prompt> <default>
+ask_port() {
+  local _var="$1"
+  local _prompt="$2"
+  local _default="$3"
+  local _val=""
+
+  while true; do
+    ask _val "$_prompt" "$_default"
+    if [[ "$_val" =~ ^[0-9]+$ ]] && [ "$_val" -ge 1 ] && [ "$_val" -le 65535 ]; then
+      printf -v "$_var" '%s' "$_val"
+      return 0
+    fi
+    warn "Port invalide (« ${_val} »). Entrez un nombre entre 1 et 65535."
+  done
+}
+
+# ask_secret <var_name> <prompt>
 ask_secret() {
-  local prompt="$1"
-  local reply=""
-  printf "%b?%b %s (saisie masquée, vide si aucun) : " "${C_VOLT}" "${C_RESET}" "$prompt"
-  IFS= read -rs reply || true
+  local _var="$1"
+  local _prompt="$2"
+  local _reply=""
+  printf "%b>%b %s %b(saisie masquée, Entrée si vide)%b : " "${C_VOLT}${C_BOLD}" "${C_RESET}" "$_prompt" "${C_DIM}" "${C_RESET}"
+  if ! IFS= read -rs _reply; then
+    _reply=""
+  fi
   printf "\n"
-  printf "%s" "$reply"
+  _reply="${_reply%$'\r'}"
+  printf -v "$_var" '%s' "$_reply"
 }
 
+# ask_yes_no <prompt> [o|n]
 ask_yes_no() {
-  local prompt="$1"
-  local default="${2:-n}"
-  local hint="o/N"
-  [ "$default" = "o" ] && hint="O/n"
-  local reply=""
-  printf "%b?%b %s (%s) : " "${C_VOLT}" "${C_RESET}" "$prompt" "$hint"
-  IFS= read -r reply || true
-  reply="${reply:-$default}"
-  case "${reply,,}" in
-    o|oui|y|yes) return 0 ;;
-    *) return 1 ;;
-  esac
+  local _prompt="$1"
+  local _default="${2:-n}"
+  local _hint="o/N"
+  [ "$_default" = "o" ] && _hint="O/n"
+  local _reply=""
+
+  while true; do
+    printf "%b>%b %s %b(%s)%b : " "${C_VOLT}${C_BOLD}" "${C_RESET}" "$_prompt" "${C_DIM}" "$_hint" "${C_RESET}"
+    if ! IFS= read -r _reply; then
+      _reply=""
+    fi
+    _reply="${_reply%$'\r'}"
+    _reply="${_reply:-$_default}"
+    case "${_reply,,}" in
+      o|oui|y|yes) return 0 ;;
+      n|non|no)    return 1 ;;
+      *) warn "Répondez par o (oui) ou n (non)." ;;
+    esac
+  done
 }
 
 detect_compose_cmd() {
@@ -460,19 +521,21 @@ wizard() {
   printf "\n%b====================================================================%b\n" "${C_VOLT}${C_BOLD}" "${C_RESET}"
   printf "%b  TORON — Assistant d'installation auto-hébergée (GRC / SMSI)      %b\n" "${C_BOLD}" "${C_RESET}"
   printf "%b====================================================================%b\n" "${C_VOLT}${C_BOLD}" "${C_RESET}"
-  printf "%b  Zéro dépendance SaaS · Zéro compte par défaut · PostgreSQL RLS   %b\n\n" "${C_DIM}" "${C_RESET}"
+  printf "%b  Zéro dépendance SaaS · Zéro compte par défaut · PostgreSQL RLS   %b\n" "${C_DIM}" "${C_RESET}"
+  printf "%b  Astuce : appuyez sur Entrée pour accepter la valeur entre [ ].   %b\n" "${C_DIM}" "${C_RESET}"
 
   # 1. Mode Automatique vs Manuel guidé
   local mode="auto"
   if [ "$forced_mode" = "manual" ]; then
     mode="manual"
+    printf "\n"
     info "Mode sélectionné : Manuel guidé (aucun conteneur ne sera démarré automatiquement)."
   else
     section "1/5 · Mode de déploiement"
     printf "  1) Automatique  (génère la config, déploie les conteneurs, migre la base et crée l'admin temporaire)\n"
-    printf "  2) Manuel guidé (génère la config sécurisée + manifests + guide pas-à-pas DEPLOY_MANUAL.md)\n"
-    local m_choice
-    m_choice="$(ask "Choisissez le mode (1 ou 2)" "1")"
+    printf "  2) Manuel guidé (génère la config sécurisée + manifests + guide pas-à-pas DEPLOY_MANUAL.md)\n\n"
+    local m_choice=""
+    ask_choice m_choice "Votre choix (1 ou 2)" "1" 1 2
     [ "$m_choice" = "2" ] && mode="manual"
   fi
 
@@ -481,9 +544,9 @@ wizard() {
   printf "  1) Docker Compose (recommandé pour un serveur dédié / VM)\n"
   printf "  2) Podman Compose (rootless Podman)\n"
   printf "  3) Podman Pod natif (infra/podman/toron-pod.yaml)\n"
-  printf "  4) Kubernetes (manifests infra/k8s/ + Kustomize)\n"
-  local t_choice target="docker"
-  t_choice="$(ask "Choisissez la cible (1-4)" "1")"
+  printf "  4) Kubernetes (manifests infra/k8s/ + Kustomize)\n\n"
+  local t_choice="" target="docker"
+  ask_choice t_choice "Votre choix (1 à 4)" "1" 1 4
   case "$t_choice" in
     2) target="podman" ;;
     3) target="podman-pod" ;;
@@ -494,7 +557,7 @@ wizard() {
   # 3. Reverse proxy & HTTPS
   local proxy_mode="existing"
   local toron_env="production"
-  local domain="grc.exemple.fr"
+  local domain="grc.mon-entreprise.fr"
   local bind_host="127.0.0.1"
   local port="3000"
   local public_url=""
@@ -502,32 +565,32 @@ wizard() {
   section "3/5 · Exposition réseau et HTTPS"
   if [ "$target" = "k8s" ]; then
     proxy_mode="k8s-ingress"
-    domain="$(ask "Nom de domaine public de votre instance Toron" "grc.mon-entreprise.fr")"
+    ask domain "Nom de domaine public de votre instance Toron (Ingress TLS)" "grc.mon-entreprise.fr"
     public_url="https://${domain}"
   else
     printf "  1) Caddy HTTPS automatique (Let's Encrypt, ouvre les ports 80 et 443)\n"
     printf "  2) Reverse proxy existant (Nginx, Traefik, HAProxy -> Toron écoute sur 127.0.0.1)\n"
-    printf "  3) HTTP local / intranet sans TLS (tests ou réseau isolé uniquement)\n"
-    local p_choice
-    p_choice="$(ask "Choisissez le mode HTTPS / proxy (1-3)" "1")"
+    printf "  3) HTTP local / intranet sans TLS (tests ou réseau isolé uniquement)\n\n"
+    local p_choice=""
+    ask_choice p_choice "Votre choix (1 à 3)" "1" 1 3
     case "$p_choice" in
       1)
         proxy_mode="caddy"
-        domain="$(ask "Nom de domaine pointant vers ce serveur (DNS A/AAAA)" "grc.mon-entreprise.fr")"
+        ask domain "Nom de domaine pointant vers ce serveur (DNS A/AAAA)" "grc.mon-entreprise.fr"
         public_url="https://${domain}"
         ;;
       3)
         proxy_mode="http"
         toron_env="local"
-        domain="$(ask "Hôte ou IP d'accès" "127.0.0.1")"
-        port="$(ask "Port HTTP d'écoute" "3000")"
-        bind_host="$(ask "Adresse d'écoute (127.0.0.1 ou 0.0.0.0 pour LAN)" "127.0.0.1")"
+        ask domain "Hôte ou adresse IP d'accès" "127.0.0.1"
+        ask_port port "Port HTTP d'écoute" "3000"
+        ask bind_host "Adresse d'écoute (127.0.0.1 ou 0.0.0.0 pour LAN)" "127.0.0.1"
         public_url="http://${domain}:${port}"
         ;;
       *)
         proxy_mode="existing"
-        domain="$(ask "Nom de domaine public géré par votre reverse proxy" "grc.mon-entreprise.fr")"
-        port="$(ask "Port local d'écoute sur 127.0.0.1" "3000")"
+        ask domain "Nom de domaine public géré par votre reverse proxy" "grc.mon-entreprise.fr"
+        ask_port port "Port local d'écoute sur 127.0.0.1" "3000"
         public_url="https://${domain}"
         ;;
     esac
@@ -535,16 +598,24 @@ wizard() {
 
   # 4. Messagerie SMTP auto-hébergée
   section "4/5 · Relais SMTP d'entreprise (auto-hébergé)"
-  local smtp_host smtp_port smtp_tls smtp_user smtp_pass mail_from
-  smtp_host="$(ask "Hôte SMTP (ex. smtp.mon-entreprise.fr ou relais interne)" "smtp.${domain}")"
-  smtp_port="$(ask "Port SMTP (587 STARTTLS, 465 SMTPS, 25 relais interne)" "587")"
-  smtp_tls="$(ask "Chiffrement SMTP (starttls / smtps / none)" "starttls")"
-  smtp_user="$(ask "Utilisateur SMTP (laisser vide si relais IP sans auth)" "")"
-  smtp_pass=""
+  local smtp_host="" smtp_port="" smtp_tls="" smtp_user="" smtp_pass="" mail_from=""
+  local default_mail_domain="$domain"
+  [[ "$default_mail_domain" =~ ^[0-9.]+$ ]] && default_mail_domain="toron.local"
+
+  ask smtp_host "Hôte SMTP (ex. smtp.mon-entreprise.fr ou relais interne)" "smtp.${default_mail_domain}"
+  ask_port smtp_port "Port SMTP (587 STARTTLS, 465 SMTPS, 25 relais interne)" "587"
+  while true; do
+    ask smtp_tls "Chiffrement SMTP (starttls / smtps / none)" "starttls"
+    case "${smtp_tls,,}" in
+      starttls|smtps|none) smtp_tls="${smtp_tls,,}"; break ;;
+      *) warn "Valeur attendue : starttls, smtps ou none." ;;
+    esac
+  done
+  ask smtp_user "Utilisateur SMTP (Entrée si relais interne sans authentification)" ""
   if [ -n "$smtp_user" ]; then
-    smtp_pass="$(ask_secret "Mot de passe SMTP")"
+    ask_secret smtp_pass "Mot de passe SMTP"
   fi
-  mail_from="$(ask "Adresse d'expédition (MAIL_FROM)" "ne-pas-repondre@${domain}")"
+  ask mail_from "Adresse d'expédition (MAIL_FROM)" "ne-pas-repondre@${default_mail_domain}"
 
   # 5. Politique de comptes & admin temporaire
   section "5/5 · Comptes, inscriptions et administrateur temporaire"
@@ -552,24 +623,36 @@ wizard() {
   if ask_yes_no "Autoriser l'inscription libre sur /inscription ? (Non recommandé en auto-hébergement)" "n"; then
     allow_signup="true"
   fi
-  local bootstrap_email
-  bootstrap_email="$(ask "Adresse du compte administrateur temporaire (à supprimer après config)" "bootstrap@${domain}")"
+  local bootstrap_email=""
+  ask bootstrap_email "Adresse du compte administrateur temporaire (à supprimer après config)" "bootstrap@${default_mail_domain}"
+
+  # Récapitulatif clair avant toute écriture ou exécution
+  section "Récapitulatif de votre configuration"
+  printf "  Mode               : %s\n" "$mode"
+  printf "  Orchestrateur      : %s\n" "$target"
+  printf "  Exposition / HTTPS : %s (%s)\n" "$proxy_mode" "$public_url"
+  printf "  Relais SMTP        : %s:%s (%s) · de %s\n" "$smtp_host" "$smtp_port" "$smtp_tls" "$mail_from"
+  printf "  Inscriptions /reg  : %s\n" "$([ "$allow_signup" = "true" ] && echo "Ouvertes" || echo "Fermées (invitations uniquement)")"
+  printf "  Admin temporaire   : %s (mot de passe aléatoire unique)\n\n" "$bootstrap_email"
+
+  if ! ask_yes_no "Valider et générer la configuration ?" "o"; then
+    warn "Installation annulée. Aucun fichier n'a été modifié."
+    exit 0
+  fi
+
+  local db_host="db"
+  [ "$target" = "podman-pod" ] && db_host="127.0.0.1"
+  [ "$target" = "k8s" ] && db_host="toron-db"
 
   if [ -f "$ENV_FILE" ]; then
     warn "Un fichier ${ENV_FILE} existe déjà."
-    if ! ask_yes_no "Écraser ${ENV_FILE} et régénérer les secrets ?" "n"; then
-      info "Conservation du fichier ${ENV_FILE} existant."
-    else
-      local db_host="db"
-      [ "$target" = "podman-pod" ] && db_host="127.0.0.1"
-      [ "$target" = "k8s" ] && db_host="toron-db"
+    if ask_yes_no "Écraser ${ENV_FILE} et régénérer les secrets ?" "n"; then
       write_env_file "$toron_env" "$domain" "$bind_host" "$port" "$public_url" "$allow_signup" \
         "$smtp_host" "$smtp_port" "$smtp_tls" "$smtp_user" "$smtp_pass" "$mail_from" "$bootstrap_email" "$db_host"
+    else
+      info "Conservation du fichier ${ENV_FILE} existant."
     fi
   else
-    local db_host="db"
-    [ "$target" = "podman-pod" ] && db_host="127.0.0.1"
-    [ "$target" = "k8s" ] && db_host="toron-db"
     write_env_file "$toron_env" "$domain" "$bind_host" "$port" "$public_url" "$allow_signup" \
       "$smtp_host" "$smtp_port" "$smtp_tls" "$smtp_user" "$smtp_pass" "$mail_from" "$bootstrap_email" "$db_host"
   fi
@@ -582,7 +665,7 @@ wizard() {
     section "Configuration terminée (mode manuel guidé)"
     info "Tous vos fichiers sont prêts. Suivez le guide personnalisé : ${MANUAL_GUIDE}"
     if [ "$mode" = "auto" ] && { [ "$target" = "k8s" ] || [ "$target" = "podman-pod" ]; }; then
-      info "Pour ${target}, le build/push sur votre registre privé ou le pod local se lance avec les commandes exactes listées dans ${MANUAL_GUIDE}."
+      info "Pour ${target}, lancez les commandes exactes listées dans ${MANUAL_GUIDE}."
     fi
     return 0
   fi
@@ -617,7 +700,7 @@ wizard() {
 main() {
   local arg="${1:-}"
   case "$arg" in
-    "" )
+    "")
       wizard ""
       ;;
     --manual)

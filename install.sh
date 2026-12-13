@@ -758,7 +758,9 @@ cmd_upgrade() {
         local old_rev new_rev
         old_rev="$(git -C "$SCRIPT_DIR" rev-parse --short HEAD)"
         info "2/4 · Récupération des dernières mises à jour (git pull --ff-only)..."
-        git -C "$SCRIPT_DIR" pull --ff-only
+        # Rétablit umask 022 pour git checkout : sinon les fichiers mis à jour en 0600
+        # deviennent illisibles par l'utilisateur non-root (UID 10001) dans les images Docker.
+        (umask 022 && git -C "$SCRIPT_DIR" pull --ff-only)
         new_rev="$(git -C "$SCRIPT_DIR" rev-parse --short HEAD)"
         if [ "$old_rev" = "$new_rev" ]; then
           ok "Code déjà à jour (${new_rev})."

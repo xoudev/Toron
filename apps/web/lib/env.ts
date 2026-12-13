@@ -29,6 +29,9 @@ const EnvSchema = z.object({
   TORON_ENV: z
     .enum(['local', 'staging', 'production'], 'TORON_ENV invalide — attendu local, staging ou production.')
     .default('local'),
+  // Inscription libre (/inscription) : fermée par défaut en auto-hébergement
+  // (staging/production) — seuls les comptes invités ou le compte bootstrap CLI peuvent entrer.
+  ALLOW_PUBLIC_SIGNUP: z.enum(['0', '1', 'true', 'false']).optional(),
   // Clé de scellement des liens déposés dans la file d'e-mails, partagée
   // avec le service mail. Absente en local : aucun e-mail n'est déposé.
   MAIL_OUTBOX_KEY: z.preprocess(
@@ -72,4 +75,14 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
 export function env(): Env {
   cached ??= parseEnv(process.env);
   return cached;
+}
+
+/**
+ * Autorise-t-on l'inscription publique libre (/inscription sans invitation) ?
+ * Fermée par défaut hors développement local (auto-hébergement sécurisé).
+ */
+export function isPublicSignupAllowed(source: Env = env()): boolean {
+  if (source.ALLOW_PUBLIC_SIGNUP === '1' || source.ALLOW_PUBLIC_SIGNUP === 'true') return true;
+  if (source.ALLOW_PUBLIC_SIGNUP === '0' || source.ALLOW_PUBLIC_SIGNUP === 'false') return false;
+  return source.TORON_ENV === 'local';
 }

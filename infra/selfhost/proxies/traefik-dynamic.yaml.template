@@ -1,0 +1,18 @@
+# Exemple de configuration dynamique Traefik v3 pour Toron auto-hébergé
+# Remplacez __TORON_DOMAIN__, __TORON_PORT__ et le nom de votre certResolver.
+
+http:
+  routers:
+    toron:
+      rule: "Host(`__TORON_DOMAIN__`)"
+      entryPoints:
+        - websecure
+      service: toron-web
+      tls:
+        certResolver: letsencrypt
+
+  services:
+    toron-web:
+      loadBalancer:
+        servers:
+          - url: "http://127.0.0.1:__TORON_PORT__"

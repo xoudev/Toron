@@ -5,7 +5,7 @@ import {
   PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PASSWORD_RESET_TTL_SECONDS, RESET_TOKEN_PATTERN,
   resetIdentifierStorage,
 } from '@toron/core';
-import { schema, type Db } from '@toron/db';
+import { listPendingInvitationsForEmail, schema, type Db } from '@toron/db';
 import { APIError, BASE_ERROR_CODES, type BetterAuthOptions } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { createAuthMiddleware } from 'better-auth/api';
@@ -31,6 +31,8 @@ export interface AuthOptionsDeps {
   baseURL: string;
   secret: string;
   passwordReset: PasswordResetHooks;
+  /** Si false (défaut en auto-hébergement), seul un e-mail déjà invité peut créer un compte. */
+  allowPublicSignup?: boolean;
   /**
    * Reçoit les tâches lancées après la réponse (dépôt de l'e-mail de
    * réinitialisation). Better Auth leur a déjà attaché un .catch.
@@ -111,6 +113,21 @@ export function buildAuthOptions(deps: AuthOptionsDeps) {
         // Le GET à jeton valide le lien sans le consommer puis redirige
         // avec ?token= : fermé, comme dans proxy.ts.
         if (ctx.path === '/reset-password/:token') throw new APIError('NOT_FOUND');
+        // En auto-hébergement (ALLOW_PUBLIC_SIGNUP=false), l'inscription libre
+        // est fermée côté API : seules les adresses ayant une invitation en attente
+        // peuvent créer un compte.
+        if (ctx.path === '/sign-up/email' && deps.allowPublicSignup === false) {
+          const body: unknown = ctx.body;
+          const email = body && typeof body === 'object' ? (body as { email?: unknown }).email : undefined;
+          const pending = typeof email === 'string' && email.trim()
+            ? await listPendingInvitationsForEmail(deps.db, email.trim())
+            : [];
+          if (pending.length === 0) {
+            throw new APIError('FORBIDDEN', {
+              message: 'Les inscriptions publiques sont fermées sur cette instance. Demandez une invitation à votre administrateur Toron.',
+            });
+          }
+        }
         if (ctx.path !== '/reset-password') return;
         // La bibliothèque retente en clair un identifiant introuvable sous
         // son empreinte : une empreinte lue en base servirait alors de

@@ -1,14 +1,15 @@
 import { MEMBERSHIP_ROLE_LABEL, urgentWorkCount, workKindEnabled } from '@toron/core';
-import { countUnreadNotifications, listMyWork, withTenant } from '@toron/db';
+import { countUnreadNotifications, getBootstrapAdminStatus, listMyWork, withTenant } from '@toron/db';
 import { AppShell, BrandMark, NotificationsProvider } from '@toron/ui';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 
+import { BootstrapAdminBanner } from '@/components/bootstrap-admin-banner';
 import { NotificationCenter } from '@/components/notification-center';
 import { OnboardingTour, OnboardingTourTrigger } from '@/components/onboarding-tour';
 import { SearchPalette } from '@/components/search-palette';
 import { SignOutButton } from '@/components/sign-out-button';
-import { appDb } from '@/lib/db';
+import { appDb, authDb } from '@/lib/db';
 import { todayParis } from '@/lib/format';
 import { getOrganisationOverview } from '@/lib/organisation-overview';
 import { getTenantContext } from '@/lib/tenant-context-cache';
@@ -56,10 +57,16 @@ export default async function TenantLayout({
   }
 
   const overview = await getOrganisationOverview(ctx.tenantId);
-  const { myWork, unread } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
-    myWork: await listMyWork(tx, ctx.userId),
-    unread: await countUnreadNotifications(tx, ctx.userId),
-  }));
+  const [{ myWork, unread }, bootstrapStatus] = await Promise.all([
+    withTenant(appDb().db, ctx.tenantId, async (tx) => ({
+      myWork: await listMyWork(tx, ctx.userId),
+      unread: await countUnreadNotifications(tx, ctx.userId),
+    })),
+    getBootstrapAdminStatus(authDb().db),
+  ]);
+  const showBootstrapBanner =
+    bootstrapStatus.active &&
+    (ctx.role === 'owner' || bootstrapStatus.bootstrapUsers.some((u) => u.id === ctx.userId));
 
   // Chaque page fournit sa propre topbar (fil d'Ariane contextuel).
   return (
@@ -85,6 +92,13 @@ export default async function TenantLayout({
           />
         }
       >
+        {showBootstrapBanner ? (
+          <BootstrapAdminBanner
+            bootstrapEmails={bootstrapStatus.bootstrapUsers.map((u) => u.email)}
+            realOwnerCount={bootstrapStatus.realOwnerCount}
+            settingsHref={`/t/${slug}/parametres`}
+          />
+        ) : null}
         {children}
         <SearchPalette slug={slug} />
         <NotificationCenter slug={slug} />

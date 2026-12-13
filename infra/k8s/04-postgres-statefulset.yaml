@@ -1,0 +1,88 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: toron-db
+  namespace: toron
+spec:
+  clusterIP: None
+  selector:
+    app: toron-db
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: toron-db
+  namespace: toron
+spec:
+  serviceName: toron-db
+  replicas: 1
+  selector:
+    matchLabels:
+      app: toron-db
+  template:
+    metadata:
+      labels:
+        app: toron-db
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:18.6-alpine3.23@sha256:885cf05d376c7cf27afef02073e6bdac3841252537f16e244fd1c1e6a7c99fb1
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: toron
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: toron-secrets
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: toron-secrets
+                  key: POSTGRES_PASSWORD
+            - name: TORON_APP_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: toron-secrets
+                  key: TORON_APP_DB_PASSWORD
+            - name: TORON_AUTH_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: toron-secrets
+                  key: TORON_AUTH_DB_PASSWORD
+            - name: TORON_MAIL_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: toron-secrets
+                  key: TORON_MAIL_DB_PASSWORD
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d toron"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql
+            - name: initdb
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+      volumes:
+        - name: initdb
+          configMap:
+            name: toron-postgres-init
+            defaultMode: 0555
+  volumeClaimTemplates:
+    - metadata:
+        name: pgdata
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 20Gi

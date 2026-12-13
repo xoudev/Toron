@@ -1,9 +1,16 @@
-# Toron — Déploiement auto-hébergé (on-premise / cloud privé)
-# Usage :
-#   1. Copier infra/.env.selfhost.example vers infra/.env.selfhost et renseigner vos secrets + relais SMTP.
-#   2. docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost up -d --build
+# Toron — Déploiement auto-hébergé (Docker Compose ET Podman Compose)
+# Recommandé : utilisez ./install.sh à la racine du dépôt (mode automatique ou manuel guidé).
 #
-# Zéro dépendance SaaS externe : Postgres 18 (RLS), ClamAV local, Typst PDF local, relais SMTP d'entreprise.
+# Usage manuel :
+#   1. Copier infra/.env.selfhost.example vers infra/.env.selfhost et renseigner vos secrets.
+#   2. Sans Caddy (reverse proxy existant) :
+#        docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost up -d --build
+#      Avec Caddy HTTPS automatique :
+#        docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost --profile caddy up -d --build
+#   3. Initialiser le schéma + référentiels (zéro compte par défaut) :
+#        docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost run --rm -e DATABASE_URL_ADMIN="$DATABASE_URL_ADMIN" worker node packages/db/src/admin-cli.ts init
+#   4. Créer le compte admin temporaire (à supprimer après configuration) :
+#        docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost run --rm -e DATABASE_URL_AUTH="$DATABASE_URL_AUTH" worker node packages/db/src/admin-cli.ts create-bootstrap
 
 services:
   db:
@@ -15,33 +22,51 @@ services:
       POSTGRES_DB: toron
       POSTGRES_USER: ${POSTGRES_USER:-toron_admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Definissez POSTGRES_PASSWORD dans .env.selfhost}
+      TORON_APP_DB_PASSWORD: ${TORON_APP_DB_PASSWORD:?Definissez TORON_APP_DB_PASSWORD}
+      TORON_AUTH_DB_PASSWORD: ${TORON_AUTH_DB_PASSWORD:?Definissez TORON_AUTH_DB_PASSWORD}
+      TORON_MAIL_DB_PASSWORD: ${TORON_MAIL_DB_PASSWORD:?Definissez TORON_MAIL_DB_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql
-      - ./initdb:/docker-entrypoint-initdb.d:ro
+      - ./selfhost/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-toron_admin} -d toron"]
       interval: 5s
       timeout: 3s
-      retries: 10
+      retries: 15
 
   web:
     build:
       context: ..
       dockerfile: infra/web.Dockerfile
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/apps/web/.next/cache:mode=1777
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
     environment:
-      TORON_ENV: production
+      TORON_ENV: ${TORON_ENV:-production}
+      NEXT_TELEMETRY_DISABLED: "1"
+      ALLOW_PUBLIC_SIGNUP: ${ALLOW_PUBLIC_SIGNUP:-false}
       DATABASE_URL_APP: ${DATABASE_URL_APP:?Definissez DATABASE_URL_APP}
       DATABASE_URL_AUTH: ${DATABASE_URL_AUTH:?Definissez DATABASE_URL_AUTH}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Definissez BETTER_AUTH_SECRET (32+ car.)}
       BETTER_AUTH_URL: ${PUBLIC_BASE_URL:?Definissez PUBLIC_BASE_URL (https://grc.votre-domaine.fr)}
       MAIL_OUTBOX_KEY: ${MAIL_OUTBOX_KEY:?Definissez MAIL_OUTBOX_KEY (32+ car.)}
-      CLAMAV_URL: tcp://clamav:3310
+      CLAMAV_URL: ${CLAMAV_URL:-tcp://clamav:3310}
+      SERVER_ACTION_ALLOWED_ORIGINS: ${SERVER_ACTION_ALLOWED_ORIGINS:-}
     ports:
-      # Écoute locale par défaut : exposer via votre reverse proxy TLS (Nginx, Caddy, Traefik).
+      # Écoute locale par défaut : exposer via Caddy (--profile caddy) ou votre reverse proxy TLS.
       - "${TORON_BIND_HOST:-127.0.0.1}:${TORON_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/connexion"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
     depends_on:
       db:
         condition: service_healthy
@@ -77,10 +102,10 @@ services:
       - no-new-privileges:true
     command: ["node", "workers/src/mail.ts"]
     environment:
-      TORON_ENV: production
+      TORON_ENV: ${TORON_ENV:-production}
       DATABASE_URL_MAIL: ${DATABASE_URL_MAIL:?Definissez DATABASE_URL_MAIL}
       MAIL_OUTBOX_KEY: ${MAIL_OUTBOX_KEY:?Definissez MAIL_OUTBOX_KEY}
-      MAIL_TRANSPORT: smtp
+      MAIL_TRANSPORT: ${MAIL_TRANSPORT:-smtp}
       SMTP_HOST: ${SMTP_HOST:?Definissez SMTP_HOST (relais SMTP interne ou fournisseur)}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_TLS: ${SMTP_TLS:-starttls}
@@ -98,6 +123,36 @@ services:
       db:
         condition: service_healthy
 
+  # Reverse proxy HTTPS automatique (activé via --profile caddy)
+  caddy:
+    image: caddy:2.11.7-alpine@sha256:d8542f48d34a9cf4e4c11a478865229840e87e4c96ea3f439101f31a5d35f75f
+    profiles: ["caddy"]
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TORON_DOMAIN: ${TORON_DOMAIN:?Definissez TORON_DOMAIN pour activer Caddy HTTPS}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./selfhost/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+
 volumes:
   pgdata:
   clamav-db:
+  caddy-data:
+  caddy-config:

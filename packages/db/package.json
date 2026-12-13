@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "migrate": "node src/migrate-cli.ts",
-    "seed": "node src/seed-cli.ts"
+    "seed": "node src/seed-cli.ts",
+    "admin": "node src/admin-cli.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",

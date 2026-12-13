@@ -12,6 +12,10 @@ export {
   listPendingInvitationsForEmail, acceptInvitation, previewInvitation,
   type InvitationRow, type PendingInvitation, type AcceptInvitationResult, type InvitationPreview,
 } from './queries/invitations.ts';
+export {
+  getBootstrapAdminStatus, revokeBootstrapAdmins,
+  type BootstrapAdminStatus, type RevokeBootstrapOutcome, type RevokeBootstrapResult,
+} from './queries/bootstrap.ts';
 export { exportTenantData, exportedTableNames, type TenantExport } from './queries/tenant-export.ts';
 export { listMyWork } from './queries/work.ts';
 export {

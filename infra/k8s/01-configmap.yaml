@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: toron-config
+  namespace: toron
+data:
+  TORON_ENV: "production"
+  ALLOW_PUBLIC_SIGNUP: "false"
+  NEXT_TELEMETRY_DISABLED: "1"
+  PUBLIC_BASE_URL: "https://grc.votre-entreprise.fr"
+  BETTER_AUTH_URL: "https://grc.votre-entreprise.fr"
+  CLAMAV_URL: "tcp://toron-clamav:3310"
+  MAIL_TRANSPORT: "smtp"
+  SMTP_HOST: "smtp.votre-entreprise.fr"
+  SMTP_PORT: "587"
+  SMTP_TLS: "starttls"
+  MAIL_FROM: "ne-pas-repondre@votre-entreprise.fr"
+  TORON_BOOTSTRAP_EMAIL: "bootstrap@votre-entreprise.fr"

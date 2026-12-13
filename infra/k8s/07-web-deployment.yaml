@@ -1,0 +1,91 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: toron-web
+  namespace: toron
+spec:
+  selector:
+    app: toron-web
+  ports:
+    - port: 80
+      targetPort: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: toron-web
+  namespace: toron
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: toron-web
+  template:
+    metadata:
+      labels:
+        app: toron-web
+    spec:
+      containers:
+        - name: web
+          # Remplacez par l'image de votre registre privé (buildée depuis infra/web.Dockerfile)
+          image: ghcr.io/xoudev/toron-web:latest
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: toron-config
+          env:
+            - name: DATABASE_URL_APP
+              valueFrom:
+                secretKeyRef:
+                  name: toron-secrets
+                  key: DATABASE_URL_APP
+            - name: DATABASE_URL_AUTH
+              valueFrom:
+                secretKeyRef:
+                  name: toron-secrets
+                  key: DATABASE_URL_AUTH
+            - name: BETTER_AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: toron-secrets
+                  key: BETTER_AUTH_SECRET
+            - name: MAIL_OUTBOX_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: toron-secrets
+                  key: MAIL_OUTBOX_KEY
+          readinessProbe:
+            httpGet:
+              path: /connexion
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /connexion
+              port: 3000
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          resources:
+            requests:
+              memory: 256Mi
+              cpu: 100m
+            limits:
+              memory: 1Gi
+          securityContext:
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: next-cache
+              mountPath: /app/apps/web/.next/cache
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: next-cache
+          emptyDir: {}

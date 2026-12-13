@@ -1,105 +1,63 @@
-'use client';
+import { previewInvitation } from '@toron/db';
+import { BrandMark } from '@toron/ui';
+import type { Metadata } from 'next';
 
-import { useSearchParams } from 'next/navigation';
-import { Suspense, useState } from 'react';
-
-import { authClient } from '@/lib/auth-client';
+import { authDb } from '@/lib/db';
+import { isPublicSignupAllowed } from '@/lib/env';
 import { safeInternalPath } from '@/lib/safe-path';
 
-export default function InscriptionPage() {
-  return (
-    <Suspense fallback={null}>
-      <InscriptionForm />
-    </Suspense>
-  );
-}
+import { InscriptionForm } from './inscription-form';
 
-function InscriptionForm() {
-  const suite = safeInternalPath(useSearchParams().get('suite'));
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [erreur, setErreur] = useState<string | null>(null);
-  const [enCours, setEnCours] = useState(false);
+export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: 'Créer un compte | Toron' };
 
-  async function creerCompte(e: React.FormEvent) {
-    e.preventDefault();
-    setErreur(null);
-    if (password.length < 12) {
-      setErreur('Mot de passe trop court — 12 caractères minimum.');
-      return;
-    }
-    setEnCours(true);
-    const { error } = await authClient.signUp
-      .email({
-        name,
-        email,
-        password,
-        callbackURL: suite,
-      })
-      // Réseau indisponible : message générique, sans laisser le bouton bloqué.
-      .catch(() => ({ error: { status: 0, code: undefined } }));
-    if (error) {
-      setEnCours(false);
-      // FAILED_TO_* (création du compte ou de la session) est une panne côté
-      // serveur, renvoyée pourtant en 400 ou 422 : ce n'est pas une erreur de saisie.
-      setErreur(
-        error.code?.startsWith('USER_ALREADY_EXISTS')
-          ? 'Un compte existe déjà avec cette adresse — connectez-vous plutôt.'
-          : error.status === 429
-            ? 'Trop de tentatives — patientez une minute puis réessayez.'
-            : error.code?.startsWith('FAILED_TO_')
-              ? 'Création impossible pour le moment — réessayez dans quelques instants.'
-              : error.status === 400 || error.status === 422
-                ? 'Création impossible — vérifiez les champs saisis puis réessayez.'
-                : 'Création impossible pour le moment — réessayez dans quelques instants.',
-      );
-      return;
-    }
-    // La session est ouverte : on poursuit vers la destination demandée.
-    window.location.assign(suite);
+const INVITE_PATH_RE = /^\/invitations\/([A-Za-z0-9_-]{32,64})$/;
+
+export default async function InscriptionPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const rawSuite = typeof params['suite'] === 'string' ? params['suite'] : undefined;
+  const suite = safeInternalPath(rawSuite);
+
+  const publicAllowed = isPublicSignupAllowed();
+  const inviteMatch = INVITE_PATH_RE.exec(suite);
+  const preview = inviteMatch?.[1]
+    ? await previewInvitation(authDb().db, inviteMatch[1])
+    : null;
+  const validInvite = preview && preview.state === 'en_attente' ? preview : null;
+
+  if (!publicAllowed && !validInvite) {
+    return (
+      <main className="auth-page">
+        <div className="auth-card">
+          <span className="org-brand" style={{ marginBottom: 12 }}>
+            <BrandMark size={22} />
+            <b>toron</b>
+          </span>
+          <h1>Inscriptions sur invitation uniquement</h1>
+          <p>
+            Cette instance Toron auto-hébergée n’autorise pas la création libre de compte. Demandez
+            un lien d’invitation à votre administrateur ou RSSI.
+          </p>
+          <a className="btn btn-primary" href="/connexion">
+            Aller à la connexion
+          </a>
+        </div>
+      </main>
+    );
   }
 
   return (
-    <main className="auth-page">
-      <div className="auth-card">
-      <h1>Créer un compte Toron</h1>
-      <form onSubmit={creerCompte}>
-        <label>
-          Nom complet
-          <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required />
-        </label>
-        <label>
-          Adresse e-mail professionnelle
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
-            required
-          />
-        </label>
-        <label>
-          Mot de passe (12 caractères minimum)
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="new-password"
-            minLength={12}
-            required
-          />
-        </label>
-        {erreur ? <p role="alert">{erreur}</p> : null}
-        <button className="btn btn-primary" type="submit" disabled={enCours}>
-          {enCours ? 'Création…' : 'Créer le compte'}
-        </button>
-      </form>
-      <p className="auth-alt">
-        Déjà un compte ?{' '}
-        <a href={suite === '/organisations' ? '/connexion' : `/connexion?suite=${encodeURIComponent(suite)}`}>Se connecter</a>
-      </p>
-      </div>
-    </main>
+    <InscriptionForm
+      suite={suite}
+      invitationContext={
+        validInvite
+          ? { tenantName: validInvite.tenantName, maskedEmail: validInvite.maskedEmail }
+          : null
+      }
+    />
   );
 }

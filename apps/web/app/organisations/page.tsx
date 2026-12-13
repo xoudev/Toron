@@ -1,11 +1,12 @@
 import { MEMBERSHIP_ROLE_LABEL, type MembershipRole } from '@toron/core';
-import { listPendingInvitationsForEmail, schema } from '@toron/db';
+import { getBootstrapAdminStatus, listPendingInvitationsForEmail, schema } from '@toron/db';
 import { BrandMark, ThemeToggle } from '@toron/ui';
 import { eq } from 'drizzle-orm';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
+import { BootstrapAdminBanner } from '@/components/bootstrap-admin-banner';
 import { SignOutButton } from '@/components/sign-out-button';
 import { auth } from '@/lib/auth';
 import { authDb } from '@/lib/db';
@@ -33,6 +34,11 @@ export default async function OrganisationsPage({ searchParams }: { searchParams
     .where(eq(schema.memberships.userId, session.user.id))
     .orderBy(schema.tenants.name);
   const invitations = await listPendingInvitationsForEmail(db, session.user.email);
+  const bootstrapStatus = await getBootstrapAdminStatus(db);
+  const showBootstrapBanner =
+    bootstrapStatus.active &&
+    (bootstrapStatus.bootstrapUsers.some((u) => u.id === session.user.id) ||
+      rows.some((r) => r.role === 'owner'));
 
   // Un seul espace et aucune invitation : l'utilisateur y entre directement,
   // sauf s'il vient choisir ou créer un espace (« Changer d'organisation »).
@@ -59,6 +65,15 @@ export default async function OrganisationsPage({ searchParams }: { searchParams
           organisation est un espace isolé : ses membres, périmètres et données ne se mélangent
           jamais avec ceux d’une autre.
         </p>
+
+        {showBootstrapBanner ? (
+          <div style={{ margin: '12px 0', borderRadius: 10, overflow: 'hidden', border: '1px solid color-mix(in srgb, var(--warn) 35%, transparent)' }}>
+            <BootstrapAdminBanner
+              bootstrapEmails={bootstrapStatus.bootstrapUsers.map((u) => u.email)}
+              realOwnerCount={bootstrapStatus.realOwnerCount}
+            />
+          </div>
+        ) : null}
 
         {invitations.length > 0 ? (
           <section className="org-section" aria-labelledby="org-invitations">

@@ -1,0 +1,107 @@
+# Toron — Pod Podman natif (podman kube play)
+# Usage après build des images locales (`toron-web:local`, `toron-worker:local`)
+# et création du secret Podman (`podman secret create toron-env infra/.env.selfhost`) :
+#   podman kube play --configmap infra/podman/toron-config.yaml infra/podman/toron-pod.yaml
+#
+# Remarque : tous les conteneurs d'un Pod Podman partagent localhost (127.0.0.1).
+# Les URLs de base de données et ClamAV pointent donc vers 127.0.0.1.
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: toron
+  labels:
+    app.kubernetes.io/name: toron
+spec:
+  restartPolicy: Always
+  containers:
+    - name: db
+      image: docker.io/library/postgres:18.6-alpine3.23@sha256:885cf05d376c7cf27afef02073e6bdac3841252537f16e244fd1c1e6a7c99fb1
+      envFrom:
+        - secretRef:
+            name: toron-secrets
+      env:
+        - name: POSTGRES_DB
+          value: toron
+        - name: POSTGRES_USER
+          value: toron_admin
+      volumeMounts:
+        - name: pgdata
+          mountPath: /var/lib/postgresql
+        - name: initdb
+          mountPath: /docker-entrypoint-initdb.d
+          readOnly: true
+      securityContext:
+        allowPrivilegeEscalation: false
+
+    - name: clamav
+      image: docker.io/clamav/clamav:1.5.4@sha256:ebec5bc138401b36ae987caa1a3fa3c3b2a21ed3d51f0bfa5852825e663e67b0
+      volumeMounts:
+        - name: clamav-db
+          mountPath: /var/lib/clamav
+      securityContext:
+        allowPrivilegeEscalation: false
+
+    - name: web
+      image: localhost/toron-web:local
+      ports:
+        - containerPort: 3000
+          hostIP: 127.0.0.1
+          hostPort: 3000
+      envFrom:
+        - configMapRef:
+            name: toron-config
+        - secretRef:
+            name: toron-secrets
+      env:
+        - name: CLAMAV_URL
+          value: tcp://127.0.0.1:3310
+        - name: NEXT_TELEMETRY_DISABLED
+          value: "1"
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      volumeMounts:
+        - name: web-tmp
+          mountPath: /tmp
+        - name: web-cache
+          mountPath: /app/apps/web/.next/cache
+
+    - name: worker
+      image: localhost/toron-worker:local
+      envFrom:
+        - configMapRef:
+            name: toron-config
+        - secretRef:
+            name: toron-secrets
+      securityContext:
+        allowPrivilegeEscalation: false
+
+    - name: mail
+      image: localhost/toron-worker:local
+      command: ["node", "workers/src/mail.ts"]
+      envFrom:
+        - configMapRef:
+            name: toron-config
+        - secretRef:
+            name: toron-secrets
+      securityContext:
+        allowPrivilegeEscalation: false
+
+  volumes:
+    - name: pgdata
+      persistentVolumeClaim:
+        claimName: toron-pgdata
+    - name: clamav-db
+      persistentVolumeClaim:
+        claimName: toron-clamav
+    - name: initdb
+      hostPath:
+        path: ./infra/selfhost/initdb
+        type: Directory
+    - name: web-tmp
+      emptyDir: {}
+    - name: web-cache
+      emptyDir: {}

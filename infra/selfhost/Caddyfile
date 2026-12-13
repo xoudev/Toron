@@ -1,0 +1,25 @@
+# Toron Auto-hébergé — Caddy HTTPS automatique (Let's Encrypt / ACME)
+# Les en-têtes applicatifs (CSP à nonce, HSTS, X-Frame-Options, etc.) sont
+# posés directement par Toron. Caddy gère TLS, compression et masquage des
+# jetons dans les journaux d'accès.
+
+{$TORON_DOMAIN} {
+	encode zstd gzip
+
+	reverse_proxy web:3000 {
+		header_up X-Real-IP {remote_host}
+	}
+
+	header -Server
+
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "(?i)(/(?:invitations|fournisseur)/|%2F(?:invitations|fournisseur)%2F)[A-Za-z0-9_-]+" "$1[masque]"
+				request>headers>Referer delete
+			}
+		}
+	}
+}

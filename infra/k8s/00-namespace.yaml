@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: toron
+  labels:
+    app.kubernetes.io/part-of: toron
+    pod-security.kubernetes.io/enforce: baseline

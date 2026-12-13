@@ -49,6 +49,8 @@ export const users = pgTable(
     emailVerified: boolean('email_verified').notNull().default(false),
     image: text('image'),
     twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
+    isBootstrap: boolean('is_bootstrap').notNull().default(false),
+    bootstrapRevokedAt: timestamp('bootstrap_revoked_at', { withTimezone: true }),
     locale: text('locale').notNull().default('fr'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

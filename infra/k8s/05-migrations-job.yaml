@@ -1,0 +1,29 @@
+# Job ponctuel d'initialisation : migrations SQL + référentiels intégrés (zéro compte par défaut).
+# Pour créer ensuite l'administrateur temporaire, lancez :
+#   kubectl -n toron exec deploy/toron-worker -- node packages/db/src/admin-cli.ts create-bootstrap
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: toron-init-db
+  namespace: toron
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          # Remplacez par l'image buildée sur votre registre privé (ex. registry.entreprise.fr/toron-worker:latest)
+          image: ghcr.io/xoudev/toron-worker:latest
+          command: ["node", "packages/db/src/admin-cli.ts", "init"]
+          env:
+            - name: DATABASE_URL_ADMIN
+              valueFrom:
+                secretKeyRef:
+                  name: toron-secrets
+                  key: DATABASE_URL_ADMIN
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

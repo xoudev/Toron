@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: toron
+
+resources:
+  - 00-namespace.yaml
+  - 01-configmap.yaml
+  - 03-postgres-init-configmap.yaml
+  - 04-postgres-statefulset.yaml
+  - 06-clamav-deployment.yaml
+  - 07-web-deployment.yaml
+  - 08-workers-deployment.yaml
+  - 09-ingress.yaml
+# Créez le Secret `toron-secrets` avant déploiement (voir 02-secret.example.yaml ou ./install.sh),
+# puis lancez 05-migrations-job.yaml pour initialiser les migrations et référentiels.

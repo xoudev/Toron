@@ -351,6 +351,14 @@ ensure_k8s_ready() {
         fi
         sleep 2
       done
+      # Copie sécurisée du kubeconfig pour l'utilisateur courant (chmod 600) : évite 'permission denied'.
+      if [ "$(id -u)" -ne 0 ] && [ -n "${HOME:-}" ] && [ -f /etc/rancher/k3s/k3s.yaml ]; then
+        mkdir -p "${HOME}/.kube"
+        run_as_root cp /etc/rancher/k3s/k3s.yaml "${HOME}/.kube/config"
+        run_as_root chown "$(id -u):$(id -g)" "${HOME}/.kube/config"
+        chmod 600 "${HOME}/.kube/config"
+        info "Kubeconfig copié dans ${HOME}/.kube/config (vous pouvez utiliser 'kubectl' sans sudo)."
+      fi
       ok "Cluster k3s prêt."
     else
       warn "Aucun cluster Kubernetes disponible : passage en mode manuel guidé."
@@ -771,6 +779,31 @@ spec:
 EOF
   fi
 
+  cat > "${K8S_LOCAL_DIR}/init-job.yaml" <<EOF
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: toron-init-db
+  namespace: toron
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          image: ${worker_image}
+          imagePullPolicy: ${pull_policy}
+          command: ["node", "packages/db/src/admin-cli.ts", "init"]
+          env:
+            - name: DATABASE_URL_ADMIN
+              valueFrom: { secretKeyRef: { name: toron-secrets, key: DATABASE_URL_ADMIN } }
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+EOF
+
   ok "Manifests Kubernetes locaux générés (${K8S_SECRET_LOCAL} et ${K8S_LOCAL_DIR}/)."
 }
 
@@ -1086,7 +1119,7 @@ deploy_k8s_auto() {
 
   write_k8s_local_files "$web_img" "$worker_img" "$pull_policy"
 
-  info "Application des manifests Kubernetes dans le namespace 'toron'..."
+  info "1/3 · Déploiement de la base PostgreSQL et de ClamAV dans le namespace 'toron'..."
   # shellcheck disable=SC2086
   $kcmd apply -f "${SCRIPT_DIR}/infra/k8s/00-namespace.yaml"
   # shellcheck disable=SC2086
@@ -1099,6 +1132,36 @@ deploy_k8s_auto() {
   $kcmd apply -f "${SCRIPT_DIR}/infra/k8s/04-postgres-statefulset.yaml"
   # shellcheck disable=SC2086
   $kcmd apply -f "${SCRIPT_DIR}/infra/k8s/06-clamav-deployment.yaml"
+
+  info "Attente du démarrage de PostgreSQL (peut prendre 1 à 2 min au premier téléchargement d'image)..."
+  # shellcheck disable=SC2086
+  if ! $kcmd -n toron rollout status statefulset/toron-db --timeout=300s; then
+    err "PostgreSQL n'est pas devenu prêt dans le délai imparti. Diagnostic :"
+    # shellcheck disable=SC2086
+    $kcmd -n toron get pods -o wide || true
+    # shellcheck disable=SC2086
+    $kcmd -n toron describe pod toron-db-0 | tail -n 30 || true
+    # shellcheck disable=SC2086
+    $kcmd -n toron logs toron-db-0 --tail=40 || true
+    exit 1
+  fi
+
+  info "2/3 · Initialisation du schéma PostgreSQL et des référentiels intégrés..."
+  # shellcheck disable=SC2086
+  $kcmd -n toron delete job toron-init-db --ignore-not-found >/dev/null 2>&1 || true
+  # shellcheck disable=SC2086
+  $kcmd apply -f "${K8S_LOCAL_DIR}/init-job.yaml"
+  # shellcheck disable=SC2086
+  if ! $kcmd -n toron wait --for=condition=complete job/toron-init-db --timeout=180s; then
+    err "Le Job d'initialisation de la base a échoué. Logs :"
+    # shellcheck disable=SC2086
+    $kcmd -n toron logs job/toron-init-db --tail=60 || true
+    exit 1
+  fi
+  # shellcheck disable=SC2086
+  $kcmd -n toron logs job/toron-init-db || true
+
+  info "3/3 · Déploiement de l'application web et des workers..."
   # shellcheck disable=SC2086
   $kcmd apply -f "${K8S_LOCAL_DIR}/web.yaml"
   # shellcheck disable=SC2086
@@ -1108,17 +1171,20 @@ deploy_k8s_auto() {
     $kcmd apply -f "${K8S_LOCAL_DIR}/ingress.yaml"
   fi
 
-  info "Attente du démarrage de PostgreSQL et des pods Toron..."
   # shellcheck disable=SC2086
-  $kcmd -n toron rollout status statefulset/toron-db --timeout=180s
+  if ! $kcmd -n toron rollout status deploy/toron-worker --timeout=180s; then
+    err "toron-worker n'est pas prêt. Logs :"
+    # shellcheck disable=SC2086
+    $kcmd -n toron logs deploy/toron-worker --tail=50 || true
+    exit 1
+  fi
   # shellcheck disable=SC2086
-  $kcmd -n toron rollout status deploy/toron-worker --timeout=180s
-  # shellcheck disable=SC2086
-  $kcmd -n toron rollout status deploy/toron-web --timeout=180s
-
-  info "Initialisation du schéma PostgreSQL et des référentiels intégrés..."
-  # shellcheck disable=SC2086
-  $kcmd -n toron exec deploy/toron-worker -- node packages/db/src/admin-cli.ts init
+  if ! $kcmd -n toron rollout status deploy/toron-web --timeout=180s; then
+    err "toron-web n'est pas prêt. Logs :"
+    # shellcheck disable=SC2086
+    $kcmd -n toron logs deploy/toron-web --tail=50 || true
+    exit 1
+  fi
 
   info "Création du compte administrateur temporaire..."
   # shellcheck disable=SC2086

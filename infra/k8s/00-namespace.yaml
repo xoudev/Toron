@@ -4,4 +4,4 @@ metadata:
   name: toron
   labels:
     app.kubernetes.io/part-of: toron
-    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: baseline

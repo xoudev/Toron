@@ -330,6 +330,17 @@ ensure_k8s_ready() {
   local mode="$1"
   local kcmd=""
 
+  # Si k3s est déjà présent mais que l'utilisateur n'a pas encore ~/.kube/config, le synchroniser d'abord.
+  if command -v k3s >/dev/null 2>&1 && [ "$(id -u)" -ne 0 ] && [ -n "${HOME:-}" ] && [ ! -f "${HOME}/.kube/config" ]; then
+    if run_as_root test -f /etc/rancher/k3s/k3s.yaml; then
+      mkdir -p "${HOME}/.kube"
+      run_as_root cp /etc/rancher/k3s/k3s.yaml "${HOME}/.kube/config"
+      run_as_root chown "$(id -u):$(id -g)" "${HOME}/.kube/config"
+      chmod 600 "${HOME}/.kube/config"
+      ok "Kubeconfig k3s synchronisé dans ${HOME}/.kube/config."
+    fi
+  fi
+
   if kcmd="$(kubectl_bin 2>/dev/null)" && $kcmd cluster-info >/dev/null 2>&1; then
     ok "Cluster Kubernetes détecté et joignable (${kcmd})."
   else
@@ -563,6 +574,14 @@ write_k8s_local_files() {
   mkdir -p "$K8S_LOCAL_DIR"
   local k8s_db="toron-db"
 
+  # Contourne le bug d'empilement AppArmor 4.x + k3s containerd sur Ubuntu 26.04+
+  # (cri-containerd.apparmor.d//&unconfined bloque SIGUSR1 entre processus Postgres).
+  # On conserve seccomp RuntimeDefault, non-root et drop ALL capabilities.
+  local apparmor_pod_yaml=""
+  if command -v k3s >/dev/null 2>&1 && run_as_root grep -q 'cri-containerd\.apparmor\.d' /sys/kernel/security/apparmor/profiles 2>/dev/null; then
+    apparmor_pod_yaml="        appArmorProfile: { type: Unconfined }"
+  fi
+
   cat > "$K8S_SECRET_LOCAL" <<EOF
 # Secret Kubernetes généré localement par ./install.sh — NE JAMAIS COMMITER (ignoré par .gitignore).
 apiVersion: v1
@@ -609,6 +628,69 @@ data:
   TORON_BOOTSTRAP_EMAIL: "${TORON_BOOTSTRAP_EMAIL}"
 EOF
 
+  cat > "${K8S_LOCAL_DIR}/postgres.yaml" <<EOF
+apiVersion: v1
+kind: Service
+metadata:
+  name: toron-db
+  namespace: toron
+spec:
+  clusterIP: None
+  selector: { app: toron-db }
+  ports: [{ port: 5432, targetPort: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: toron-db
+  namespace: toron
+spec:
+  serviceName: toron-db
+  replicas: 1
+  selector:
+    matchLabels: { app: toron-db }
+  template:
+    metadata:
+      labels: { app: toron-db }
+    spec:
+      securityContext:
+        fsGroup: 70
+        seccompProfile: { type: RuntimeDefault }
+${apparmor_pod_yaml}
+      containers:
+        - name: postgres
+          image: postgres:18.6-alpine3.23@sha256:885cf05d376c7cf27afef02073e6bdac3841252537f16e244fd1c1e6a7c99fb1
+          ports: [{ containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_DB, value: toron }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+            - { name: POSTGRES_USER, valueFrom: { secretKeyRef: { name: toron-secrets, key: POSTGRES_USER } } }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: toron-secrets, key: POSTGRES_PASSWORD } } }
+            - { name: TORON_APP_DB_PASSWORD, valueFrom: { secretKeyRef: { name: toron-secrets, key: TORON_APP_DB_PASSWORD } } }
+            - { name: TORON_AUTH_DB_PASSWORD, valueFrom: { secretKeyRef: { name: toron-secrets, key: TORON_AUTH_DB_PASSWORD } } }
+            - { name: TORON_MAIL_DB_PASSWORD, valueFrom: { secretKeyRef: { name: toron-secrets, key: TORON_MAIL_DB_PASSWORD } } }
+          readinessProbe:
+            exec: { command: ["sh", "-c", "pg_isready -h 127.0.0.1 -U \"\$POSTGRES_USER\" -d toron"] }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          volumeMounts:
+            - { name: pgdata, mountPath: /var/lib/postgresql/data }
+            - { name: initdb, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            allowPrivilegeEscalation: false
+      volumes:
+        - name: initdb
+          configMap: { name: toron-postgres-init, defaultMode: 0555 }
+  volumeClaimTemplates:
+    - metadata: { name: pgdata }
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 5Gi } }
+EOF
+
   cat > "${K8S_LOCAL_DIR}/web.yaml" <<EOF
 apiVersion: v1
 kind: Service
@@ -639,6 +721,9 @@ spec:
       labels:
         app: toron-web
     spec:
+      securityContext:
+        seccompProfile: { type: RuntimeDefault }
+${apparmor_pod_yaml}
       containers:
         - name: web
           image: ${web_image}
@@ -692,6 +777,9 @@ spec:
       labels:
         app: toron-worker
     spec:
+      securityContext:
+        seccompProfile: { type: RuntimeDefault }
+${apparmor_pod_yaml}
       containers:
         - name: worker
           image: ${worker_image}
@@ -796,6 +884,9 @@ spec:
   template:
     spec:
       restartPolicy: OnFailure
+      securityContext:
+        seccompProfile: { type: RuntimeDefault }
+${apparmor_pod_yaml}
       containers:
         - name: migrate
           image: ${worker_image}
@@ -1137,7 +1228,7 @@ deploy_k8s_auto() {
   # shellcheck disable=SC2086
   $kcmd apply -f "${SCRIPT_DIR}/infra/k8s/03-postgres-init-configmap.yaml"
   # shellcheck disable=SC2086
-  $kcmd apply -f "${SCRIPT_DIR}/infra/k8s/04-postgres-statefulset.yaml"
+  $kcmd apply -f "${K8S_LOCAL_DIR}/postgres.yaml"
   # shellcheck disable=SC2086
   $kcmd apply -f "${SCRIPT_DIR}/infra/k8s/06-clamav-deployment.yaml"
 

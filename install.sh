@@ -186,7 +186,11 @@ run_as_root() {
   if [ "$(id -u)" -eq 0 ]; then
     "$@"
   elif command -v sudo >/dev/null 2>&1; then
-    sudo "$@"
+    if [ -n "${SUDO_ASKPASS:-}" ]; then
+      sudo -A "$@"
+    else
+      sudo "$@"
+    fi
   else
     err "Droits administrateur (root ou sudo) requis pour installer des paquets."
     return 1
@@ -775,6 +779,7 @@ cmd_upgrade() {
 
       if command -v k3s >/dev/null 2>&1; then
         info "Import des nouvelles images dans containerd (k3s)..."
+        run_as_root true
         # shellcheck disable=SC2086
         $build_engine save "$web_img" | run_as_root k3s ctr images import -
         # shellcheck disable=SC2086
@@ -1613,6 +1618,7 @@ deploy_k8s_auto() {
 
   if command -v k3s >/dev/null 2>&1; then
     info "Import direct des images dans le containerd local de k3s..."
+    run_as_root true
     # shellcheck disable=SC2086
     $build_engine save "$web_img" | run_as_root k3s ctr images import -
     # shellcheck disable=SC2086

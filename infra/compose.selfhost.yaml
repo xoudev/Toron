@@ -111,12 +111,12 @@ services:
       DATABASE_URL_MAIL: ${DATABASE_URL_MAIL:?Definissez DATABASE_URL_MAIL}
       MAIL_OUTBOX_KEY: ${MAIL_OUTBOX_KEY:?Definissez MAIL_OUTBOX_KEY}
       MAIL_TRANSPORT: ${MAIL_TRANSPORT:-smtp}
-      SMTP_HOST: ${SMTP_HOST:?Definissez SMTP_HOST (relais SMTP interne ou fournisseur)}
+      SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_TLS: ${SMTP_TLS:-starttls}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
-      MAIL_FROM: ${MAIL_FROM:?Definissez MAIL_FROM (ex. grc@votre-domaine.fr)}
+      MAIL_FROM: ${MAIL_FROM:-}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?Definissez PUBLIC_BASE_URL}
     healthcheck:
       test: ["CMD", "node", "workers/src/mail-health.ts"]
@@ -143,7 +143,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      TORON_DOMAIN: ${TORON_DOMAIN:?Definissez TORON_DOMAIN pour activer Caddy HTTPS}
+      TORON_DOMAIN: ${TORON_DOMAIN:-localhost}
     ports:
       - "80:80"
       - "443:443"

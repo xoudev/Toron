@@ -1523,6 +1523,7 @@ deploy_compose_auto() {
   local public_url="$5"
 
   section "Déploiement automatique (${target})"
+  load_env_file
   local compose_cmd=""
   if ! compose_cmd="$(detect_compose_cmd "$target")"; then
     err "Impossible de trouver '${target} compose' sur ce serveur."

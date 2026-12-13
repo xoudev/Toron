@@ -167,14 +167,20 @@ export function RiskRegister({
             <circle cx="11" cy="11" r="7" />
             <path d="M16.5 16.5 20.5 20.5" />
           </svg>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher — RSK-023, actif, scénario" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher par code, actif ou scénario..." />
         </div>
-        <div className="ds-legend">
+        <div className="ds-legend" role="group" aria-label="Filtrer par niveau de risque net">
           {(['faible', 'moyen', 'eleve', 'critique'] as RiskBand[]).map((b) => (
-            <span className="ds-legend-item" key={b}>
+            <button
+              type="button"
+              className="ds-legend-item"
+              key={b}
+              aria-pressed={facet?.kind === 'band' && facet.value === b}
+              onClick={() => toggleFacet({ kind: 'band', value: b })}
+            >
               <span className={`ds-legend-swatch sw--${b}`} />
               {BAND_LABEL[b]}
-            </span>
+            </button>
           ))}
         </div>
         <span className="spacer" />
@@ -219,22 +225,24 @@ export function RiskRegister({
           </div>
         </div>
         <div className="risk-overview-side">
-          <p className="drawer-section-label">Niveau net</p>
-          <ul className="risk-facets">
-            {bandCounts.map(({ band, n }) => (
-              <li key={band}>
-                <button type="button" aria-pressed={facet?.kind === 'band' && facet.value === band} disabled={n === 0} onClick={() => toggleFacet({ kind: 'band', value: band })}>
-                  <span className={`ds-legend-swatch sw--${band}`} />
-                  <span className="grow">{BAND_LABEL[band]}</span>
-                  <span className="risk-facet-bar" aria-hidden="true"><span className={`sw--${band}`} style={{ width: `${risks.length ? (n / risks.length) * 100 : 0}%` }} /></span>
-                  <b className="mono">{n}</b>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="risk-facet-card risk-facet-card--full">
+            <p className="drawer-section-label">Niveau net</p>
+            <ul className="risk-facets">
+              {bandCounts.map(({ band, n }) => (
+                <li key={band}>
+                  <button type="button" aria-pressed={facet?.kind === 'band' && facet.value === band} disabled={n === 0} onClick={() => toggleFacet({ kind: 'band', value: band })}>
+                    <span className={`ds-legend-swatch sw--${band}`} />
+                    <span className="grow">{BAND_LABEL[band]}</span>
+                    <span className="risk-facet-bar" aria-hidden="true"><span className={`sw--${band}`} style={{ width: `${risks.length ? (n / risks.length) * 100 : 0}%` }} /></span>
+                    <b className="mono">{n}</b>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
           {treatments.length > 0 ? (
-            <>
-              <p className="drawer-section-label" style={{ marginTop: 12 }}>Traitement</p>
+            <div className="risk-facet-card">
+              <p className="drawer-section-label">Traitement</p>
               <ul className="risk-facets">
                 {treatments.map(({ t, n }) => (
                   <li key={t}>
@@ -245,19 +253,21 @@ export function RiskRegister({
                   </li>
                 ))}
               </ul>
-            </>
+            </div>
           ) : null}
-          <p className="drawer-section-label" style={{ marginTop: 12 }}>Plan de traitement</p>
-          <ul className="risk-facets">
-            {planAlerts.map(({ p, n }) => (
-              <li key={p}>
-                <button type="button" aria-pressed={facet?.kind === 'plan' && facet.value === p} disabled={n === 0} onClick={() => toggleFacet({ kind: 'plan', value: p })}>
-                  <span className="grow">{PLAN_FACET_LABEL[p]}</span>
-                  <b className="mono">{n}</b>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="risk-facet-card">
+            <p className="drawer-section-label">Plan de traitement</p>
+            <ul className="risk-facets">
+              {planAlerts.map(({ p, n }) => (
+                <li key={p}>
+                  <button type="button" aria-pressed={facet?.kind === 'plan' && facet.value === p} disabled={n === 0} onClick={() => toggleFacet({ kind: 'plan', value: p })}>
+                    <span className="grow">{PLAN_FACET_LABEL[p]}</span>
+                    <b className="mono">{n}</b>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
         </div>
       </div>

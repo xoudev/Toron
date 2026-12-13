@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 
 import { ExportCsvLink } from '@/components/export-csv-link';
 import { appDb } from '@/lib/db';
+import { listActiveRequirements } from '@/lib/requirements';
 import { getTenantContext } from '@/lib/tenant-context-cache';
 
 import { EvidenceVault } from './evidence-vault';
@@ -20,9 +21,10 @@ export default async function PreuvesPage({ params }: { params: Promise<{ slug: 
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
   const canManage = canManageControls(ctx.role);
 
-  const { evidences, controls } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
+  const { evidences, controls, requirements } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
     evidences: await listEvidences(tx),
     controls: await listControls(tx),
+    requirements: await listActiveRequirements(tx),
   }));
 
   // Seules les preuves en vigueur sont à renouveler : une version remplacée
@@ -69,6 +71,7 @@ export default async function PreuvesPage({ params }: { params: Promise<{ slug: 
           canManage={canManage}
           evidences={evidences}
           controls={controls.map((c) => ({ id: c.id, title: c.title }))}
+          requirements={requirements}
         />
       </main>
     </>

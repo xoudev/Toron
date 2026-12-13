@@ -15,8 +15,11 @@
 .view-toggle {
   display: inline-flex;
   max-width: 100%;
+  gap: 3px;
+  padding: 3px;
+  background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -24,16 +27,20 @@
   flex: none;
   white-space: nowrap;
   padding: 5px 12px;
-  font-size: 12.5px;
-  background: var(--surface);
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  background: transparent;
   color: var(--text-2);
-  border: none;
+  border: 1px solid transparent;
   cursor: pointer;
 }
 .view-toggle button[aria-pressed='true'] {
-  background: var(--surface-2);
+  background: var(--surface);
+  border-color: var(--border-strong);
   color: var(--text);
   font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 
 /* ── Statuts effectifs ────────────────────────────────────────────────── */
@@ -111,33 +118,42 @@
   align-items: start;
 }
 .kanban-col {
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--surface) 70%, var(--bg));
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px;
-  min-height: 80px;
+  border-radius: 14px;
+  padding: 12px;
+  min-height: 100px;
 }
 .kanban-col-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
 }
 .kanban-col-count {
-  font-family: var(--mono, ui-monospace, monospace);
-  font-size: 12px;
-  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-2);
+  background: var(--surface-2);
+  padding: 1px 7px;
+  border-radius: 999px;
 }
 .action-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 9px;
-  padding: 10px;
+  border-radius: 10px;
+  padding: 12px;
   margin-bottom: 8px;
   cursor: pointer;
   border-left: 3px solid var(--st, var(--border));
+  box-shadow: var(--shadow);
+  transition: transform 0.14s ease, border-color 0.14s ease;
 }
 .action-card:hover {
+  transform: translateY(-1px);
   border-color: var(--border-strong);
 }
 .action-card-title {

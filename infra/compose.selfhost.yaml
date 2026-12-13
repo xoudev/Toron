@@ -1,0 +1,103 @@
+# Toron — Déploiement auto-hébergé (on-premise / cloud privé)
+# Usage :
+#   1. Copier infra/.env.selfhost.example vers infra/.env.selfhost et renseigner vos secrets + relais SMTP.
+#   2. docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost up -d --build
+#
+# Zéro dépendance SaaS externe : Postgres 18 (RLS), ClamAV local, Typst PDF local, relais SMTP d'entreprise.
+
+services:
+  db:
+    image: postgres:18.6-alpine3.23@sha256:885cf05d376c7cf27afef02073e6bdac3841252537f16e244fd1c1e6a7c99fb1
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_DB: toron
+      POSTGRES_USER: ${POSTGRES_USER:-toron_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Definissez POSTGRES_PASSWORD dans .env.selfhost}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-toron_admin} -d toron"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    build:
+      context: ..
+      dockerfile: infra/web.Dockerfile
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TORON_ENV: production
+      DATABASE_URL_APP: ${DATABASE_URL_APP:?Definissez DATABASE_URL_APP}
+      DATABASE_URL_AUTH: ${DATABASE_URL_AUTH:?Definissez DATABASE_URL_AUTH}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Definissez BETTER_AUTH_SECRET (32+ car.)}
+      BETTER_AUTH_URL: ${PUBLIC_BASE_URL:?Definissez PUBLIC_BASE_URL (https://grc.votre-domaine.fr)}
+      MAIL_OUTBOX_KEY: ${MAIL_OUTBOX_KEY:?Definissez MAIL_OUTBOX_KEY (32+ car.)}
+      CLAMAV_URL: tcp://clamav:3310
+    ports:
+      # Écoute locale par défaut : exposer via votre reverse proxy TLS (Nginx, Caddy, Traefik).
+      - "${TORON_BIND_HOST:-127.0.0.1}:${TORON_PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  clamav:
+    image: clamav/clamav:1.5.4@sha256:ebec5bc138401b36ae987caa1a3fa3c3b2a21ed3d51f0bfa5852825e663e67b0
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - clamav-db:/var/lib/clamav
+
+  worker:
+    build:
+      context: ..
+      dockerfile: infra/worker.Dockerfile
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      DATABASE_URL_APP: ${DATABASE_URL_APP:?Definissez DATABASE_URL_APP}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?Definissez PUBLIC_BASE_URL}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  mail:
+    build:
+      context: ..
+      dockerfile: infra/worker.Dockerfile
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: ["node", "workers/src/mail.ts"]
+    environment:
+      TORON_ENV: production
+      DATABASE_URL_MAIL: ${DATABASE_URL_MAIL:?Definissez DATABASE_URL_MAIL}
+      MAIL_OUTBOX_KEY: ${MAIL_OUTBOX_KEY:?Definissez MAIL_OUTBOX_KEY}
+      MAIL_TRANSPORT: smtp
+      SMTP_HOST: ${SMTP_HOST:?Definissez SMTP_HOST (relais SMTP interne ou fournisseur)}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_TLS: ${SMTP_TLS:-starttls}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:?Definissez MAIL_FROM (ex. grc@votre-domaine.fr)}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?Definissez PUBLIC_BASE_URL}
+    healthcheck:
+      test: ["CMD", "node", "workers/src/mail-health.ts"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  clamav-db:

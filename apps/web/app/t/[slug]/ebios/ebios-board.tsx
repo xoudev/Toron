@@ -16,11 +16,11 @@ const LV_TONE: Record<EbiosLikelihood, string> = { v1: 'var(--text-2)', v2: 'var
 
 /** Ce qui se fait dans Toron pour chaque atelier : 4 et 5 ici, 1 à 3 hors de l'outil. */
 const WORKSHOP_HINT: Record<number, string> = {
-  1: 'Atelier 1 — à mener hors de Toron : cadrage de l’étude (missions, valeurs métier, biens supports) et état du socle de sécurité.',
-  2: 'Atelier 2 — à mener hors de Toron : identifiez les sources de risque et leurs objectifs visés. Chaque couple retenu se saisit ici avec « + Scénario ».',
-  3: 'Atelier 3 — à mener hors de Toron : scénarios stratégiques (chemins d’attaque par l’écosystème). Les plus critiques deviennent les scénarios opérationnels ci-dessous.',
-  4: 'Atelier 4 — dans Toron : pour chaque scénario, décrivez les étapes de l’attaquant dans la kill chain ; la vraisemblance se calcule d’elle-même.',
-  5: 'Atelier 5 — dans Toron : choisissez la gravité de chaque scénario coté et générez le risque dans le registre unique, où se décide son traitement.',
+  1: 'Atelier 1 : cadrage de l’étude (missions, valeurs métier, biens supports) et état du socle de sécurité.',
+  2: 'Atelier 2 : identifiez les sources de risque et leurs objectifs visés, puis saisissez chaque couple retenu via « + Scénario ».',
+  3: 'Atelier 3 : scénarios stratégiques et chemins d’attaque par l’écosystème, déclinés ci-dessous en scénarios opérationnels.',
+  4: 'Atelier 4 : décrivez les étapes de l’attaquant dans la kill chain ; la vraisemblance se calcule automatiquement.',
+  5: 'Atelier 5 : choisissez la gravité de chaque scénario coté pour verser le risque dans le registre unique.',
 };
 
 function ExportRow({ slug, exp, onRefresh }: { slug: string; exp: ExportSummary; onRefresh: () => void }) {
@@ -209,7 +209,7 @@ function KillChain({ slug, scenario, scopeId, gravityLabels, canManage, onRun, p
             <>
               <label className="field" style={{ margin: 0, minWidth: 170 }}>Gravité
                 <select value={gravity ?? ''} onChange={(e) => setGravity(e.target.value === '' ? null : Number(e.target.value))}>
-                  <option value="">— Choisir —</option>
+                  <option value="">Choisir une gravité</option>
                   {gravityLabels.map((l, i) => <option key={i} value={i + 1}>{i + 1} · {l}</option>)}
                 </select>
               </label>

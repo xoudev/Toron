@@ -6,9 +6,11 @@ import { Dialog, Drawer } from '@toron/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition, type KeyboardEvent } from 'react';
 
+import { RequirementPicker } from '@/components/requirement-picker';
 import { exportDocx } from '@/lib/document-export';
 import { initials, refCode } from '@/lib/format';
 import { keepValues } from '@/lib/forms';
+import type { RequirementOption } from '@/lib/requirements';
 import { sanitizeDocumentHtml } from '@/lib/sanitize-html';
 import { useOpenItem } from '@/lib/use-open-item';
 
@@ -17,12 +19,14 @@ import {
   addVersionAction,
   createDocumentAction,
   getAcknowledgementsAction,
+  getDocumentRequirementsAction,
   setAcknowledgementRequiredAction,
   type AcknowledgementView,
   getVersionBodyAction,
   getVersionsAction,
   publishVersionAction,
   setDocumentProcessAction,
+  toggleDocumentRequirementAction,
   updateDocumentAction,
 } from './document-actions';
 
@@ -41,7 +45,7 @@ function onEnter(e: KeyboardEvent<HTMLTableRowElement>, open: () => void) {
   }
 }
 
-export function DocumentsBoard({ slug, canManage, currentUserId, documents, scopes, members, processes }: { slug: string; canManage: boolean; currentUserId: string; documents: DocumentSummary[]; scopes: ScopeSummary[]; members: TenantMember[]; processes: ProcessOption[] }) {
+export function DocumentsBoard({ slug, canManage, currentUserId, documents, scopes, members, processes, requirements }: { slug: string; canManage: boolean; currentUserId: string; documents: DocumentSummary[]; scopes: ScopeSummary[]; members: TenantMember[]; processes: ProcessOption[]; requirements: RequirementOption[] }) {
   const [query, setQuery] = useState('');
   const [processFilter, setProcessFilter] = useState('');
   const [creating, setCreating] = useState(false);
@@ -122,7 +126,7 @@ export function DocumentsBoard({ slug, canManage, currentUserId, documents, scop
 
       {templatesOpen ? <TemplatesDialog onClose={() => setTemplatesOpen(false)} /> : null}
       {creating ? <CreateDialog slug={slug} currentUserId={currentUserId} scopes={scopes} members={members} processes={processes} onClose={() => setCreating(false)} /> : null}
-      {open ? <VersionsDrawer slug={slug} doc={open} canManage={canManage} members={members} processes={processes} onClose={() => setOpenId(null)} /> : null}
+      {open ? <VersionsDrawer key={open.id} slug={slug} doc={open} canManage={canManage} members={members} processes={processes} requirements={requirements} onClose={() => setOpenId(null)} /> : null}
     </>
   );
 }
@@ -188,7 +192,7 @@ function CreateDialog({ slug, currentUserId, scopes, members, processes, onClose
   );
 }
 
-function VersionsDrawer({ slug, doc, canManage, members, processes, onClose }: { slug: string; doc: DocumentSummary; canManage: boolean; members: TenantMember[]; processes: ProcessOption[]; onClose: () => void }) {
+function VersionsDrawer({ slug, doc, canManage, members, processes, requirements, onClose }: { slug: string; doc: DocumentSummary; canManage: boolean; members: TenantMember[]; processes: ProcessOption[]; requirements: RequirementOption[]; onClose: () => void }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [versions, setVersions] = useState<DocumentVersionRow[] | null>(null);
@@ -264,6 +268,8 @@ function VersionsDrawer({ slug, doc, canManage, members, processes, onClose }: {
       )}
 
       <AcknowledgementSection slug={slug} doc={doc} canManage={canManage} />
+
+      <DocumentRequirementsSection slug={slug} docId={doc.id} requirements={requirements} canManage={canManage} />
 
       <div className="drawer-section">
         <p className="drawer-section-label">Versions</p>
@@ -418,6 +424,73 @@ function AcknowledgementSection({ slug, doc, canManage }: { slug: string; doc: D
           <p className="ds-muted">Publiez une version pour lancer la campagne de lecture : chaque membre la retrouvera dans « Mon travail ».</p>
         )
       ) : null}
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
+    </div>
+  );
+}
+
+function DocumentRequirementsSection({
+  slug,
+  docId,
+  requirements,
+  canManage,
+}: {
+  slug: string;
+  docId: string;
+  requirements: RequirementOption[];
+  canManage: boolean;
+}) {
+  const router = useRouter();
+  const [linkedIds, setLinkedIds] = useState<string[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+
+  const reload = () =>
+    getDocumentRequirementsAction(slug, { documentId: docId }).then((res) => {
+      if (res.ok) setLinkedIds(res.data.requirementIds);
+    });
+
+  useEffect(() => {
+    let alive = true;
+    getDocumentRequirementsAction(slug, { documentId: docId }).then((res) => {
+      if (alive && res.ok) setLinkedIds(res.data.requirementIds);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [slug, docId]);
+
+  const linkedSet = useMemo(() => new Set(linkedIds ?? []), [linkedIds]);
+
+  function toggle(requirementId: string, next: boolean) {
+    setError(null);
+    start(async () => {
+      const res = await toggleDocumentRequirementAction(slug, { documentId: docId, requirementId, linked: next });
+      if (res.ok) {
+        await reload();
+        router.refresh();
+      } else {
+        setError(res.error.message);
+      }
+    });
+  }
+
+  return (
+    <div className="drawer-section">
+      <p className="drawer-section-label">
+        Exigences couvertes{linkedSet.size > 0 ? ` (${linkedSet.size})` : ''}
+      </p>
+      {linkedIds === null ? (
+        <p className="risk-mut-hint">Chargement…</p>
+      ) : (
+        <RequirementPicker
+          requirements={requirements}
+          linkedIds={linkedSet}
+          disabled={!canManage || pending}
+          onToggle={toggle}
+          emptyHint="Activez un référentiel sur un périmètre pour rattacher ce document aux exigences de votre Déclaration d’applicabilité."
+        />
+      )}
       {error ? <p className="form-error" role="alert">{error}</p> : null}
     </div>
   );

@@ -63,4 +63,13 @@ describe('durcissement HTML (anti-XSS stocké)', () => {
     expect(clean).toContain('<h1 style="color:#cb4e0a">Titre</h1>');
     expect(clean).toContain('Texte');
   });
+
+  it('bloque les balises imbriquées, svg/math et schémas javascript non quotés', () => {
+    const bypass = '<scr<script>ipt>alert(1)</scr</script>ipt><svg onload="x()"><a href=javascript:alert(1)>clic</a></svg>';
+    const clean = hardenDocumentHtml(bypass);
+    expect(clean.toLowerCase()).not.toContain('<script');
+    expect(clean.toLowerCase()).not.toContain('<svg');
+    expect(clean.toLowerCase()).not.toContain('onload');
+    expect(clean.toLowerCase()).not.toContain('javascript:');
+  });
 });

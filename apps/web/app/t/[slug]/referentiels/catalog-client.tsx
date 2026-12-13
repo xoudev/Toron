@@ -103,7 +103,7 @@ export function FrameworkVisibilityButton({ slug, frameworkId, hidden }: { slug:
   return (
     <>
       <button className="btn btn-ghost btn-sm" disabled={pending} onClick={toggle} title={hidden ? 'Rétablir dans le catalogue' : 'Masquer du catalogue'}>
-        {hidden ? '↺ Rétablir' : '⊘ Masquer'}
+        {hidden ? 'Rétablir' : 'Masquer'}
       </button>
       {error ? (
         <p className="form-error" role="alert" style={{ flexBasis: '100%', margin: 0 }}>
@@ -147,7 +147,7 @@ export function ActivateFrameworkButton({
 
   return (
     <>
-      <button className="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>
+      <button className="btn btn-primary btn-sm" onClick={() => setOpen(true)}>
         Activer
       </button>
       {open ? (

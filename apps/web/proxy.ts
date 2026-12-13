@@ -27,19 +27,33 @@ function buildCsp(nonce: string): string {
   ].join('; ');
 }
 
-// ── Rate limiting en mémoire (fenêtre fixe) ─────────────────────────────
-// Par instance : suffisant en MVP / mono-nœud. Un limiteur distribué (Redis)
-// est reporté au backlog pour le déploiement multi-instances.
+// ── Rate limiting en mémoire borné (fenêtre fixe) ───────────────────────
+// Par instance : suffisant en déploiement mono-nœud auto-hébergé. Borné en
+// taille (MAX_BUCKETS) avec purge des entrées expirées pour empêcher tout
+// épuisement mémoire (DoS) via rotation d'en-têtes.
 interface Bucket {
   count: number;
   resetAt: number;
 }
+const MAX_BUCKETS = 10_000;
 const buckets = new Map<string, Bucket>();
+
+function pruneBuckets(now: number): void {
+  for (const [k, v] of buckets) {
+    if (now >= v.resetAt) buckets.delete(k);
+  }
+  while (buckets.size >= MAX_BUCKETS) {
+    const oldest = buckets.keys().next().value;
+    if (oldest === undefined) break;
+    buckets.delete(oldest);
+  }
+}
 
 /** Secondes avant la fin de la fenêtre si la limite est dépassée, sinon null. */
 function rateLimited(key: string, limit: number, windowMs: number, now: number): number | null {
   const b = buckets.get(key);
   if (!b || now >= b.resetAt) {
+    if (buckets.size >= MAX_BUCKETS) pruneBuckets(now);
     buckets.set(key, { count: 1, resetAt: now + windowMs });
     return null;
   }
@@ -47,9 +61,21 @@ function rateLimited(key: string, limit: number, windowMs: number, now: number):
   return b.count > limit ? Math.max(1, Math.ceil((b.resetAt - now) / 1000)) : null;
 }
 
+/**
+ * Extrait l'IP client sans faire confiance au début de X-Forwarded-For
+ * (falsifiable par le client). Priorité à X-Real-IP (posé par le reverse proxy
+ * Nginx/Caddy/Traefik), sinon dernière entrée ajoutée par le proxy dans XFF.
+ */
 function clientIp(req: NextRequest): string {
+  const realIp = req.headers.get('x-real-ip')?.trim();
+  if (realIp) return realIp.slice(0, 64);
   const xff = req.headers.get('x-forwarded-for');
-  return xff?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown';
+  if (xff) {
+    const parts = xff.split(',').map((p) => p.trim()).filter(Boolean);
+    const proxyAppended = parts[parts.length - 1];
+    if (proxyAppended) return proxyAppended.slice(0, 64);
+  }
+  return 'unknown';
 }
 
 // Mot de passe oublié : le jeton ne transite que dans le corps du POST.

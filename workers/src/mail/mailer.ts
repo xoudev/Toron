@@ -7,6 +7,7 @@ import { isReservedRecipient, recipientAllowed, type ProviderVerdict } from '@to
 import type { MailTransportConfig } from './env.ts';
 import { createFichierMailer } from './transports/fichier.ts';
 import { createScalewayTemMailer } from './transports/scaleway-tem.ts';
+import { createSmtpMailer } from './transports/smtp.ts';
 
 export interface OutgoingEmail {
   /** Identifiant de la ligne de la file (ou référence de l'essai) : UUID. */
@@ -31,7 +32,7 @@ export interface SendFailure {
 export type SendOutcome = { ok: true; providerMessageId: string | null } | SendFailure;
 
 export interface Mailer {
-  readonly transport: 'scaleway' | 'fichier' | 'memoire';
+  readonly transport: 'smtp' | 'scaleway' | 'fichier' | 'memoire';
   send(email: OutgoingEmail): Promise<SendOutcome>;
 }
 
@@ -50,6 +51,16 @@ export function recipientPermitted(address: string, policy: RecipientPolicy): bo
 
 /** Transport désigné par l'environnement validé (MAIL_TRANSPORT). */
 export function createMailer(transport: MailTransportConfig, from: string): Mailer {
+  if (transport.kind === 'smtp') {
+    return createSmtpMailer({
+      host: transport.host,
+      port: transport.port,
+      tls: transport.tls,
+      user: transport.user,
+      pass: transport.pass,
+      from,
+    });
+  }
   return transport.kind === 'scaleway'
     ? createScalewayTemMailer({ secretKey: transport.secretKey, projectId: transport.projectId, region: transport.region, from })
     : createFichierMailer(transport.dir);

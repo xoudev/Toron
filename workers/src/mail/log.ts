@@ -9,6 +9,7 @@ type Level = 'warn' | 'error';
 const EVENTS = {
   demarrage_fichier: { level: 'warn', text: 'démarrage · transport fichier — aucun envoi réel' },
   demarrage_scaleway: { level: 'warn', text: 'démarrage · transport Scaleway TEM' },
+  demarrage_smtp: { level: 'warn', text: 'démarrage · transport SMTP auto-hébergé' },
   suspendu: { level: 'warn', text: 'envoi suspendu (MAIL_ENVOI_SUSPENDU=1) — aucune réclamation' },
   arret: { level: 'warn', text: 'arrêt demandé — fin de l’envoi en cours' },
   arret_force: { level: 'error', text: 'arrêt forcé — envoi en cours abandonné, le bail expirera seul' },
@@ -51,12 +52,12 @@ export interface MailLogFields {
   purgees?: number;
   secondes?: number;
   httpStatus?: number;
-  transport?: 'scaleway' | 'fichier' | 'memoire';
+  transport?: 'smtp' | 'scaleway' | 'fichier' | 'memoire';
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CODE = /^[A-Z][A-Z0-9_]{1,39}$/;
-const TRANSPORTS = ['scaleway', 'fichier', 'memoire'] as const;
+const TRANSPORTS = ['smtp', 'scaleway', 'fichier', 'memoire'] as const;
 
 function count(value: number | undefined): number | undefined {
   return value !== undefined && Number.isFinite(value) ? Math.round(value) : undefined;

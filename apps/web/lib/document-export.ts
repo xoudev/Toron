@@ -4,6 +4,8 @@
 //  · Word : blob application/msword (HTML compatible Word), ouvrable et
 //    éditable dans Word / LibreOffice avec les couleurs et la mise en forme.
 
+import { sanitizeDocumentHtml } from './sanitize-html';
+
 function slugify(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'document';
 }
@@ -38,14 +40,17 @@ function documentHtml(title: string, meta: string, bodyHtml: string): string {
  * pop-up qui neutralisaient window.open.
  */
 export function printDocumentPdf(title: string, meta: string, bodyHtml: string): void {
+  const safeBody = sanitizeDocumentHtml(bodyHtml);
   const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');
+  // sandbox sans allow-scripts : bloque toute exécution JS même en cas de contenu inattendu.
+  iframe.setAttribute('sandbox', 'allow-same-origin allow-modals');
   iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
   document.body.appendChild(iframe);
   const doc = iframe.contentWindow?.document;
   if (!doc) { iframe.remove(); return; }
   doc.open();
-  doc.write(documentHtml(title, meta, bodyHtml));
+  doc.write(documentHtml(title, meta, safeBody));
   doc.close();
   const cw = iframe.contentWindow!;
   let removed = false;
@@ -57,12 +62,13 @@ export function printDocumentPdf(title: string, meta: string, bodyHtml: string):
 
 /** Télécharge le document au format Word (.doc, HTML compatible Word). */
 export function exportDocx(title: string, meta: string, bodyHtml: string): void {
+  const safeBody = sanitizeDocumentHtml(bodyHtml);
   const header =
     '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">' +
     `<head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>${PAGE_CSS}</style></head><body><div class="page"><div class="doc-meta">${escapeHtml(meta)}</div>`;
   const footer = '</div></body></html>';
   const bom = String.fromCharCode(0xfeff);
-  const source = `${bom}${header}${bodyHtml}${footer}`;
+  const source = `${bom}${header}${safeBody}${footer}`;
   const blob = new Blob([source], { type: 'application/msword' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

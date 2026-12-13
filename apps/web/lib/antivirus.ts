@@ -15,6 +15,7 @@ import { env } from './env';
 export type ScanResult = ScanVerdict | { status: 'desactive' } | { status: 'indisponible'; detail: string };
 
 const SCAN_TIMEOUT_MS = 20_000;
+const MAX_CLAMD_REPLY_BYTES = 16_384;
 
 /** Soumet le contenu à clamd (INSTREAM) et rend son verdict. */
 export async function scanContent(content: Uint8Array): Promise<ScanResult> {
@@ -25,6 +26,7 @@ export async function scanContent(content: Uint8Array): Promise<ScanResult> {
   const target = new URL(CLAMAV_URL);
   return new Promise<ScanResult>((resolve) => {
     let settled = false;
+    let totalBytes = 0;
     const chunks: Buffer[] = [];
     const socket = connect({ host: target.hostname, port: Number(target.port) });
     const finish = (result: ScanResult) => {
@@ -40,6 +42,11 @@ export async function scanContent(content: Uint8Array): Promise<ScanResult> {
       for (const frame of instreamFrames(content)) socket.write(frame);
     });
     socket.on('data', (data: Buffer) => {
+      totalBytes += data.length;
+      if (totalBytes > MAX_CLAMD_REPLY_BYTES) {
+        finish({ status: 'indisponible', detail: 'réponse clamd anormalement longue' });
+        return;
+      }
       chunks.push(data);
       // Réponse complète à l'octet nul (commande préfixée « z »).
       if (data.includes(0)) finish(parseClamdReply(Buffer.concat(chunks).toString('utf8')));

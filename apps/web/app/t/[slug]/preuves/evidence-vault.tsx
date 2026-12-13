@@ -13,8 +13,10 @@ import { Dialog, Drawer } from '@toron/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 
+import { RequirementPicker } from '@/components/requirement-picker';
 import { refCode, todayParis } from '@/lib/format';
 import { keepValues } from '@/lib/forms';
+import type { RequirementOption } from '@/lib/requirements';
 import { useOpenItem } from '@/lib/use-open-item';
 
 import {
@@ -22,6 +24,7 @@ import {
   getEvidenceDetailAction,
   renewEvidenceAction,
   toggleEvidenceControlAction,
+  toggleEvidenceRequirementAction,
 } from './evidence-actions';
 
 type ControlLite = { id: string; title: string };
@@ -54,7 +57,7 @@ function NoControlHint({ slug, canManage }: { slug: string; canManage: boolean }
   );
 }
 
-export function EvidenceVault({ slug, canManage, evidences, controls }: { slug: string; canManage: boolean; evidences: EvidenceSummary[]; controls: ControlLite[] }) {
+export function EvidenceVault({ slug, canManage, evidences, controls, requirements }: { slug: string; canManage: boolean; evidences: EvidenceSummary[]; controls: ControlLite[]; requirements: RequirementOption[] }) {
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [withHistory, setWithHistory] = useState(false);
@@ -141,13 +144,13 @@ export function EvidenceVault({ slug, canManage, evidences, controls }: { slug: 
         </div>
       )}
 
-      {creating ? <CreateDialog slug={slug} controls={controls} onClose={() => setCreating(false)} /> : null}
-      {open ? <DetailDrawer key={open.id} slug={slug} ev={open} controls={controls} canManage={canManage} onOpen={setOpenId} onClose={() => setOpenId(null)} /> : null}
+      {creating ? <CreateDialog slug={slug} controls={controls} requirements={requirements} onClose={() => setCreating(false)} /> : null}
+      {open ? <DetailDrawer key={open.id} slug={slug} ev={open} controls={controls} requirements={requirements} canManage={canManage} onOpen={setOpenId} onClose={() => setOpenId(null)} /> : null}
     </>
   );
 }
 
-function CreateDialog({ slug, controls, onClose }: { slug: string; controls: ControlLite[]; onClose: () => void }) {
+function CreateDialog({ slug, controls, requirements, onClose }: { slug: string; controls: ControlLite[]; requirements: RequirementOption[]; onClose: () => void }) {
   const router = useRouter();
   const today = todayParis();
   const [collectedAt, setCollectedAt] = useState(today);
@@ -191,6 +194,19 @@ function CreateDialog({ slug, controls, onClose }: { slug: string; controls: Con
           ) : (
             <div className="field--full"><NoControlHint slug={slug} canManage /></div>
           )}
+          {requirements.length > 0 ? (
+            <label className="field field--full">
+              Exigence couverte directement (facultatif)
+              <select name="requirementId" defaultValue="">
+                <option value="">Aucune</option>
+                {requirements.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    [{r.frameworkCode}] {r.ref} · {r.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
         </div>
         <div className="upload-drop">
           <input ref={fileRef} type="file" accept={EVIDENCE_ACCEPT} required />
@@ -203,7 +219,7 @@ function CreateDialog({ slug, controls, onClose }: { slug: string; controls: Con
   );
 }
 
-function DetailDrawer({ slug, ev, controls, canManage, onOpen, onClose }: { slug: string; ev: EvidenceSummary; controls: ControlLite[]; canManage: boolean; onOpen: (id: string) => void; onClose: () => void }) {
+function DetailDrawer({ slug, ev, controls, requirements, canManage, onOpen, onClose }: { slug: string; ev: EvidenceSummary; controls: ControlLite[]; requirements: RequirementOption[]; canManage: boolean; onOpen: (id: string) => void; onClose: () => void }) {
   const router = useRouter();
   const [links, setLinks] = useState<EvidenceLinkRow[] | null>(null);
   const [access, setAccess] = useState<AccessLogRow[]>([]);
@@ -222,8 +238,12 @@ function DetailDrawer({ slug, ev, controls, canManage, onOpen, onClose }: { slug
   }, [slug, ev.id]);
 
   const linkedControlIds = new Set((links ?? []).filter((l) => l.targetType === 'control').map((l) => l.targetId));
+  const linkedRequirementIds = new Set((links ?? []).filter((l) => l.targetType === 'requirement').map((l) => l.targetId));
   function toggle(controlId: string, next: boolean) {
     start(async () => { const res = await toggleEvidenceControlAction(slug, { evidenceId: ev.id, controlId, linked: next }); if (res.ok) { await reload(); router.refresh(); } });
+  }
+  function toggleReq(requirementId: string, next: boolean) {
+    start(async () => { const res = await toggleEvidenceRequirementAction(slug, { evidenceId: ev.id, requirementId, linked: next }); if (res.ok) { await reload(); router.refresh(); } });
   }
 
   const header = (
@@ -259,6 +279,23 @@ function DetailDrawer({ slug, ev, controls, canManage, onOpen, onClose }: { slug
               <label className="control-link-row" key={c.id}><input type="checkbox" checked={linkedControlIds.has(c.id)} disabled={!canManage || superseded || pending} onChange={(e) => toggle(c.id, e.target.checked)} />{c.title}</label>
             ))}
           </div>
+        )}
+      </div>
+
+      <div className="drawer-section">
+        <p className="drawer-section-label">
+          Exigences couvertes directement{linkedRequirementIds.size > 0 ? ` (${linkedRequirementIds.size})` : ''}
+        </p>
+        {links === null ? (
+          <p className="risk-mut-hint">Chargement…</p>
+        ) : (
+          <RequirementPicker
+            requirements={requirements}
+            linkedIds={linkedRequirementIds}
+            disabled={!canManage || superseded || pending}
+            onToggle={toggleReq}
+            emptyHint="Activez un référentiel sur un périmètre pour rattacher directement une preuve à une exigence."
+          />
         )}
       </div>
 

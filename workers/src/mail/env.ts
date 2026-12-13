@@ -11,13 +11,16 @@ import { z } from 'zod';
 export const TORON_ENVS = ['local', 'ci', 'staging', 'production'] as const;
 export type ToronEnv = (typeof TORON_ENVS)[number];
 
-export const MAIL_TRANSPORTS = ['scaleway', 'fichier'] as const;
+export const MAIL_TRANSPORTS = ['smtp', 'scaleway', 'fichier'] as const;
+export const SMTP_TLS_MODES = ['starttls', 'smtps', 'none'] as const;
+export type SmtpTlsMode = (typeof SMTP_TLS_MODES)[number];
 export const SCALEWAY_REGIONS = ['fr-par', 'nl-ams', 'pl-waw'] as const;
 export type ScalewayRegion = (typeof SCALEWAY_REGIONS)[number];
 
 export const MAIL_POLL_MS_DEFAULT = 2000;
 
 export type MailTransportConfig =
+  | { kind: 'smtp'; host: string; port: number; tls: SmtpTlsMode; user: string | null; pass: string | null }
   | { kind: 'scaleway'; secretKey: string; projectId: string; region: ScalewayRegion }
   | { kind: 'fichier'; dir: string };
 
@@ -62,8 +65,23 @@ const schema = z.object({
     .min(OUTBOX_KEY_MIN_LENGTH, { error: `MAIL_OUTBOX_KEY_PRECEDENTE trop courte — ${OUTBOX_KEY_MIN_LENGTH} caractères au moins, ou retirez-la.` })
     .optional(),
   MAIL_TRANSPORT: z.enum(MAIL_TRANSPORTS, {
-    error: 'MAIL_TRANSPORT manquante ou invalide — indiquez scaleway ou fichier (aucune valeur par défaut).',
+    error: 'MAIL_TRANSPORT manquante ou invalide — indiquez smtp, scaleway ou fichier (aucune valeur par défaut).',
   }),
+  SMTP_HOST: z
+    .string()
+    .regex(/^[a-zA-Z0-9.-]+$/, { error: 'SMTP_HOST invalide — nom d’hôte ou adresse IP de votre relais SMTP.' })
+    .optional(),
+  SMTP_PORT: z.coerce
+    .number({ error: 'SMTP_PORT invalide — port TCP entre 1 et 65535 (ex. 587 ou 465).' })
+    .int()
+    .min(1)
+    .max(65535)
+    .optional(),
+  SMTP_TLS: z
+    .enum(SMTP_TLS_MODES, { error: 'SMTP_TLS invalide — indiquez starttls, smtps ou none.' })
+    .default('starttls'),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
   MAIL_FROM: z.email({
     error: 'MAIL_FROM manquante ou invalide — adresse d’expédition seule, par exemple ne-pas-repondre@notifications.toron.eu.',
   }),
@@ -135,7 +153,7 @@ export function parseMailEnv(source: Record<string, string | undefined>): EnvRes
     errors.push(`SCW_TEM_SECRET_KEY refusée avec TORON_ENV=${v.TORON_ENV} — retirez la clé : elle ne doit exister que dans le service mail du staging et de la production.`);
   }
   if (v.MAIL_TRANSPORT === 'fichier' && v.TORON_ENV === 'production') {
-    errors.push('MAIL_TRANSPORT=fichier refusé en production — utilisez MAIL_TRANSPORT=scaleway : les e-mails doivent partir.');
+    errors.push('MAIL_TRANSPORT=fichier refusé en production — utilisez MAIL_TRANSPORT=smtp (auto-hébergement) ou scaleway : les e-mails doivent partir.');
   }
   if (v.MAIL_FICHIER_DIR !== undefined && v.TORON_ENV === 'production') {
     errors.push('MAIL_FICHIER_DIR refusée en production — retirez-la : aucun e-mail n’est déposé sur disque.');
@@ -159,7 +177,28 @@ export function parseMailEnv(source: Record<string, string | undefined>): EnvRes
   }
 
   let transport: MailTransportConfig | null = null;
-  if (v.MAIL_TRANSPORT === 'scaleway') {
+  if (v.MAIL_TRANSPORT === 'smtp') {
+    if (v.SMTP_HOST === undefined) {
+      errors.push('SMTP_HOST manquante — adresse de votre serveur SMTP (ex. smtp.entreprise.fr ou mailpit), requise avec MAIL_TRANSPORT=smtp.');
+    }
+    if ((v.SMTP_USER !== undefined) !== (v.SMTP_PASS !== undefined)) {
+      errors.push('SMTP_USER et SMTP_PASS doivent être fournis ensemble (ou tous deux absents pour un relais interne sans authentification).');
+    }
+    if (v.SMTP_TLS === 'none' && v.TORON_ENV === 'production' && v.SMTP_USER !== undefined) {
+      errors.push('SMTP_TLS=none refusé en production avec authentification SMTP — utilisez starttls (port 587) ou smtps (port 465).');
+    }
+    if (v.SMTP_HOST !== undefined) {
+      const defaultPort = v.SMTP_TLS === 'smtps' ? 465 : v.SMTP_TLS === 'starttls' ? 587 : 25;
+      transport = {
+        kind: 'smtp',
+        host: v.SMTP_HOST,
+        port: v.SMTP_PORT ?? defaultPort,
+        tls: v.SMTP_TLS,
+        user: v.SMTP_USER ?? null,
+        pass: v.SMTP_PASS ?? null,
+      };
+    }
+  } else if (v.MAIL_TRANSPORT === 'scaleway') {
     if (v.SCW_TEM_SECRET_KEY === undefined) {
       errors.push('SCW_TEM_SECRET_KEY manquante — clé secrète de l’application IAM limitée à l’envoi TEM, requise avec MAIL_TRANSPORT=scaleway.');
     }

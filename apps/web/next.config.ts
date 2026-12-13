@@ -12,10 +12,23 @@ const HARDENED_HEADERS = [
   { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
 ];
 
+const isDev = process.env.NODE_ENV === 'development';
+const extraAllowedOrigins = (process.env.SERVER_ACTION_ALLOWED_ORIGINS ?? '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+const serverActionAllowedOrigins = isDev
+  ? ['localhost:3000', '127.0.0.1:3000', '*.app.github.dev', ...extraAllowedOrigins]
+  : extraAllowedOrigins;
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  devIndicators: false,
   // Image autonome pour le déploiement conteneurisé (ADR-9)
   output: 'standalone',
+  outputFileTracingIncludes: {
+    '/**': ['../../packages/frameworks/data/*.json'],
+  },
   // Les paquets internes sont consommés en source TypeScript
   transpilePackages: ['@toron/core', '@toron/db', '@toron/ui', '@toron/frameworks', '@toron/mail'],
   poweredByHeader: false,
@@ -26,9 +39,9 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: {
       bodySizeLimit: '11mb',
-      // Codespaces conserve parfois localhost dans Origin alors que le proxy
-      // transmet le domaine app.github.dev dans x-forwarded-host.
-      allowedOrigins: ['localhost:3000', '*.app.github.dev'],
+      // En production, aucune origine tierce n'est autorisée par défaut ;
+      // SERVER_ACTION_ALLOWED_ORIGINS permet d'ajouter un reverse proxy interne si nécessaire.
+      ...(serverActionAllowedOrigins.length > 0 ? { allowedOrigins: serverActionAllowedOrigins } : {}),
     },
     proxyClientMaxBodySize: '11mb',
   },

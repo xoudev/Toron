@@ -13,15 +13,20 @@
 .ds-search {
   display: flex;
   align-items: center;
-  gap: 7px;
-  height: 32px;
-  padding: 0 10px;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: 10px;
   background: var(--surface);
-  min-width: 230px;
+  min-width: 240px;
   flex: 1;
-  max-width: 360px;
+  max-width: 380px;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.ds-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 .ds-search svg {
   color: var(--text-3);
@@ -40,34 +45,55 @@
   flex: 1;
 }
 
-/* ── Légende des bandes ───────────────────────────────────────────────── */
+/* ── Légende / Segmented pills ────────────────────────────────────────── */
 .ds-legend {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 3px;
   flex-wrap: wrap;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
 }
 .ds-legend-item {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 11.5px;
+  font-weight: 500;
   color: var(--text-2);
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+}
+button.ds-legend-item:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+}
+button.ds-legend-item[aria-pressed='true'] {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 .ds-legend-swatch {
-  width: 11px;
-  height: 11px;
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--sw) 42%, var(--surface));
-  border: 1px solid var(--sw);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sw);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sw) 25%, transparent);
 }
 
-/* ── Table dense (grille façon maquette) ──────────────────────────────── */
+/* ── Table dense (précision linéaire) ─────────────────────────────────── */
 .ds-table-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 12px;
   overflow: hidden;
+  box-shadow: var(--shadow);
 }
 .ds-scroll {
   overflow-x: auto;
@@ -75,38 +101,47 @@
 .ds-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .ds-table thead th {
   text-align: left;
-  font-family: var(--mono, ui-monospace, monospace);
-  font-size: 9px;
-  letter-spacing: 0.08em;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
   color: var(--text-3);
   font-weight: 600;
   text-transform: uppercase;
-  padding: 0 8px;
-  height: 34px;
-  background: var(--surface-2);
+  padding: 0 12px;
+  height: 38px;
+  background: color-mix(in srgb, var(--surface-2) 65%, var(--surface));
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
 .ds-table tbody td {
-  padding: 9px 8px;
-  border-bottom: 1px solid var(--border);
+  padding: 12px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
   vertical-align: middle;
+}
+.ds-table tbody tr:last-child td {
+  border-bottom: none;
 }
 .ds-table tbody tr {
   cursor: pointer;
+  transition: background-color 0.12s ease;
 }
 .ds-table tbody tr:hover {
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--surface-2) 85%, transparent);
 }
 .ds-id {
-  font-family: var(--mono, ui-monospace, monospace);
-  font-size: 11px;
-  font-weight: 500;
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
   color: var(--text-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 7px;
   white-space: nowrap;
 }
 .ds-primary {
@@ -231,10 +266,11 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 22px;
-  padding: 0 8px;
+  min-height: 22px;
+  padding: 2px 8px;
   border-radius: 5px;
   font-size: 11px;
+  line-height: 1.3;
   white-space: nowrap;
   border: 1px solid var(--border);
   background: var(--surface-2);
@@ -305,26 +341,31 @@
   color: var(--warn);
 }
 
-/* ── Tiroir latéral droit ─────────────────────────────────────────────── */
+/* ── Tiroir latéral droit (feuille flottante) ─────────────────────────── */
 .drawer-scrim {
   position: fixed;
   inset: 0;
   z-index: 60;
   display: flex;
   justify-content: flex-end;
-  background: color-mix(in srgb, var(--scrim) 55%, transparent);
+  padding: 10px;
+  background: var(--scrim);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 .drawer {
-  width: 420px;
-  max-width: 92vw;
+  width: 460px;
+  max-width: calc(100vw - 20px);
   height: 100%;
   background: var(--surface);
-  border-left: 1px solid var(--border);
-  box-shadow: -8px 0 28px color-mix(in srgb, var(--scrim) 40%, transparent);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
   outline: none;
-  animation: drawer-in 0.16s ease;
+  animation: drawer-in 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 @keyframes drawer-in {
   from {
@@ -641,94 +682,135 @@
 
 /* ── Ateliers EBIOS RM (module 5.4b) ─────────────────────────────────── */
 .eb-stepper {
-  display: flex;
-  gap: 6px;
+  display: inline-flex;
+  gap: 4px;
   flex-wrap: wrap;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
   margin-bottom: 16px;
 }
 .eb-step {
   display: flex;
   align-items: center;
-  gap: 7px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 5px 12px 5px 6px;
-  background: var(--surface);
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 6px 12px 6px 8px;
+  background: transparent;
   cursor: pointer;
   font-size: 12px;
+  font-weight: 500;
+}
+.eb-step:hover {
+  background: var(--surface-2);
 }
 .eb-step[aria-current='true'] {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
 }
 .eb-step-num {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
+  width: 21px;
+  height: 21px;
+  border-radius: 6px;
   display: grid;
   place-items: center;
-  background: var(--surface-2, var(--border));
-  font-size: 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
   font-weight: 700;
   flex: none;
 }
 .eb-step[aria-current='true'] .eb-step-num {
-  background: var(--accent);
-  color: var(--accent-contrast, #fff);
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
 }
 .eb-step-label {
   color: var(--text-2);
 }
 .eb-step[aria-current='true'] .eb-step-label {
   color: var(--text);
+  font-weight: 600;
 }
 /* Kill chain */
 .eb-killchain {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 960px) {
+  .eb-killchain {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .eb-phase {
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px;
+  border-radius: 10px;
+  padding: 10px;
+  background: color-mix(in srgb, var(--bg) 55%, var(--surface));
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 .eb-phase-head {
+  font-family: var(--font-mono);
   font-size: 10px;
-  letter-spacing: 0.04em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--text-3);
-  margin: 0 0 6px;
+  color: var(--text-2);
+  margin: 0 0 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 .eb-phase-n {
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background: var(--surface-2, var(--border));
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--accent);
   display: grid;
   place-items: center;
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 700;
 }
 .eb-action {
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 5px 6px;
-  margin-bottom: 5px;
+  border-radius: 8px;
+  padding: 8px 9px;
   background: var(--surface);
+  transition: border-color 0.14s ease;
+}
+.eb-action:hover {
+  border-color: var(--border-strong);
 }
 .eb-action-tech {
-  font-family: var(--mono, ui-monospace, monospace);
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
   font-size: 9.5px;
+  font-weight: 600;
   color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
+  border-radius: 4px;
+  padding: 1px 6px;
+  margin-bottom: 5px;
 }
 .eb-action-label {
-  font-size: 11px;
-  line-height: 1.25;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--text);
 }
 .eb-vrais {
   display: inline-flex;
@@ -759,12 +841,6 @@ textarea,
   max-width: 100%;
 }
 select {
-  appearance: none;
-  -webkit-appearance: none;
-  padding-right: 26px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238b908c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 9px center;
   cursor: pointer;
 }
 select:hover,

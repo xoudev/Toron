@@ -1,65 +1,84 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   Toron — design tokens (M0-5)
-   Source de vérité unique des couleurs et typos du produit (PLAN.md §13) :
-   aucune couleur en dur ailleurs. Valeurs issues de la maquette de
-   référence docs/design/toron-dashboard.html.
-   Thème par attribut data-theme sur <html> ; le sombre n'est pas une
-   inversion du clair.
+   Toron — design tokens (Nocturnal Ink / Alabaster / Acid Volt)
+   Source de vérité unique des couleurs et typographies du produit.
+   Thème par attribut data-theme sur <html> ; tous les couples de texte
+   respectent WCAG AA (>= 4.5:1) en mode sombre comme en mode clair.
    ═══════════════════════════════════════════════════════════════════════ */
 
 :root {
-  /* Thème clair */
-  --bg: #f2f3f3;
-  --surface: #ffffff;
-  --surface-2: #f7f7f6;
-  --border: #e4e5e3;
-  --border-strong: #cfd1ce;
-  --text: #1c1e1d;
-  --text-2: #5b605d;
-  --text-3: #8b908c;
-  --accent: #cb4e0a;
-  --accent-strong: #a93f05;
-  --on-accent: #ffffff;
-  --ok: #2e7d4f;
-  --warn: #946200;
-  --danger: #b23327;
+  /* Thème clair : Alabaster éditorial */
+  --rail: #e5e3da;
+  --bg: #eeede6;
+  --surface: #f9f8f4;
+  --surface-2: #e6e4dc;
+  --surface-3: #dcd9ce;
+  --border: #d4d1c5;
+  --border-strong: #8f8d82;
+  --text: #0b0e12;
+  --text-2: #434b56;
+  --text-3: #5b6470;
+  --accent: #3e5900;
+  --accent-strong: #2e4300;
+  --on-accent: #f9f8f4;
+  --accent-contrast: var(--on-accent);
+  --volt: #d8ff3e;
+  --btn-primary-bg: #0b0e12;
+  --btn-primary-bg-hover: #1d242e;
+  --btn-primary-fg: #d8ff3e;
+  --ok: #166534;
+  --warn: #854d0e;
+  --danger: #b91c1c;
   --on-danger: #ffffff;
-  --focus: #cb4e0a;
-  --shadow: 0 1px 2px rgba(28, 30, 29, 0.05);
-  /* Voile des modales */
-  --scrim: rgba(28, 30, 29, 0.5);
+  --focus: #3e5900;
+  --shadow: 0 1px 2px rgba(11, 14, 18, 0.05), 0 6px 18px rgba(11, 14, 18, 0.04);
+  --shadow-lg: 0 22px 54px rgba(11, 14, 18, 0.16);
+  --surface-highlight: rgba(255, 255, 255, 0.72);
+  --crown-glow: rgba(62, 89, 0, 0.05);
+  --scrim: rgba(11, 14, 18, 0.56);
 
-  /* Typographie — familles fournies par l'app (next/font), avec repli */
-  --font-sans: var(--font-plex-sans, 'IBM Plex Sans', -apple-system, 'Segoe UI', sans-serif);
+  /* Typographie auto-hébergée (next/font/local) */
+  --font-sans: var(--font-jakarta, 'Plus Jakarta Sans', -apple-system, 'Segoe UI', sans-serif);
   --font-mono: var(--font-plex-mono, 'IBM Plex Mono', ui-monospace, monospace);
+  --mono: var(--font-mono);
 
-  /* Forme : densité outil métier */
-  --radius-s: 4px;
-  --radius-m: 6px;
-  --radius-l: 8px;
+  /* Rayons et densité instrumentale */
+  --radius-s: 5px;
+  --radius-m: 8px;
+  --radius-l: 12px;
 
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --bg: #151412;
-  --surface: #1c1b18;
-  --surface-2: #22211d;
-  --border: #2c2a25;
-  --border-strong: #3b382f;
-  --text: #eceae3;
-  --text-2: #a6a198;
-  --text-3: #6f6c64;
-  --accent: #ef7a32;
-  --accent-strong: #f79051;
-  --on-accent: #1d1006;
-  --ok: #5fb582;
-  --warn: #d8a23e;
-  --danger: #e0685a;
-  --on-danger: #1d1006;
-  --focus: #ef7a32;
-  --shadow: none;
-  --scrim: rgba(0, 0, 0, 0.6);
+  /* Thème sombre : Nocturnal Ink + Acid Volt */
+  --rail: #050709;
+  --bg: #090b0e;
+  --surface: #0f1318;
+  --surface-2: #151b22;
+  --surface-3: #1c242e;
+  --border: #1f2733;
+  --border-strong: #323e4f;
+  --text: #f2f1ec;
+  --text-2: #a6b0bd;
+  --text-3: #8592a2;
+  --accent: #d8ff3e;
+  --accent-strong: #e6ff7a;
+  --on-accent: #090b0e;
+  --accent-contrast: var(--on-accent);
+  --volt: #d8ff3e;
+  --btn-primary-bg: #d8ff3e;
+  --btn-primary-bg-hover: #e6ff7a;
+  --btn-primary-fg: #090b0e;
+  --ok: #6ee7a8;
+  --warn: #f6c453;
+  --danger: #ff6b57;
+  --on-danger: #090b0e;
+  --focus: #d8ff3e;
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 10px 30px rgba(0, 0, 0, 0.34);
+  --shadow-lg: 0 28px 72px rgba(0, 0, 0, 0.72);
+  --surface-highlight: rgba(255, 255, 255, 0.06);
+  --crown-glow: rgba(216, 255, 62, 0.055);
+  --scrim: rgba(4, 6, 9, 0.76);
 
   color-scheme: dark;
 }

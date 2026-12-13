@@ -13,9 +13,12 @@ import {
   getVersionBody,
   isTenantMember,
   latestSemver,
+  linkRequirement,
+  listDocumentRequirementIds,
   listVersions,
   publishVersion,
   setDocumentProcess,
+  unlinkRequirement,
   updateDocument,
   withTenant,
   writeAuditEntry,
@@ -395,5 +398,57 @@ export async function acknowledgeDocumentAction(slug: string, input: unknown): P
     return { ok: true, data: { semver: result.semver } };
   } catch (err) {
     return { ok: false, error: logFailure(err, appError('ECHEC_ACCUSE', 'L’acceptation n’a pas été enregistrée — réessayez.')) };
+  }
+}
+
+// ── Exigences couvertes par un document (alimente la Déclaration d'applicabilité) ──
+
+export async function getDocumentRequirementsAction(
+  slug: string,
+  input: unknown,
+): Promise<ActionResult<{ requirementIds: string[] }>> {
+  const auth = await authorizeReader(slug);
+  if (isActionError(auth)) return { ok: false, error: auth };
+  const parsed = z.object({ documentId: z.uuid() }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence de document invalide.') };
+  try {
+    const requirementIds = await withTenant(appDb().db, auth.tenantId, (tx) =>
+      listDocumentRequirementIds(tx, parsed.data.documentId),
+    );
+    return { ok: true, data: { requirementIds } };
+  } catch (err) {
+    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'Le chargement des exigences couvertes a échoué.')) };
+  }
+}
+
+export async function toggleDocumentRequirementAction(slug: string, input: unknown): Promise<ActionResult> {
+  const auth = await authorizeManager(slug);
+  if (isActionError(auth)) return { ok: false, error: auth };
+  const parsed = z.object({ documentId: z.uuid(), requirementId: z.uuid(), linked: z.boolean() }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence d’exigence invalide.') };
+  const d = parsed.data;
+  try {
+    await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      if (d.linked) {
+        await linkRequirement(tx, { tenantId: auth.tenantId, documentId: d.documentId, requirementId: d.requirementId });
+      } else {
+        await unlinkRequirement(tx, { documentId: d.documentId, requirementId: d.requirementId });
+      }
+      await writeAuditEntry(tx, {
+        tenantId: auth.tenantId,
+        actorUserId: auth.userId,
+        action: d.linked ? 'document.link_requirement' : 'document.unlink_requirement',
+        objectType: 'document',
+        objectId: d.documentId,
+        after: { requirementId: d.requirementId },
+        ip: auth.ip,
+        userAgent: auth.userAgent,
+      });
+    });
+    revalidatePath(`/t/${slug}/documents`);
+    revalidatePath(`/t/${slug}/referentiels`, 'layout');
+    return { ok: true, data: undefined };
+  } catch (err) {
+    return { ok: false, error: logFailure(err, appError('ECHEC_LIAISON', 'La liaison à l’exigence a échoué. Réessayez.')) };
   }
 }

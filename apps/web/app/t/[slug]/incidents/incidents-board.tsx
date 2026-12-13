@@ -21,6 +21,13 @@ import {
 
 const SEVERITY_LABEL: Record<string, string> = { mineur: 'Mineur', majeur: 'Majeur', critique: 'Critique' };
 const STATUS_LABEL: Record<string, string> = { ouvert: 'Ouvert', qualifie: 'Qualifié', clos: 'Clos' };
+const EVENT_KIND_LABEL: Record<string, string> = {
+  detection: 'Détection',
+  qualification: 'Qualification',
+  mesure: 'Mesure conservatoire',
+  notification: 'Notification',
+  cloture: 'Clôture',
+};
 const NOTIF_LABEL: Record<NotifKind, string> = {
   alerte_24h: 'Alerte 24 h (ANSSI)',
   notification_72h: 'Notification 72 h (ANSSI)',
@@ -44,6 +51,10 @@ function countdownText(dueAt: Date, sentAt: Date | null, now: Date): string {
 
 export function IncidentsBoard({ slug, canManage, incidents }: { slug: string; canManage: boolean; incidents: IncidentSummary[] }) {
   const [linkedId, setLinkedId] = useOpenItem(incidents.map((x) => x.id));
+  const [statusFilter, setStatusFilter] = useState<'tous' | 'en_cours' | 'clos'>('tous');
+  const visibleIncidents = incidents.filter((i) =>
+    statusFilter === 'tous' ? true : statusFilter === 'clos' ? i.status === 'clos' : i.status !== 'clos',
+  );
   const [selectedId, setSelectedIdState] = useState<string | null>(linkedId ?? incidents[0]?.id ?? null);
   const setSelectedId = (id: string | null) => { setSelectedIdState(id); setLinkedId(id); };
   const [creating, setCreating] = useState(false);
@@ -51,17 +62,38 @@ export function IncidentsBoard({ slug, canManage, incidents }: { slug: string; c
   return (
     <>
       <div className="ds-toolbar">
-        <span className="drawer-section-label" style={{ margin: 0 }}>File des incidents · {incidents.length}</span>
+        <span className="drawer-section-label" style={{ margin: 0 }}>File des incidents · {visibleIncidents.length}</span>
+        <div className="ds-legend" role="group" aria-label="Filtrer par statut">
+          {([
+            ['tous', `Tous (${incidents.length})`],
+            ['en_cours', `En cours (${incidents.filter((i) => i.status !== 'clos').length})`],
+            ['clos', `Clos (${incidents.filter((i) => i.status === 'clos').length})`],
+          ] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className="ds-legend-item"
+              aria-pressed={statusFilter === key}
+              onClick={() => {
+                setStatusFilter(key);
+                const next = incidents.filter((i) => (key === 'tous' ? true : key === 'clos' ? i.status === 'clos' : i.status !== 'clos'));
+                if (!next.some((i) => i.id === selectedId)) setSelectedId(next[0]?.id ?? null);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <span className="spacer" />
         {canManage ? <button className="btn btn-primary btn-sm" onClick={() => setCreating(true)}>Déclarer un incident</button> : null}
       </div>
 
-      {incidents.length === 0 ? (
-        <div className="empty-state"><h2>Aucun incident ouvert</h2><p>Déclarez un incident pour armer la chronologie réglementaire NIS 2.</p></div>
+      {visibleIncidents.length === 0 ? (
+        <div className="empty-state"><h2>{incidents.length === 0 ? 'Aucun incident ouvert' : 'Aucun incident dans ce filtre'}</h2><p>{incidents.length === 0 ? 'Déclarez un incident pour armer la chronologie réglementaire NIS 2.' : 'Changez de filtre pour afficher les autres incidents enregistrés.'}</p></div>
       ) : (
         <div className="inc-layout">
           <div className="inc-list">
-            {incidents.map((i) => (
+            {visibleIncidents.map((i) => (
               <button key={i.id} className={`inc-item sev--${i.severity}`} aria-pressed={selectedId === i.id} onClick={() => setSelectedId(i.id)}>
                 <div className="inc-item-title">{i.title}</div>
                 <div className="inc-item-meta">
@@ -168,7 +200,7 @@ function IncidentDetailPanel({ slug, incidentId, canManage }: { slug: string; in
         <div className="timeline">
           {d.events.map((e, i) => (
             <div className="tl-event" key={i}>
-              <p className="tl-kind">{e.kind}</p>
+              <p className="tl-kind">{EVENT_KIND_LABEL[e.kind] ?? e.kind}</p>
               <div className="tl-desc">{e.description}</div>
               <span className="tl-when">{fmtDateTime(e.at)} · {e.authorName ?? '—'}</span>
             </div>

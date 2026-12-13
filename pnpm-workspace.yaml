@@ -19,6 +19,12 @@ allowBuilds:
 overrides:
   postcss: ^8.5.28
   sharp: ^0.35.5
+  cross-spawn: ^7.1.1
+  vite: ^7.3.7
+  undici: ^8.12.2
+  minimatch: ^11.0.8
+  glob: ^14.0.6
+  protobufjs: ^7.6.6
 # Attend 7 jours avant de résoudre une version fraîchement publiée
 minimumReleaseAge: 10080
 # Exception ponctuelle : correctif de sécurité source-map-js 1.2.2

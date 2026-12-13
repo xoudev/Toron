@@ -56,7 +56,7 @@ const processor = createMailProcessor({
   mailer,
   keys,
   publicBaseUrl: env.publicBaseUrl,
-  recipients: { blockReserved: env.transport.kind === 'scaleway', allowlist: env.allowlist },
+  recipients: { blockReserved: env.transport.kind === 'scaleway' || env.transport.kind === 'smtp', allowlist: env.allowlist },
   suspended: env.suspended,
   pollMs: env.pollMs,
   clock: {
@@ -80,7 +80,14 @@ function stop(): void {
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
 
-logMail(env.transport.kind === 'fichier' ? 'demarrage_fichier' : 'demarrage_scaleway', { transport: env.transport.kind });
+logMail(
+  env.transport.kind === 'fichier'
+    ? 'demarrage_fichier'
+    : env.transport.kind === 'smtp'
+      ? 'demarrage_smtp'
+      : 'demarrage_scaleway',
+  { transport: env.transport.kind },
+);
 await processor.run();
 await close().catch(() => {});
 logMail('arrete');

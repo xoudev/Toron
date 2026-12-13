@@ -29,10 +29,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   });
 
   const stamp = data.exportedAt.slice(0, 10);
+  const safeSlug = slug.replace(/[^a-z0-9-]/gi, '') || 'organisation';
   return new Response(JSON.stringify({ organisation: { slug, name: ctx.tenantName }, ...data }, null, 2), {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Content-Disposition': `attachment; filename="toron-${slug}-${stamp}.json"`,
+      'Content-Disposition': `attachment; filename="toron-${safeSlug}-${stamp}.json"`,
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'private, no-store',
     },

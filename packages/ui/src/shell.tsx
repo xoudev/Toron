@@ -33,18 +33,11 @@ import { NavToggle } from './nav-toggle.tsx';
 import { NotificationsTrigger } from './notifications-trigger.tsx';
 import { SearchTrigger } from './search-trigger.tsx';
 
-// Shell applicatif (M0-5) : sidebar 236px + topbar 52px, d'après la
-// maquette de référence. Composants serveur — l'interactivité (bascule de
-// thème, ouverture de la navigation sur écran étroit) vit dans des
-// composants client dédiés.
-
 export interface NavItem {
   label: string;
   href: string;
-  /** Identifiant historique conservé pour compatibilité avec les menus. */
   iconPath: string;
   active?: boolean;
-  /** Item annoncé mais pas encore livré (phase ultérieure) : non cliquable. */
   disabled?: boolean;
   badge?: string;
 }
@@ -76,45 +69,61 @@ export function Sidebar({
   groups: NavGroup[];
   userName: string;
   userRole: string;
-  /** Liens et boutons de compte (changer d'organisation, se déconnecter). */
   footerActions?: ReactNode;
 }) {
   return (
     <aside className="sidebar" id="navigation-principale">
-      <div className="sidebar-brand">
-        <span style={{ color: 'var(--text)' }}>
-          <BrandMark size={24} />
-        </span>
-        <span className="sidebar-wordmark">toron</span>
-      </div>
+      <div className="sidebar-top">
+        <div className="sidebar-brand">
+          <span className="sidebar-brand-mark">
+            <BrandMark size={22} />
+          </span>
+          <span className="sidebar-wordmark">TORON</span>
+          <span className="sidebar-env-tag">GRC</span>
+        </div>
 
-      <div className="sidebar-tenant">
-        <span className="sidebar-tenant-avatar">{tenantName.charAt(0).toUpperCase()}</span>
-        <span>
-          <b className="sidebar-tenant-name">{tenantName}</b>
-          <small className="sidebar-tenant-detail">{tenantDetail}</small>
-        </span>
+        <div className="sidebar-tenant">
+          <span className="sidebar-tenant-avatar">{tenantName.charAt(0).toUpperCase()}</span>
+          <span className="sidebar-tenant-meta">
+            <b className="sidebar-tenant-name">{tenantName}</b>
+            <small className="sidebar-tenant-detail">{tenantDetail}</small>
+          </span>
+        </div>
       </div>
 
       <nav className="sidebar-nav" aria-label="Navigation principale">
-        {groups.map((group) => (
-          <div className="nav-group" key={group.title}>
-            <h6 className="nav-group-title">{group.title}</h6>
-            {group.items.map((item) => (
-              <SidebarItem key={item.href} item={item} />
-            ))}
-          </div>
-        ))}
+        {groups.map((group, idx) => {
+          const hasActive = group.items.some((i) => i.active);
+          const defaultOpen = idx < 2 || hasActive;
+          return (
+            <details className="nav-group" key={group.title} open={defaultOpen}>
+              <summary className="nav-group-title">
+                <span>{group.title}</span>
+                <span className="nav-group-meta">
+                  <span className="nav-group-count">{group.items.length}</span>
+                  <svg className="nav-group-chevron" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+                    <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
+              </summary>
+              <div className="nav-group-list">
+                {group.items.map((item) => (
+                  <SidebarItem key={item.href} item={item} />
+                ))}
+              </div>
+            </details>
+          );
+        })}
       </nav>
 
       <div className="sidebar-foot">
         <div className="eu-note">
           <span className="eu-note-dot" />
-          DONNÉES HÉBERGÉES EN UE
+          <span>AUTO-HÉBERGÉ · RLS ACTIF</span>
         </div>
         <div className="sidebar-user">
           <span className="sidebar-user-avatar">{initials(userName)}</span>
-          <span>
+          <span className="sidebar-user-meta">
             <b className="sidebar-user-name">{userName}</b>
             <small className="sidebar-user-role">{userRole}</small>
           </span>
@@ -133,7 +142,7 @@ function SidebarItem({ item }: { item: NavItem }) {
     return (
       <span className="nav-item" aria-disabled="true" title="Disponible dans une phase ultérieure">
         {icon}
-        {item.label}
+        <span className="nav-item-label">{item.label}</span>
         {badge}
       </span>
     );
@@ -141,7 +150,7 @@ function SidebarItem({ item }: { item: NavItem }) {
   return (
     <a className="nav-item" href={item.href} aria-current={item.active ? 'page' : undefined}>
       {icon}
-      {item.label}
+      <span className="nav-item-label">{item.label}</span>
       {badge}
     </a>
   );
@@ -175,7 +184,7 @@ function NavigationIcon({ label }: { label: string }) {
     label === 'Importer depuis Excel' ? Upload04Icon :
     label === 'Paramètres' ? Settings01Icon :
     DashboardSquare01Icon;
-  return <HugeiconsIcon icon={icon} className="nav-item-icon" size={18} strokeWidth={1.7} aria-hidden="true" />;
+  return <HugeiconsIcon icon={icon} className="nav-item-icon" size={16} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 export function Topbar({
@@ -190,10 +199,11 @@ export function Topbar({
   return (
     <header className="topbar">
       <NavToggle />
-      <span className="topbar-crumb">
-        <span className="topbar-crumb-root">{crumbRoot} / </span>
+      <div className="topbar-crumb">
+        <span className="topbar-crumb-root">{crumbRoot}</span>
+        <span className="topbar-crumb-sep" aria-hidden="true">/</span>
         <b>{crumbCurrent}</b>
-      </span>
+      </div>
       <div className="topbar-actions">
         <SearchTrigger />
         <NotificationsTrigger />
@@ -204,8 +214,8 @@ export function Topbar({
 }
 
 function initials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  const first = parts[0]?.charAt(0) ?? '';
-  const last = parts.length > 1 ? (parts[parts.length - 1]?.charAt(0) ?? '') : '';
-  return (first + last).toUpperCase() || '·';
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return (parts[0]![0]! + parts[parts.length - 1]![0]!).toUpperCase();
 }

@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import { NotificationCenter } from '@/components/notification-center';
+import { OnboardingTour, OnboardingTourTrigger } from '@/components/onboarding-tour';
 import { SearchPalette } from '@/components/search-palette';
 import { SignOutButton } from '@/components/sign-out-button';
 import { appDb } from '@/lib/db';
@@ -75,6 +76,8 @@ export default async function TenantLayout({
             disabledModules={overview.disabledModules}
             footerActions={
               <>
+                <OnboardingTourTrigger />
+                <a className="sidebar-link" href={`/securite?retour=${encodeURIComponent(`/t/${slug}`)}`}>Sécurité du compte</a>
                 <a className="sidebar-link" href="/organisations?choisir=1">Changer d’organisation</a>
                 <SignOutButton />
               </>
@@ -85,6 +88,7 @@ export default async function TenantLayout({
         {children}
         <SearchPalette slug={slug} />
         <NotificationCenter slug={slug} />
+        <OnboardingTour slug={slug} />
       </AppShell>
     </NotificationsProvider>
   );

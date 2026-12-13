@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 
 import { ExportCsvLink } from '@/components/export-csv-link';
 import { appDb } from '@/lib/db';
+import { listActiveRequirements } from '@/lib/requirements';
 import { getTenantContext } from '@/lib/tenant-context-cache';
 
 import { DocumentsBoard } from './documents-board';
@@ -20,11 +21,12 @@ export default async function DocumentsPage({ params }: { params: Promise<{ slug
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
   const canManage = canManageControls(ctx.role);
 
-  const { documents, scopes, members, processes } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
+  const { documents, scopes, members, processes, requirements } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
     documents: await listDocuments(tx),
     scopes: await listScopes(tx),
     members: await listTenantMembers(tx),
     processes: (await listProcesses(tx)).map((p) => ({ id: p.id, name: p.name })),
+    requirements: await listActiveRequirements(tx),
   }));
 
   const late = documents.filter((d) => d.reviewOverdue).length;
@@ -63,7 +65,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ slug
           </div>
         ) : null}
 
-        <DocumentsBoard slug={slug} canManage={canManage} currentUserId={ctx.userId} documents={documents} scopes={scopes} members={members} processes={processes} />
+        <DocumentsBoard slug={slug} canManage={canManage} currentUserId={ctx.userId} documents={documents} scopes={scopes} members={members} processes={processes} requirements={requirements} />
       </main>
     </>
   );

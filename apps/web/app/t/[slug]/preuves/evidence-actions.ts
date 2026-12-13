@@ -68,6 +68,7 @@ export async function createEvidenceAction(
       validUntil: DateOpt,
       recurrence: Recurrence,
       controlId: z.uuid().optional().nullable(),
+      requirementId: z.uuid().optional().nullable(),
     })
     .safeParse({
       title: String(formData.get('title') ?? ''),
@@ -76,6 +77,7 @@ export async function createEvidenceAction(
       validUntil: String(formData.get('validUntil') ?? '') || null,
       recurrence: String(formData.get('recurrence') ?? 'ponctuelle'),
       controlId: String(formData.get('controlId') ?? '') || null,
+      requirementId: String(formData.get('requirementId') ?? '') || null,
     });
   if (!parsed.success) {
     return { ok: false, error: appError('SAISIE_INVALIDE', 'Preuve invalide — intitulé, type, date de collecte et récurrence sont requis.') };
@@ -103,7 +105,10 @@ export async function createEvidenceAction(
         validUntil: effectiveValidUntil(d.collectedAt, d.recurrence, d.validUntil ?? null),
         recurrence: d.recurrence,
         collectorUserId: auth.userId,
-        links: d.controlId ? [{ targetType: 'control', targetId: d.controlId }] : [],
+        links: [
+          ...(d.controlId ? [{ targetType: 'control' as const, targetId: d.controlId }] : []),
+          ...(d.requirementId ? [{ targetType: 'requirement' as const, targetId: d.requirementId }] : []),
+        ],
       });
       await writeAuditEntry(tx, {
         tenantId: auth.tenantId,
@@ -151,9 +156,44 @@ export async function toggleEvidenceControlAction(slug: string, input: unknown):
       });
     });
     revalidatePath(`/t/${slug}/preuves`);
+    revalidatePath(`/t/${slug}/referentiels`, 'layout');
     return { ok: true, data: undefined };
   } catch (err) {
     return { ok: false, error: logFailure(err, appError('ECHEC_LIAISON', 'La liaison a échoué — réessayez.')) };
+  }
+}
+
+const RequirementLinkSchema = z.object({ evidenceId: z.uuid(), requirementId: z.uuid(), linked: z.boolean() });
+
+export async function toggleEvidenceRequirementAction(slug: string, input: unknown): Promise<ActionResult> {
+  const auth = await authorizeManager(slug);
+  if (isActionError(auth)) return { ok: false, error: auth };
+  const parsed = RequirementLinkSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence d’exigence invalide.') };
+  const d = parsed.data;
+  try {
+    await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      if (d.linked) {
+        await linkEvidence(tx, { tenantId: auth.tenantId, evidenceId: d.evidenceId, targetType: 'requirement', targetId: d.requirementId });
+      } else {
+        await unlinkEvidence(tx, { evidenceId: d.evidenceId, targetType: 'requirement', targetId: d.requirementId });
+      }
+      await writeAuditEntry(tx, {
+        tenantId: auth.tenantId,
+        actorUserId: auth.userId,
+        action: d.linked ? 'evidence.link_requirement' : 'evidence.unlink_requirement',
+        objectType: 'evidence',
+        objectId: d.evidenceId,
+        after: { requirementId: d.requirementId },
+        ip: auth.ip,
+        userAgent: auth.userAgent,
+      });
+    });
+    revalidatePath(`/t/${slug}/preuves`);
+    revalidatePath(`/t/${slug}/referentiels`, 'layout');
+    return { ok: true, data: undefined };
+  } catch (err) {
+    return { ok: false, error: logFailure(err, appError('ECHEC_LIAISON', 'La liaison à l’exigence a échoué. Réessayez.')) };
   }
 }
 

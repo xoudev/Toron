@@ -152,15 +152,23 @@ export function documentTemplate(type: string): string {
 
 /**
  * Durcit un fragment HTML avant stockage (défense en profondeur) : retire les
- * balises exécutables et les vecteurs d'événement. L'allowlist DOM côté client
- * reste la barrière principale au rendu.
+ * balises exécutables et les vecteurs d'événement en itérant jusqu'au point
+ * fixe (empêche les contournements par imbrication de type `<scr<script>ipt>`).
+ * L'allowlist DOM côté client reste la barrière principale au rendu.
  */
 export function hardenDocumentHtml(html: string): string {
-  return html
-    .replace(/<\s*(script|style|iframe|object|embed|noscript|template)[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
-    .replace(/<\s*(script|style|iframe|object|embed|link|meta|base|form)\b[^>]*>/gi, '')
-    .replace(/\son[a-z]+\s*=\s*"[^"]*"/gi, '')
-    .replace(/\son[a-z]+\s*=\s*'[^']*'/gi, '')
-    .replace(/\son[a-z]+\s*=\s*[^\s>]+/gi, '')
-    .replace(/(href|src)\s*=\s*("|')\s*(?:javascript|data|vbscript):[^"']*\2/gi, '$1=$2#$2');
+  let prev = '';
+  let cur = html;
+  for (let i = 0; i < 6 && cur !== prev; i += 1) {
+    prev = cur;
+    cur = cur
+      .replace(/<\s*(script|style|iframe|object|embed|noscript|template|svg|math)[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+      .replace(/<\s*\/?\s*(script|style|iframe|object|embed|link|meta|base|form|svg|math)\b[^>]*>/gi, '')
+      .replace(/\son[a-z]+\s*=\s*"[^"]*"/gi, '')
+      .replace(/\son[a-z]+\s*=\s*'[^']*'/gi, '')
+      .replace(/\son[a-z]+\s*=\s*[^\s>]+/gi, '')
+      .replace(/(href|src|xlink:href)\s*=\s*("|')\s*(?:javascript|data|vbscript)\s*:[^"']*\2/gi, '$1=$2#$2')
+      .replace(/(href|src|xlink:href)\s*=\s*(?:javascript|data|vbscript)\s*:[^\s>]+/gi, '$1="#"');
+  }
+  return cur;
 }

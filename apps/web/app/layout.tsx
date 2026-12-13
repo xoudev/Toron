@@ -28,16 +28,15 @@ import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
 
 // Polices auto-hébergées (next/font/local) : aucun appel réseau tiers, ni au
-// runtime ni au build. IBM Plex (licence OFL 1.1) vient des paquets @fontsource,
-// sous-ensemble latin, fichiers figés par le lockfile.
-const plexSans = localFont({
+// runtime ni au build. Plus Jakarta Sans + IBM Plex Mono depuis @fontsource.
+const jakartaSans = localFont({
   src: [
-    { path: '../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2', weight: '400', style: 'normal' },
-    { path: '../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2', weight: '500', style: 'normal' },
-    { path: '../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2', weight: '600', style: 'normal' },
-    { path: '../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff2', weight: '700', style: 'normal' },
+    { path: '../node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-400-normal.woff2', weight: '400', style: 'normal' },
+    { path: '../node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-500-normal.woff2', weight: '500', style: 'normal' },
+    { path: '../node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-600-normal.woff2', weight: '600', style: 'normal' },
+    { path: '../node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-700-normal.woff2', weight: '700', style: 'normal' },
   ],
-  variable: '--font-plex-sans',
+  variable: '--font-jakarta',
 });
 
 const plexMono = localFont({
@@ -52,7 +51,7 @@ const plexMono = localFont({
 export const metadata: Metadata = {
   title: 'Toron',
   description:
-    'Plateforme de conformité et de gestion des risques — ISO 27001, NIS 2, ISO 9001, RGPD sur un socle unique.',
+    'Plateforme de conformité et de gestion des risques. ISO 27001, NIS 2, ISO 9001, RGPD sur un socle unique.',
 };
 
 // Applique le thème mémorisé avant le premier rendu (évite le flash). Servi
@@ -61,11 +60,9 @@ const themeInit = `try{var t=localStorage.getItem('toron-theme');if(t==='light'|
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const nonce = (await headers()).get('x-nonce') ?? undefined;
-  // Le script de thème modifie data-theme avant l’hydratation : écart attendu.
   return (
-    <html lang="fr" data-theme="dark" suppressHydrationWarning className={`${plexSans.variable} ${plexMono.variable}`}>
+    <html lang="fr" data-theme="dark" suppressHydrationWarning className={`${jakartaSans.variable} ${plexMono.variable}`}>
       <body>
-        {/* Le navigateur masque la valeur du nonce dans le DOM : l’écart d’hydratation est attendu. */}
         <Script id="theme-init" nonce={nonce} strategy="beforeInteractive">
           {themeInit}
         </Script>

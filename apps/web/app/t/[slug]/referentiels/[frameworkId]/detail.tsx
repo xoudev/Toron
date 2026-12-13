@@ -391,11 +391,13 @@ function AddRequirementForm({ slug, frameworkId }: { slug: string; frameworkId: 
 
   function submit(formData: FormData, form: HTMLFormElement) {
     setError(null);
+    const guidance = String(formData.get('guidance') ?? '').trim();
     start(async () => {
       const res = await addCustomRequirementAction(slug, {
         frameworkId,
         ref: String(formData.get('ref') ?? ''),
         title: String(formData.get('title') ?? ''),
+        guidance: guidance || undefined,
       });
       if (res.ok) {
         form.reset();
@@ -407,19 +409,25 @@ function AddRequirementForm({ slug, frameworkId }: { slug: string; frameworkId: 
   }
 
   return (
-    <form onSubmit={keepValues(submit)} style={{ padding: '12px 16px', borderTop: '1px solid var(--border)' }}>
+    <form onSubmit={keepValues(submit)} style={{ padding: '14px 16px', borderTop: '1px solid var(--border)' }}>
       <div className="panel-section-label">Ajouter une exigence</div>
+      <div className="risk-form-grid">
+        <label className="field">
+          Référence
+          <input name="ref" placeholder="EG-01" maxLength={40} required />
+        </label>
+        <label className="field">
+          Intitulé
+          <input name="title" placeholder="Chiffrer les postes nomades" minLength={2} maxLength={300} required />
+        </label>
+      </div>
       <label className="field">
-        Référence
-        <input name="ref" placeholder="EG-01" maxLength={40} required />
-      </label>
-      <label className="field">
-        Intitulé
-        <input name="title" placeholder="Chiffrer les postes nomades" minLength={2} maxLength={300} required />
+        Guide d’application (facultatif)
+        <textarea name="guidance" rows={2} maxLength={5000} placeholder="Précisez les critères attendus lors de l’audit interne..." />
       </label>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
-      <button type="submit" className="btn btn-ghost btn-sm" disabled={pending}>
-        {pending ? 'Ajout…' : 'Ajouter l’exigence'}
+      <button type="submit" className="btn btn-primary btn-sm" disabled={pending}>
+        {pending ? 'Ajout…' : '+ Ajouter l’exigence'}
       </button>
     </form>
   );

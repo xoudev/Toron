@@ -9,6 +9,10 @@ const ALLOWED_TAGS = new Set([
   'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'font', 'a', 'blockquote', 'hr',
   'table', 'thead', 'tbody', 'tr', 'td', 'th',
 ]);
+// Balises dont tout le sous-arbre doit être supprimé (jamais remonté en texte).
+const DROP_SUBTREE_TAGS = new Set([
+  'script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'noscript', 'template', 'head', 'title',
+]);
 const ATTRS_BY_TAG: Record<string, Set<string>> = {
   a: new Set(['href', 'title', 'name']),
   font: new Set(['color', 'size', 'face']),
@@ -28,11 +32,13 @@ function filterStyle(style: string): string {
     .map((decl) => decl.trim())
     .filter(Boolean)
     .filter((decl) => {
-      const prop = decl.split(':')[0]?.trim().toLowerCase() ?? '';
-      const value = decl.slice(decl.indexOf(':') + 1).toLowerCase();
+      const colon = decl.indexOf(':');
+      if (colon <= 0) return false;
+      const prop = decl.slice(0, colon).trim().toLowerCase();
+      const value = decl.slice(colon + 1).toLowerCase();
       if (!ALLOWED_STYLE_PROPS.has(prop)) return false;
-      // Pas d'url()/expression()/javascript dans les valeurs de style.
-      if (/url\s*\(|expression|javascript:/.test(value)) return false;
+      // Bloque url(), expression(), javascript:, échappements CSS (\), commentaires (/*) et @import.
+      if (/[\\]|\/\*|url\s*\(|expression|javascript:|vbscript:|behavior\s*:|@import/.test(value)) return false;
       return true;
     })
     .join('; ');
@@ -46,10 +52,14 @@ function cleanNode(node: Node): void {
     }
     if (child.nodeType !== Node.ELEMENT_NODE) return;
     const el = child as HTMLElement;
-    cleanNode(el); // désinfecte le sous-arbre d'abord
     const tag = el.tagName.toLowerCase();
+    if (DROP_SUBTREE_TAGS.has(tag)) {
+      node.removeChild(el);
+      return;
+    }
+    cleanNode(el); // désinfecte le sous-arbre d'abord
     if (!ALLOWED_TAGS.has(tag)) {
-      // Balise interdite : on remonte ses enfants (déjà propres) et on la retire.
+      // Balise de mise en forme inconnue : on remonte ses enfants (déjà propres) et on la retire.
       while (el.firstChild) node.insertBefore(el.firstChild, el);
       node.removeChild(el);
       return;
@@ -64,8 +74,13 @@ function cleanNode(node: Node): void {
       }
       if (name === 'href') {
         const v = attr.value.trim();
-        if (!/^(https?:|mailto:|#|\/)/i.test(v)) el.removeAttribute('href');
-        else if (!v.startsWith('#')) el.setAttribute('rel', 'noreferrer');
+        // Refuse javascript:, data:, vbscript: ET les URLs protocol-relative (//evil.tld).
+        const isSafe = /^(https?:|mailto:|#)/i.test(v) || (v.startsWith('/') && !v.startsWith('//'));
+        if (!isSafe) {
+          el.removeAttribute('href');
+        } else if (!v.startsWith('#')) {
+          el.setAttribute('rel', 'noopener noreferrer');
+        }
         return;
       }
       if (name === 'id') {

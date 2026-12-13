@@ -212,7 +212,7 @@ install_system_packages() {
   case "$pm" in
     apt)
       run_as_root apt-get update
-      run_as_root apt-get install -y "$@"
+      run_as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y "$@"
       ;;
     dnf) run_as_root dnf install -y "$@" ;;
     yum) run_as_root yum install -y "$@" ;;
@@ -300,6 +300,23 @@ ensure_docker_installed() {
   return 0
 }
 
+ensure_podman_socket() {
+  if [ "$(id -u)" -eq 0 ]; then
+    [ -S /run/podman/podman.sock ] && return 0
+    if command -v systemctl >/dev/null 2>&1; then
+      systemctl enable --now podman.socket >/dev/null 2>&1 || true
+    fi
+    [ -S /run/podman/podman.sock ]
+  else
+    local sock="/run/user/$(id -u)/podman/podman.sock"
+    [ -S "$sock" ] && return 0
+    if command -v systemctl >/dev/null 2>&1; then
+      systemctl --user enable --now podman.socket >/dev/null 2>&1 || true
+    fi
+    [ -S "$sock" ]
+  fi
+}
+
 ensure_podman_installed() {
   local need_compose="${1:-yes}"
   local has_podman=0 has_compose=0
@@ -311,6 +328,7 @@ ensure_podman_installed() {
   fi
 
   if [ "$has_podman" -eq 1 ] && [ "$has_compose" -eq 1 ]; then
+    [ "$need_compose" = "yes" ] && ensure_podman_socket || true
     ok "Podman est déjà installé."
     return 0
   fi
@@ -336,6 +354,7 @@ ensure_podman_installed() {
       return 1
       ;;
   esac
+  [ "$need_compose" = "yes" ] && ensure_podman_socket || true
   ok "Podman installé."
   return 0
 }
@@ -431,11 +450,14 @@ detect_compose_cmd() {
     return 1
   fi
   if [ "$target" = "podman" ]; then
-    if podman compose version >/dev/null 2>&1; then
+    if podman compose version >/dev/null 2>&1 && ensure_podman_socket; then
       printf "podman compose"
       return 0
     elif command -v podman-compose >/dev/null 2>&1; then
       printf "podman-compose"
+      return 0
+    elif podman compose version >/dev/null 2>&1; then
+      printf "podman compose"
       return 0
     fi
     return 1

@@ -1,0 +1,19 @@
+# Bloc Caddy pour Toron auto-hébergé derrière un Caddy déjà installé sur l'hôte.
+# __TORON_DOMAIN__ et __TORON_PORT__ sont substitués par install.sh (infra/selfhost/proxies/caddy.local.conf).
+# Ajoutez ce bloc à votre Caddyfile (ex. /etc/caddy/Caddyfile), puis :
+#   caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+# Le certificat Let's Encrypt est obtenu automatiquement (DNS A/AAAA + ports 80/443 ouverts).
+
+__TORON_DOMAIN__ {
+	encode zstd gzip
+
+	request_body {
+		max_size 12MB
+	}
+
+	reverse_proxy 127.0.0.1:__TORON_PORT__ {
+		header_up X-Real-IP {remote_host}
+	}
+
+	header -Server
+}

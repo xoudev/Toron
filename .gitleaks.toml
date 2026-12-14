@@ -11,3 +11,8 @@ useDefault = true
 description = "Identifiants du catalogue d'obligations NIS 2 et RGPD"
 regexTarget = "secret"
 regexes = ['''^(?:nis2|rgpd)_[a-z]+(?:_[a-z]+)*$''']
+
+[[allowlists]]
+description = "Jeton factice des exemples d'appels API affichés dans les paramètres"
+regexTarget = "match"
+regexes = ['''Bearer trn_live_VOTRE_CLE\b''']

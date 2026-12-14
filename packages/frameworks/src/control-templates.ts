@@ -73,7 +73,7 @@ const DEFS: TemplateDef[] = [
     title: 'Organisation et responsabilités de la sécurité',
     description: 'Le dirigeant porte la sécurité numérique ; un responsable est désigné, les rôles sont répartis (RACI) et un comité suit les décisions.',
     evidence: 'Lettre de mission, RACI et comptes rendus du comité de sécurité.',
-    map: { iso27001: ['5.1', '5.3', 'A.5.2', 'A.5.4'], recyf: ['2.A.1', '2.A.2', '2.A.3'] },
+    map: { iso27001: ['5.1', '5.3', 'A.5.2', 'A.5.4'], recyf: ['2.A.1', '2.A.2', '2.A.3'], rgpd: ['Art.37-39'] },
   },
   {
     key: 'gouvernance.separation', domain: 'gouvernance', frequency: 'annuelle',
@@ -115,7 +115,7 @@ const DEFS: TemplateDef[] = [
     title: 'Sécurité intégrée aux projets',
     description: 'Chaque projet passe par une analyse de sécurité à son lancement et par une validation avant sa mise en service.',
     evidence: 'Fiches sécurité des projets de l’année.',
-    map: { iso27001: ['A.5.8'] },
+    map: { iso27001: ['A.5.8'], rgpd: ['Art.25'] },
   },
   {
     key: 'gouvernance.veille', domain: 'gouvernance', frequency: 'trimestrielle',
@@ -388,7 +388,7 @@ const DEFS: TemplateDef[] = [
     title: 'Usage maîtrisé des services cloud',
     description: 'Les services cloud sont choisis, configurés et quittés selon des règles écrites, avec une attention particulière à la localisation des données.',
     evidence: 'Registre des services cloud et localisation des données.',
-    map: { iso27001: ['A.5.23'], secnumcloud: ['18'] },
+    map: { iso27001: ['A.5.23'], secnumcloud: ['18'], rgpd: ['Art.44-49'] },
   },
 
   // ── Réseaux ──────────────────────────────────────────────────────────
@@ -413,7 +413,7 @@ const DEFS: TemplateDef[] = [
     title: 'Développement sécurisé',
     description: 'Exigences de sécurité, architecture, codage, revue et tests de sécurité jalonnent le cycle de développement ; l’accès au code source est restreint.',
     evidence: 'Politique de développement et derniers rapports de tests de sécurité.',
-    map: { iso27001: ['A.8.4', 'A.8.25', 'A.8.26', 'A.8.27', 'A.8.28', 'A.8.29'] },
+    map: { iso27001: ['A.8.4', 'A.8.25', 'A.8.26', 'A.8.27', 'A.8.28', 'A.8.29'], rgpd: ['Art.25'] },
   },
   {
     key: 'developpement.environnements', domain: 'developpement', frequency: 'annuelle',
@@ -443,7 +443,7 @@ const DEFS: TemplateDef[] = [
     title: 'Exigences de sécurité dans les contrats',
     description: 'Les contrats engagent les fournisseurs sur la sécurité, la notification des incidents, l’audit et la réversibilité, y compris pour leurs sous-traitants.',
     evidence: 'Clauses types et contrats des fournisseurs critiques.',
-    map: { iso27001: ['A.5.20', 'A.5.21'], recyf: ['3.B.1'], dora: ['Ch.V'] },
+    map: { iso27001: ['A.5.20', 'A.5.21'], recyf: ['3.B.1'], dora: ['Ch.V'], rgpd: ['Art.28'] },
   },
   {
     key: 'fournisseurs.suivi', domain: 'fournisseurs', frequency: 'annuelle',

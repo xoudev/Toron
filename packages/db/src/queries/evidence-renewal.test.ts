@@ -40,9 +40,11 @@ afterAll(async () => {
 });
 
 const old = DEMO.evidenceMfa;
+// Échéance relative : une date figée finit par passer sous le seuil « bientôt ».
+const VALID_UNTIL = new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10);
 const renew = (tenant: string, previousId: string, sha: string) => withTenant(app.db, tenant, (tx) => renewEvidence(tx, {
   tenantId: tenant, previousId, fileName: 'mfa-2026-t4.pdf', content: Buffer.from('%PDF-1.7 renouvellement'),
-  sha256: sha, collectedAt: '2026-10-06', validUntil: '2027-01-06', collectorUserId: DEMO.userClaire,
+  sha256: sha, collectedAt: '2026-10-06', validUntil: VALID_UNTIL, collectorUserId: DEMO.userClaire,
 }));
 
 describe('renouvellement des preuves', () => {
@@ -59,7 +61,7 @@ describe('renouvellement des preuves', () => {
 
     const list = await withTenant(app.db, T, listEvidences);
     expect(list.find((e) => e.id === old)?.supersededById).toBe(res.evidenceId);
-    expect(list.find((e) => e.id === res.evidenceId)).toMatchObject({ supersededById: null, validUntil: '2027-01-06', freshness: 'fraiche' });
+    expect(list.find((e) => e.id === res.evidenceId)).toMatchObject({ supersededById: null, validUntil: VALID_UNTIL, freshness: 'fraiche' });
     // L'historique passe après les preuves en vigueur.
     expect(list.findIndex((e) => e.id === old)).toBeGreaterThan(list.findIndex((e) => e.id === res.evidenceId));
 

@@ -12,6 +12,10 @@ metadata:
   name: toron
   labels:
     app.kubernetes.io/name: toron
+# Les images postgres et clamav démarrent en root pour préparer leurs
+# répertoires puis abandonnent leurs privilèges ; allowPrivilegeEscalation
+# reste désactivé sur chaque conteneur.
+# nosemgrep: yaml.kubernetes.security.run-as-non-root.run-as-non-root
 spec:
   restartPolicy: Always
   containers:

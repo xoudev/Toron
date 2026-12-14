@@ -24,6 +24,10 @@ spec:
     metadata:
       labels:
         app: toron-clamav
+    # L'image ClamAV démarre en root : son entrypoint prépare /run/clamav et
+    # /var/lock avant de passer à l'utilisateur clamav (testé : lancée en UID 100,
+    # elle échoue sur ces répertoires). Les privilèges ne sont pas élevables.
+    # nosemgrep: yaml.kubernetes.security.run-as-non-root.run-as-non-root
     spec:
       containers:
         - name: clamav

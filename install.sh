@@ -1272,7 +1272,8 @@ spec:
 EOF
   fi
 
-  if [ "${TORON_ENV:-local}" = "production" ]; then
+  rm -f "${K8S_LOCAL_DIR}/ingress.yaml"
+  if [ "${TORON_ENV:-local}" = "production" ] && [ "${TORON_PROXY_MODE:-}" != "k8s-existing" ]; then
     cat > "${K8S_LOCAL_DIR}/ingress.yaml" <<EOF
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -1443,18 +1444,54 @@ EOF
   ok "Manifest Podman Pod local généré : ${PODMAN_POD_LOCAL} (chmod 600)."
 }
 
+# Retourne (stdout) le nom du processus qui écoute déjà sur le port 80 ou 443
+# (caddy, nginx, apache2, traefik, haproxy...) ; vide si les deux sont libres.
+detect_edge_proxy() {
+  command -v ss >/dev/null 2>&1 || return 0
+  local out=""
+  out="$(run_as_root ss -ltnpH '( sport = :80 or sport = :443 )' 2>/dev/null || ss -ltnpH '( sport = :80 or sport = :443 )' 2>/dev/null || true)"
+  [ -n "$out" ] || return 0
+  local name=""
+  name="$(printf '%s\n' "$out" | sed -n 's/.*users:(("\([^"]*\)".*/\1/p' | head -n1)"
+  printf '%s' "${name:-inconnu}"
+}
+
+# Avertit (sans bloquer) si le domaine ne résout pas vers cette machine.
+hint_dns() {
+  local domain="$1"
+  [[ "$domain" =~ ^[0-9.]+$ ]] && return 0
+  local resolved="" mine=""
+  resolved="$(getent ahostsv4 "$domain" 2>/dev/null | awk 'NR==1{print $1}')"
+  mine="$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null || true)"
+  if [ -z "$resolved" ]; then
+    warn "Le domaine ${domain} ne résout pas encore en DNS : le certificat HTTPS ne pourra pas être émis."
+  elif [ -n "$mine" ] && [ "$resolved" != "$mine" ]; then
+    warn "${domain} pointe vers ${resolved} mais cette machine est ${mine} : vérifiez votre enregistrement DNS A."
+  fi
+}
+
 write_proxy_snippet() {
   local proxy_kind="$1"
   local domain="$2"
   local port="$3"
-  if [ "$proxy_kind" = "existing" ]; then
-    local nginx_out="${SCRIPT_DIR}/infra/selfhost/proxies/nginx.local.conf"
-    local traefik_out="${SCRIPT_DIR}/infra/selfhost/proxies/traefik.local.yaml"
-    sed -e "s/__TORON_DOMAIN__/${domain}/g" -e "s/__TORON_PORT__/${port}/g" \
-      "${SCRIPT_DIR}/infra/selfhost/proxies/nginx.conf.template" > "$nginx_out"
-    sed -e "s/__TORON_DOMAIN__/${domain}/g" -e "s/__TORON_PORT__/${port}/g" \
-      "${SCRIPT_DIR}/infra/selfhost/proxies/traefik-dynamic.yaml.template" > "$traefik_out"
-    ok "Configurations reverse proxy prêtes : ${nginx_out} et ${traefik_out}"
+  if [ "$proxy_kind" = "existing" ] || [ "$proxy_kind" = "k8s-existing" ]; then
+    local pdir="${SCRIPT_DIR}/infra/selfhost/proxies"
+    local tpl out
+    for tpl in nginx.conf caddy.conf traefik-dynamic.yaml; do
+      [ -f "${pdir}/${tpl}.template" ] || continue
+      case "$tpl" in
+        nginx.conf)             out="${pdir}/nginx.local.conf" ;;
+        caddy.conf)             out="${pdir}/caddy.local.conf" ;;
+        traefik-dynamic.yaml)   out="${pdir}/traefik.local.yaml" ;;
+      esac
+      sed -e "s/__TORON_DOMAIN__/${domain}/g" -e "s/__TORON_PORT__/${port}/g" \
+        "${pdir}/${tpl}.template" > "$out"
+    done
+    ok "Configurations reverse proxy prêtes dans ${pdir}/ (caddy.local.conf, nginx.local.conf, traefik.local.yaml)"
+    info "Caddy existant : ajoutez le contenu de caddy.local.conf à votre Caddyfile, puis 'caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy'."
+    if [ "$proxy_kind" = "k8s-existing" ]; then
+      warn "Le NodePort ${port} écoute sur toutes les interfaces en HTTP clair : bloquez-le depuis l'extérieur (ex. 'sudo ufw deny ${port}/tcp'), seul le reverse proxy doit y accéder."
+    fi
   fi
 }
 
@@ -1732,7 +1769,11 @@ deploy_k8s_auto() {
   $kcmd -n toron exec deploy/toron-worker -- node packages/db/src/admin-cli.ts create-bootstrap --email "$bootstrap_email"
 
   ok "Toron est déployé sur Kubernetes !"
-  info "Accès direct (NodePort) : http://127.0.0.1:30080 (ou ${public_url} si votre Ingress DNS est configuré)."
+  if [ "${TORON_PROXY_MODE:-}" = "k8s-existing" ]; then
+    info "Reverse proxy existant : ajoutez infra/selfhost/proxies/caddy.local.conf (ou nginx/traefik) à votre proxy pour exposer ${public_url} vers 127.0.0.1:30080."
+  else
+    info "Accès direct (NodePort) : http://127.0.0.1:30080 (ou ${public_url} si votre Ingress DNS est configuré)."
+  fi
   info "Après avoir invité votre vrai Propriétaire, supprimez l'admin temporaire via le bandeau UI ou : ./install.sh --revoke-bootstrap"
 }
 
@@ -1794,28 +1835,66 @@ wizard() {
 
   section "3/5 · Exposition réseau et HTTPS"
   if [ "$target" = "k8s" ]; then
+    local edge="" kcmd=""
+    edge="$(detect_edge_proxy)"
     printf "  1) Accès local / VM sans domaine (http://127.0.0.1:30080 via NodePort, idéal pour tester)\n"
-    printf "  2) Domaine public HTTPS (nécessite un vrai nom de domaine DNS + Ingress TLS)\n\n"
-    local kp_choice=""
-    ask_choice kp_choice "Votre choix (1 ou 2)" "1" 1 2
-    if [ "$kp_choice" = "2" ]; then
-      proxy_mode="k8s-ingress"
-      toron_env="production"
-      ask domain "Nom de domaine public de votre instance Toron" "grc.mon-entreprise.fr"
-      public_url="https://${domain}"
-    else
-      proxy_mode="k8s-nodeport"
-      toron_env="local"
-      ask domain "IP ou hôte de cette machine (ex. 127.0.0.1 ou IP de la VM)" "127.0.0.1"
-      port="30080"
-      public_url="http://${domain}:30080"
+    printf "  2) Domaine public HTTPS via l'Ingress du cluster (nécessite les ports 80/443 libres + un contrôleur Ingress)\n"
+    printf "  3) Domaine public HTTPS derrière un reverse proxy déjà installé sur cet hôte (Caddy/Nginx/Traefik -> NodePort 30080)\n"
+    if [ -n "$edge" ]; then
+      warn "Les ports 80/443 sont déjà utilisés par '${edge}' : l'option 2 entrerait en conflit, l'option 3 est recommandée."
     fi
+    printf "\n"
+    local kp_choice="" kp_default="1"
+    [ -n "$edge" ] && kp_default="3"
+    ask_choice kp_choice "Votre choix (1 à 3)" "$kp_default" 1 3
+    if [ "$kp_choice" = "2" ] && [ -n "$edge" ]; then
+      warn "Choix 2 refusé tant que '${edge}' occupe les ports 80/443 : bascule sur l'option 3 (reverse proxy existant)."
+      kp_choice="3"
+    fi
+    case "$kp_choice" in
+      2)
+        proxy_mode="k8s-ingress"
+        toron_env="production"
+        ask domain "Nom de domaine public de votre instance Toron" "grc.mon-entreprise.fr"
+        public_url="https://${domain}"
+        hint_dns "$domain"
+        if ! { kcmd="$(kubectl_bin 2>/dev/null)" && $kcmd get ingressclass 2>/dev/null | grep -q .; }; then
+          warn "Aucun contrôleur Ingress détecté dans le cluster : l'Ingress restera sans adresse. Installez-en un (Traefik/ingress-nginx) ou choisissez l'option 3."
+        fi
+        ;;
+      3)
+        proxy_mode="k8s-existing"
+        toron_env="production"
+        ask domain "Nom de domaine configuré sur votre reverse proxy" "grc.mon-entreprise.fr"
+        port="30080"
+        public_url="https://${domain}"
+        hint_dns "$domain"
+        ;;
+      *)
+        proxy_mode="k8s-nodeport"
+        toron_env="local"
+        ask domain "IP ou hôte de cette machine (ex. 127.0.0.1 ou IP de la VM)" "127.0.0.1"
+        port="30080"
+        public_url="http://${domain}:30080"
+        ;;
+    esac
   else
-    printf "  1) Caddy HTTPS automatique (nécessite un vrai domaine DNS pointé sur ce serveur)\n"
-    printf "  2) Reverse proxy existant (Nginx/Traefik déjà installé -> Toron écoute sur 127.0.0.1)\n"
-    printf "  3) HTTP local / VM / intranet sans domaine (idéal pour tester ou réseau privé)\n\n"
-    local p_choice=""
-    ask_choice p_choice "Votre choix (1 à 3)" "3" 1 3
+    local edge=""
+    edge="$(detect_edge_proxy)"
+    printf "  1) Caddy HTTPS automatique (nécessite un vrai domaine DNS pointé sur ce serveur + ports 80/443 libres)\n"
+    printf "  2) Reverse proxy existant (Caddy/Nginx/Traefik déjà installé -> Toron écoute sur 127.0.0.1)\n"
+    printf "  3) HTTP local / VM / intranet sans domaine (idéal pour tester ou réseau privé)\n"
+    if [ -n "$edge" ]; then
+      warn "Les ports 80/443 sont déjà utilisés par '${edge}' : l'option 1 (Caddy intégré) est impossible, l'option 2 est recommandée."
+    fi
+    printf "\n"
+    local p_choice="" p_default="3"
+    [ -n "$edge" ] && p_default="2"
+    ask_choice p_choice "Votre choix (1 à 3)" "$p_default" 1 3
+    if [ "$p_choice" = "1" ] && [ -n "$edge" ]; then
+      warn "Choix 1 refusé tant que '${edge}' occupe les ports 80/443 : bascule sur l'option 2 (reverse proxy existant)."
+      p_choice="2"
+    fi
     case "$p_choice" in
       1)
         proxy_mode="caddy"
@@ -1823,6 +1902,7 @@ wizard() {
         bind_host="127.0.0.1"
         ask domain "Nom de domaine pointant vers l'IP publique de ce serveur (DNS A/AAAA)" "grc.mon-entreprise.fr"
         public_url="https://${domain}"
+        hint_dns "$domain"
         ;;
       3)
         proxy_mode="http"
@@ -1839,6 +1919,7 @@ wizard() {
         ask domain "Nom de domaine configuré sur votre reverse proxy" "grc.mon-entreprise.fr"
         ask_port port "Port local d'écoute sur 127.0.0.1" "3000"
         public_url="https://${domain}"
+        hint_dns "$domain"
         ;;
     esac
   fi

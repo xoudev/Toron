@@ -54,8 +54,8 @@ export function CalendarView({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+      <div className="card ent-bar">
+        <div className="ds-tabs" style={{ marginBottom: 0 }} role="tablist" aria-label="Horizon temporel">
           {([
             ['retard', 'En retard'],
             ['30j', '30 prochains jours'],
@@ -65,15 +65,17 @@ export function CalendarView({
             <button
               key={key}
               type="button"
-              className={horizon === key ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'}
+              role="tab"
+              aria-selected={horizon === key}
+              className={`ds-tab${horizon === key ? ' is-active' : ''}`}
               onClick={() => setHorizon(key)}
             >
               {label}
             </button>
           ))}
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <select className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
+        <div className="ent-bar-group">
+          <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Filtrer par catégorie">
             <option value="toutes">Toutes les catégories</option>
             {CALENDAR_CATEGORIES.map((c: CalendarCategory) => (
               <option key={c} value={c}>{CALENDAR_CATEGORY_LABEL[c]}</option>
@@ -86,51 +88,38 @@ export function CalendarView({
       </div>
 
       {groupedByMonth.length === 0 ? (
-        <div className="card" style={{ textAlign: 'center', padding: '40px 24px' }}>
-          <h3 style={{ margin: '0 0 8px' }}>Aucune échéance sur cette période</h3>
-          <p className="sub" style={{ margin: 0 }}>
+        <div className="card ent-empty">
+          <h3>Aucune échéance sur cette période</h3>
+          <p>
             Dès que vous planifiez une action, un audit, un exercice PCA/PRA, une preuve ou un SLA de vulnérabilité, l’échéance apparaît ici automatiquement.
           </p>
         </div>
       ) : (
         groupedByMonth.map(([monthKey, items]) => (
-          <section key={monthKey} className="card" style={{ padding: 0, overflow: 'hidden' }}>
-            <header style={{ padding: '12px 18px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <strong style={{ textTransform: 'capitalize' }}>{monthLabel(`${monthKey}-01`)}</strong>
-              <span className="sub" style={{ fontSize: 12 }}>{items.length} échéance{items.length > 1 ? 's' : ''}</span>
+          <section key={monthKey} className="card" style={{ overflow: 'hidden' }}>
+            <header className="cal-group-head">
+              <strong>{monthLabel(`${monthKey}-01`)}</strong>
+              <span className="ds-muted" style={{ fontSize: 12 }}>{items.length} échéance{items.length > 1 ? 's' : ''}</span>
             </header>
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
+            <div>
               {items.map((ev) => {
                 const overdue = ev.date < today;
                 return (
-                  <a
-                    key={ev.id}
-                    href={ev.href}
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '110px 170px 1fr auto',
-                      gap: 12,
-                      padding: '12px 18px',
-                      borderBottom: '1px solid var(--border)',
-                      alignItems: 'center',
-                      textDecoration: 'none',
-                      color: 'inherit',
-                    }}
-                  >
-                    <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: overdue ? '#ff5d73' : undefined }}>
+                  <a key={ev.id} href={ev.href} className="cal-row">
+                    <span className={`cal-date${overdue ? ' is-overdue' : ''}`}>
                       {ev.date}
                     </span>
                     <span className="badge" style={{ justifySelf: 'start' }}>
                       {CALENDAR_CATEGORY_LABEL[ev.category]}
                     </span>
                     <div>
-                      <div style={{ fontWeight: 500 }}>{ev.title}</div>
-                      {ev.subtitle ? <div className="sub" style={{ fontSize: 12 }}>{ev.subtitle}</div> : null}
+                      <div className="ds-primary">{ev.title}</div>
+                      {ev.subtitle ? <div className="ds-muted" style={{ fontSize: 12 }}>{ev.subtitle}</div> : null}
                     </div>
                     {overdue ? (
-                      <span className="badge" style={{ color: '#ff5d73', borderColor: '#ff5d73' }}>En retard</span>
+                      <span className="badge badge--danger">En retard</span>
                     ) : (
-                      <span className="sub" style={{ fontSize: 12 }}>Ouvrir</span>
+                      <span className="ds-muted" style={{ fontSize: 12 }}>Ouvrir →</span>
                     )}
                   </a>
                 );

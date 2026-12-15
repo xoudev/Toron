@@ -80,7 +80,7 @@ export function ParametresClient(props: {
           <SectionMembres slug={slug} viewer={props.viewer} members={props.members} invitations={props.invitations} />
         ) : null}
         {section === 'securite' ? (
-          <SectionSecurite viewer={props.viewer} members={props.members} profile={props.profile} />
+          <SectionSecurite slug={slug} viewer={props.viewer} members={props.members} profile={props.profile} infra={props.infra} />
         ) : null}
         {section === 'integrations' ? (
           <SectionIntegrations slug={slug} viewer={props.viewer} apiKeys={props.apiKeys} webhooks={props.webhooks} infra={props.infra} />

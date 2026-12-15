@@ -109,7 +109,7 @@ function EntitiesCard({ slug, viewer, entities }: { slug: string; viewer: Viewer
       ) : (
         <div className="ds-table-card"><div className="ds-scroll">
           <table className="ds-table" style={{ minWidth: 520 }}>
-            <thead><tr><th>Entité</th><th style={{ width: 130 }}>SIREN</th><th style={{ width: 80 }}>Sites</th>{viewer.canConfigure ? <th style={{ width: 170 }} /> : null}</tr></thead>
+            <thead><tr><th>Entité</th><th style={{ width: 130 }}>SIREN</th><th style={{ width: 80 }}>Sites</th>{viewer.canConfigure ? <th style={{ width: 204 }} /> : null}</tr></thead>
             <tbody>
               {entities.map((e) => (
                 <tr key={e.id} style={{ cursor: 'default' }}>
@@ -118,8 +118,10 @@ function EntitiesCard({ slug, viewer, entities }: { slug: string; viewer: Viewer
                   <td className="ds-mono">{e.siteCount}</td>
                   {viewer.canConfigure ? (
                     <td style={{ textAlign: 'right' }}>
-                      <button className="btn btn-ghost btn-sm" onClick={() => setEditing(e)}>Modifier</button>{' '}
-                      <button className="btn btn-ghost btn-sm" onClick={() => { setError(null); setDeleting(e); }}>Supprimer</button>
+                      <div className="row-actions">
+                        <button className="btn btn-ghost btn-sm" onClick={() => setEditing(e)}>Modifier</button>
+                        <button className="btn btn-danger-ghost btn-sm" onClick={() => { setError(null); setDeleting(e); }}>Supprimer</button>
+                      </div>
                     </td>
                   ) : null}
                 </tr>
@@ -203,7 +205,7 @@ function SitesCard({ slug, viewer, entities, sites }: { slug: string; viewer: Vi
       ) : (
         <div className="ds-table-card"><div className="ds-scroll">
           <table className="ds-table" style={{ minWidth: 560 }}>
-            <thead><tr><th>Site</th><th>Entité</th><th>Adresse</th>{viewer.canConfigure ? <th style={{ width: 170 }} /> : null}</tr></thead>
+            <thead><tr><th>Site</th><th>Entité</th><th>Adresse</th>{viewer.canConfigure ? <th style={{ width: 204 }} /> : null}</tr></thead>
             <tbody>
               {sites.map((s) => (
                 <tr key={s.id} style={{ cursor: 'default' }}>
@@ -212,8 +214,10 @@ function SitesCard({ slug, viewer, entities, sites }: { slug: string; viewer: Vi
                   <td className="ds-muted">{s.address ?? '—'}</td>
                   {viewer.canConfigure ? (
                     <td style={{ textAlign: 'right' }}>
-                      <button className="btn btn-ghost btn-sm" onClick={() => setEditing(s)}>Modifier</button>{' '}
-                      <button className="btn btn-ghost btn-sm" onClick={() => { setError(null); setDeleting(s); }}>Supprimer</button>
+                      <div className="row-actions">
+                        <button className="btn btn-ghost btn-sm" onClick={() => setEditing(s)}>Modifier</button>
+                        <button className="btn btn-danger-ghost btn-sm" onClick={() => { setError(null); setDeleting(s); }}>Supprimer</button>
+                      </div>
                     </td>
                   ) : null}
                 </tr>

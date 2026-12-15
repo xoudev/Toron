@@ -823,40 +823,254 @@ button.ds-legend-item[aria-pressed='true'] {
   font-size: 15px;
 }
 
-/* ── Base des contrôles de formulaire ────────────────────────────────── */
+/* ── Base des contrôles de formulaire personnalisés (zéro rendu OS brut) ─ */
 /* Uniformise TOUT input texte / select / textarea, même hors `.field` (les
    sélecteurs d'ajout, mini-formulaires en ligne, sélecteurs de contexte).
-   :where() ramène la spécificité de la base à zéro : sans lui, la chaîne de
-   :not() l'emportait sur les styles des composants (`.ds-search input`,
-   palette de recherche…), qui doivent rester prioritaires. */
+   :where() ramène la spécificité de la base à zéro afin que les styles de
+   composants dédiés (`.ds-search input`, palette Ctrl+K…) restent prioritaires. */
 select,
 textarea,
 :where(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color'])) {
   font: inherit;
+  font-size: 13px;
+  line-height: 1.35;
   color: var(--text);
-  background: var(--surface-2);
+  background-color: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-m);
-  padding: 7px 10px;
+  padding: 7px 11px;
+  min-height: 36px;
   max-width: 100%;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    box-shadow 140ms ease;
 }
-select {
-  cursor: pointer;
+:where(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']))::placeholder,
+textarea::placeholder {
+  color: var(--text-3);
+  opacity: 0.9;
 }
-select:hover,
-textarea:hover,
-:where(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color'])):hover {
+select:hover:not(:disabled),
+textarea:hover:not(:disabled),
+:where(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color'])):hover:not(:disabled) {
   border-color: var(--border-strong);
 }
 select:focus,
 textarea:focus,
 :where(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color'])):focus {
   border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
   outline: none;
+}
+select:disabled,
+textarea:disabled,
+:where(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color'])):disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+:where(input:not([type='checkbox']):not([type='radio'])):user-invalid,
+textarea:user-invalid,
+select:user-invalid {
+  border-color: var(--danger);
 }
 textarea {
   resize: vertical;
-  min-height: 56px;
+  min-height: 76px;
+  line-height: 1.5;
+}
+
+/* ── Listes déroulantes (<select>) personnalisées ────────────────────── */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  padding: 7px 34px 7px 11px;
+  background-image: var(--icon-chevron);
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 14px 14px;
+}
+select option {
+  background-color: var(--surface);
+  color: var(--text);
+}
+
+/* Progressive enhancement : menu déroulant stylé nativement (Chrome/Edge 135+) */
+@supports (appearance: base-select) {
+  select,
+  select::picker(select) {
+    appearance: base-select;
+  }
+  select {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 11px;
+    background-image: none;
+  }
+  select::picker-icon {
+    content: '';
+    width: 14px;
+    height: 14px;
+    margin-left: auto;
+    flex: none;
+    background-color: var(--text-2);
+    mask: var(--icon-chevron-mask) center / contain no-repeat;
+    -webkit-mask: var(--icon-chevron-mask) center / contain no-repeat;
+    transition: transform 160ms ease, background-color 140ms ease;
+  }
+  select:hover::picker-icon {
+    background-color: var(--text);
+  }
+  select:open::picker-icon {
+    transform: rotate(180deg);
+    background-color: var(--accent);
+  }
+  select::picker(select) {
+    background-color: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    padding: 5px;
+    margin-block: 4px;
+    box-shadow: var(--shadow-lg);
+    min-width: anchor-size(width);
+    max-height: min(300px, 50vh);
+  }
+  select option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    color: var(--text);
+    background-color: transparent;
+    cursor: pointer;
+    transition: background-color 110ms ease, color 110ms ease;
+  }
+  select option:hover,
+  select option:focus {
+    background-color: var(--surface-2);
+  }
+  select option:checked {
+    background-color: color-mix(in srgb, var(--accent) 13%, transparent);
+    color: var(--text);
+    font-weight: 600;
+  }
+  select option::checkmark {
+    content: '';
+    order: 2;
+    margin-left: auto;
+    width: 12px;
+    height: 12px;
+    flex: none;
+    background-color: var(--accent);
+    mask: var(--icon-check) center / contain no-repeat;
+    -webkit-mask: var(--icon-check) center / contain no-repeat;
+  }
+}
+
+/* ── Cases à cocher et boutons radio 100 % personnalisés ─────────────── */
+input[type='checkbox'],
+input[type='radio'] {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  padding: 0;
+  flex: none;
+  cursor: pointer;
+  vertical-align: middle;
+  border: 1.5px solid var(--border-strong);
+  background-color: var(--surface-2);
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+input[type='checkbox'] {
+  border-radius: 5px;
+}
+input[type='radio'] {
+  border-radius: 999px;
+}
+input[type='checkbox']:hover:not(:disabled),
+input[type='radio']:hover:not(:disabled) {
+  border-color: var(--accent);
+  background-color: var(--surface-3);
+}
+input[type='checkbox']:focus-visible,
+input[type='radio']:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+input[type='checkbox']::before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  background-color: var(--btn-primary-fg);
+  mask: var(--icon-check) center / contain no-repeat;
+  -webkit-mask: var(--icon-check) center / contain no-repeat;
+  transform: scale(0);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+input[type='checkbox']:checked,
+input[type='checkbox']:indeterminate {
+  background-color: var(--btn-primary-bg);
+  border-color: var(--btn-primary-bg);
+}
+input[type='checkbox']:checked::before {
+  transform: scale(1);
+}
+input[type='checkbox']:indeterminate::before {
+  mask-image: var(--icon-dash);
+  -webkit-mask-image: var(--icon-dash);
+  transform: scale(1);
+}
+input[type='radio']::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background-color: var(--btn-primary-fg);
+  transform: scale(0);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+input[type='radio']:checked {
+  background-color: var(--btn-primary-bg);
+  border-color: var(--btn-primary-bg);
+}
+input[type='radio']:checked::before {
+  transform: scale(1);
+}
+input[type='checkbox']:disabled,
+input[type='radio']:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  input[type='checkbox']:checked::before,
+  input[type='radio']:checked::before {
+    background-color: HighlightText;
+  }
+}
+
+/* ── Champ date (indicateur calendrier cohérent avec le thème) ───────── */
+input[type='date']::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.72;
+  border-radius: 4px;
+  padding: 2px;
+  transition: opacity 120ms ease;
+}
+input[type='date']::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
 }
 
 /* Layout deux colonnes (maître/détail) — ex. atelier EBIOS. */
@@ -879,48 +1093,55 @@ textarea {
   color: var(--text-2);
 }
 
-/* ── Champ fichier (input type=file) ─────────────────────────────────── */
+/* ── Champ fichier (input type=file) personnalisé ────────────────────── */
 input[type='file'] {
   font: inherit;
   font-size: 12px;
   color: var(--text-2);
+  background-color: var(--surface-2);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-m);
+  padding: 6px 10px 6px 6px;
   max-width: 100%;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+input[type='file']:hover {
+  border-color: var(--accent);
 }
 input[type='file']::file-selector-button {
   font: inherit;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-m);
+  background-color: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-s);
   padding: 6px 12px;
   margin-right: 10px;
   cursor: pointer;
-  transition: border-color 0.12s ease, background 0.12s ease;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
 }
 input[type='file']::file-selector-button:hover {
-  border-color: var(--border-strong);
-  background: var(--surface);
+  border-color: var(--accent);
+  background-color: var(--surface-3);
+  color: var(--text);
 }
 
 /* ── Correctifs de débordement des formulaires en dialogue ───────────── */
-/* Les selects à options longues (référentiels…) forçaient la grille plus
-   large que le dialogue. On autorise les pistes et les champs à rétrécir. */
 .risk-form-grid > * {
   min-width: 0;
 }
 .field {
   min-width: 0;
 }
-.field input,
+.field input:not([type='checkbox']):not([type='radio']),
 .field select,
 .field textarea {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
 }
-/* Barre de l'éditeur documentaire : le titre tronque au lieu de pousser. */
 .doc-editor-title {
   min-width: 0;
   overflow: hidden;
@@ -928,14 +1149,209 @@ input[type='file']::file-selector-button:hover {
   white-space: nowrap;
 }
 
-/* Cases à cocher / radios — accent de marque, alignées (exclues de la base
-   des champs texte, elles restaient en rendu navigateur brut). */
-input[type='checkbox'],
-input[type='radio'] {
-  accent-color: var(--accent);
-  width: 15px;
-  height: 15px;
+/* ── Onglets segmentés & badges sémantiques transverses ──────────────── */
+.ds-tabs {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 16px;
+}
+.ds-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-2);
+  text-decoration: none;
+  border: 1px solid transparent;
+  background: transparent;
   cursor: pointer;
-  vertical-align: middle;
-  flex: none;
+  transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease;
+}
+.ds-tab:hover {
+  color: var(--text);
+  background: var(--surface-2);
+  text-decoration: none;
+}
+.ds-tab[aria-current='page'],
+.ds-tab.is-active {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  font-weight: 600;
+}
+.ds-tab .ds-tab-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+/* Badges sémantiques unifiés (compatibles thèmes sombre et clair) */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.badge--ok {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 40%, var(--border));
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+}
+.badge--warn {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 42%, var(--border));
+  background: color-mix(in srgb, var(--warn) 13%, transparent);
+}
+.badge--danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 42%, var(--border));
+  background: color-mix(in srgb, var(--danger) 13%, transparent);
+}
+.badge--accent {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* Lignes de calendrier SMSI */
+.cal-group-head {
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.cal-group-head strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.cal-row {
+  display: grid;
+  grid-template-columns: 112px 176px minmax(0, 1fr) auto;
+  gap: 14px;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--border);
+  align-items: center;
+  text-decoration: none;
+  color: inherit;
+  transition: background-color 120ms ease;
+}
+.cal-row:last-child {
+  border-bottom: none;
+}
+.cal-row:hover {
+  background: var(--surface-2);
+  text-decoration: none;
+}
+.cal-date {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.cal-date.is-overdue {
+  color: var(--danger);
+}
+@media (max-width: 760px) {
+  .cal-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}
+
+/* Cartes de formulaires & barres d'outils enterprise */
+.ent-bar {
+  padding: 14px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.ent-bar-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.ent-form-card {
+  padding: 20px 22px;
+  display: grid;
+  gap: 16px;
+}
+.ent-form-card h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.ent-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px 14px;
+}
+.ent-form-grid .field {
+  margin-bottom: 0;
+}
+.ent-form-grid .field--full {
+  grid-column: 1 / -1;
+}
+.ent-inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+  min-height: 36px;
+  align-self: end;
+}
+.ent-empty {
+  text-align: center;
+  padding: 40px 24px;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+.ent-empty h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.ent-empty p {
+  margin: 0;
+  max-width: 540px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ent-alert--danger {
+  border-color: color-mix(in srgb, var(--danger) 50%, var(--border)) !important;
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface)) !important;
+  color: var(--text);
+}
+.ent-alert--ok {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--border)) !important;
+  background: color-mix(in srgb, var(--ok) 8%, var(--surface)) !important;
 }

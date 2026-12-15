@@ -4,8 +4,21 @@ import { MEMBERSHIP_ROLE_LABEL, totpRequiredForRole } from '@toron/core';
 import type { OrganisationProfile, TenantMemberDetail } from '@toron/db';
 
 import type { Viewer } from './parametres-client';
+import type { InfraIntegrationsStatus } from './section-integrations';
 
-export function SectionSecurite({ viewer, members, profile }: { viewer: Viewer; members: TenantMemberDetail[]; profile: OrganisationProfile }) {
+export function SectionSecurite({
+  slug,
+  viewer,
+  members,
+  profile,
+  infra,
+}: {
+  slug: string;
+  viewer: Viewer;
+  members: TenantMemberDetail[];
+  profile: OrganisationProfile;
+  infra: InfraIntegrationsStatus;
+}) {
   const requiredWithout = members.filter((m) => totpRequiredForRole(m.role) && !m.twoFactorEnabled);
   const withTotp = members.filter((m) => m.twoFactorEnabled).length;
 
@@ -66,13 +79,23 @@ export function SectionSecurite({ viewer, members, profile }: { viewer: Viewer; 
       <article className="card settings-card">
         <div className="settings-card-head">
           <div>
-            <h2>Authentification unique (SSO)</h2>
+            <h2>Authentification unique (SSO · OIDC)</h2>
             <p className="hint">
-              La fédération SAML / OIDC avec votre annuaire d’entreprise est prévue dans une version
-              ultérieure. Les comptes utilisent aujourd’hui un mot de passe fort et le TOTP.
+              {infra.oidcEnabled
+                ? `La fédération OpenID Connect est active avec ${infra.oidcProviderName ?? 'votre fournisseur d’identité'}. Les utilisateurs peuvent se connecter depuis la page de connexion via le bouton SSO.`
+                : 'Fédérez votre annuaire d’entreprise (Entra ID, Keycloak, Okta, Authentik, Google Workspace) via OpenID Connect en renseignant les variables OIDC de votre déploiement.'}
             </p>
           </div>
-          <span className="pill pill--muted">À venir</span>
+          <div className="row-actions">
+            {infra.oidcEnabled ? (
+              <span className="pill pill--ok">Actif · {infra.oidcProviderName ?? 'OIDC'}</span>
+            ) : (
+              <span className="pill pill--muted">Non configuré</span>
+            )}
+            <a className="btn btn-ghost btn-sm" href={`/t/${slug}/parametres?section=integrations`}>
+              Intégrations & API
+            </a>
+          </div>
         </div>
       </article>
     </>

@@ -70,7 +70,7 @@ export function SectionPerimetres({ slug, viewer, scopes, entities, sites }: {
                   {viewer.canConfigure ? (
                     <>
                       <button className="btn btn-ghost btn-sm" onClick={() => setEditing(s)}>Modifier</button>
-                      <button className="btn btn-ghost btn-sm" onClick={() => { setError(null); setDeleting(s); }}>Supprimer</button>
+                      <button className="btn btn-danger-ghost btn-sm" onClick={() => { setError(null); setDeleting(s); }}>Supprimer</button>
                     </>
                   ) : null}
                 </div>

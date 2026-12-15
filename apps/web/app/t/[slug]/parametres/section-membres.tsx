@@ -81,7 +81,7 @@ function MembersCard({ slug, viewer, members }: { slug: string; viewer: Viewer; 
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       <div className="ds-table-card"><div className="ds-scroll">
         <table className="ds-table" style={{ minWidth: 760 }}>
-          <thead><tr><th>Membre</th><th style={{ width: 200 }}>Rôle</th><th style={{ width: 150 }}>Double authentification</th><th style={{ width: 110 }}>Depuis</th>{viewer.canManageMembers ? <th style={{ width: 90 }} /> : null}</tr></thead>
+          <thead><tr><th>Membre</th><th style={{ width: 200 }}>Rôle</th><th style={{ width: 150 }}>Double authentification</th><th style={{ width: 110 }}>Depuis</th>{viewer.canManageMembers ? <th style={{ width: 110 }} /> : null}</tr></thead>
           <tbody>
             {members.map((m) => {
               const totpNeeded = totpRequiredForRole(m.role);
@@ -108,7 +108,7 @@ function MembersCard({ slug, viewer, members }: { slug: string; viewer: Viewer; 
                   <td className="ds-mono">{fmtDate(m.memberSince)}</td>
                   {viewer.canManageMembers ? (
                     <td style={{ textAlign: 'right' }}>
-                      {canEdit(m) ? <button className="btn btn-ghost btn-sm" onClick={() => { setError(null); setRemoving(m); }}>Retirer</button> : null}
+                      {canEdit(m) ? <button className="btn btn-danger-ghost btn-sm" onClick={() => { setError(null); setRemoving(m); }}>Retirer</button> : null}
                     </td>
                   ) : null}
                 </tr>
@@ -223,7 +223,7 @@ function InviteCard({ slug, viewer, invitations }: { slug: string; viewer: Viewe
       {visible.length > 0 ? (
         <div className="ds-table-card"><div className="ds-scroll">
           <table className="ds-table" style={{ minWidth: 640 }}>
-            <thead><tr><th>Invité</th><th style={{ width: 170 }}>Rôle</th><th style={{ width: 120 }}>État</th><th style={{ width: 110 }}>Expire</th><th style={{ width: 90 }} /></tr></thead>
+            <thead><tr><th>Invité</th><th style={{ width: 170 }}>Rôle</th><th style={{ width: 120 }}>État</th><th style={{ width: 110 }}>Expire</th><th style={{ width: 112 }} /></tr></thead>
             <tbody>
               {visible.map((i) => {
                 const state = invitationState(i, now);
@@ -233,7 +233,7 @@ function InviteCard({ slug, viewer, invitations }: { slug: string; viewer: Viewe
                     <td><span className="ds-chip">{MEMBERSHIP_ROLE_LABEL[i.role]}</span></td>
                     <td><span className={`pill ${state === 'en_attente' ? 'pill--warn' : state === 'acceptee' ? 'pill--ok' : 'pill--muted'}`}>{INVITATION_STATE_LABEL[state]}</span></td>
                     <td className="ds-mono">{fmtDate(i.expiresAt)}</td>
-                    <td style={{ textAlign: 'right' }}>{state === 'en_attente' ? <button className="btn btn-ghost btn-sm" onClick={() => revoke(i.id)} disabled={pending}>Révoquer</button> : null}</td>
+                    <td style={{ textAlign: 'right' }}>{state === 'en_attente' ? <button className="btn btn-danger-ghost btn-sm" onClick={() => revoke(i.id)} disabled={pending}>Révoquer</button> : null}</td>
                   </tr>
                 );
               })}

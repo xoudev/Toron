@@ -46,7 +46,7 @@ export function SectionIntegrations({
 }) {
   const [newKey, setNewKey] = useState<{ plaintext: string; name: string } | null>(null);
   const [newHookSecret, setNewHookSecret] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -83,109 +83,152 @@ export function SectionIntegrations({
     });
   }
 
-  async function copy(text: string) {
+  async function copy(id: string, text: string) {
     const ok = await copyToClipboard(text);
     if (ok) {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((curr) => (curr === id ? null : curr)), 2000);
     }
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      {error ? <div className="mut-band" style={{ borderColor: '#ff5d73' }}><p>{error}</p></div> : null}
-      {feedback ? <div className="mut-band"><p>{feedback}</p></div> : null}
+    <>
+      {error ? (
+        <div className="mut-band ent-alert--danger" role="alert">
+          <p>{error}</p>
+        </div>
+      ) : null}
+      {feedback ? (
+        <div className="mut-band ent-alert--ok" role="status">
+          <p>{feedback}</p>
+        </div>
+      ) : null}
 
       {/* 1. Clés API REST v1 */}
-      <section className="card" style={{ display: 'grid', gap: 14 }}>
-        <div>
-          <h2 style={{ margin: 0, fontSize: 16 }}>Clés API REST (`/api/v1/*`)</h2>
-          <p className="sub" style={{ margin: '4px 0 0' }}>
-            Automatisez la collecte de preuves (CI/CD, cloud), l’import de vulnérabilités (Trivy, Nuclei, Qualys),
-            la création d’incidents (SIEM/SOAR) ou la synchronisation Jira/GitLab. Les clés sont hachées SHA-256 en base.
-          </p>
+      <article className="card settings-card">
+        <div className="settings-card-head">
+          <div>
+            <h2>Clés API REST (<code className="ds-mono">/api/v1/*</code>)</h2>
+            <p className="hint">
+              Automatisez la collecte de preuves (CI/CD, cloud), l’import de vulnérabilités (Trivy, Nuclei, Qualys),
+              la création d’incidents (SIEM/SOAR) ou la synchronisation Jira/GitLab. Les clés sont hachées SHA-256 en base.
+            </p>
+          </div>
+          <span className="pill pill--muted">{apiKeys.filter((k) => !k.revokedAt).length} active{apiKeys.filter((k) => !k.revokedAt).length > 1 ? 's' : ''}</span>
         </div>
 
         {newKey ? (
-          <div className="mut-band" style={{ borderColor: 'var(--accent)', display: 'grid', gap: 8 }}>
+          <div className="secret-reveal" role="status">
             <strong>Clé API générée pour « {newKey.name} » (affichée une seule fois) :</strong>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <code style={{ padding: '6px 10px', background: 'var(--bg)', borderRadius: 6, wordBreak: 'break-all' }}>
-                {newKey.plaintext}
-              </code>
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => copy(newKey.plaintext)}>
-                {copied ? 'Copié' : 'Copier'}
+            <div className="secret-reveal-row">
+              <code>{newKey.plaintext}</code>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => copy('api-key', newKey.plaintext)}>
+                {copiedId === 'api-key' ? 'Copié' : 'Copier'}
               </button>
             </div>
           </div>
         ) : null}
 
         {viewer.canConfigure ? (
-          <form onSubmit={onCreateKey} style={{ display: 'grid', gap: 10 }}>
-            <label className="field">
-              <span>Nom de l’intégration *</span>
-              <input name="name" className="input" required placeholder="Ex. GitHub Actions CI, SIEM Wazuh, Scanner Trivy..." />
+          <form onSubmit={onCreateKey} style={{ display: 'grid', gap: 14 }}>
+            <label className="field" style={{ marginBottom: 0 }}>
+              Nom de l’intégration *
+              <input name="name" required placeholder="Ex. GitHub Actions CI, SIEM Wazuh, Scanner Trivy..." />
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 6 }}>
-              {API_KEY_SCOPES.map((s: ApiKeyScope) => (
-                <label key={s} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
-                  <input type="checkbox" name="scopes" value={s} defaultChecked={s === 'read:all'} />
-                  <span><code>{s}</code> · {API_KEY_SCOPE_LABEL[s]}</span>
-                </label>
-              ))}
+            <div style={{ display: 'grid', gap: 8 }}>
+              <span className="drawer-section-label">Permissions accordées</span>
+              <div className="check-card-grid">
+                {API_KEY_SCOPES.map((s: ApiKeyScope) => (
+                  <label key={s} className="check-card">
+                    <input type="checkbox" name="scopes" value={s} defaultChecked={s === 'read:all'} />
+                    <span>
+                      <code className="ds-mono" style={{ fontSize: 11.5 }}>{s}</code>
+                      <span className="ds-muted" style={{ display: 'block', fontSize: 11.5 }}>{API_KEY_SCOPE_LABEL[s]}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
             </div>
-            <div>
+            <div className="settings-actions" style={{ marginTop: 2 }}>
               <button type="submit" className="btn btn-primary btn-sm" disabled={pending}>
-                {pending ? 'Création...' : '+ Générer une clé API'}
+                {pending ? 'Création…' : '+ Générer une clé API'}
               </button>
             </div>
           </form>
         ) : null}
 
         {apiKeys.length > 0 ? (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Nom & préfixe</th>
-                <th>Permissions</th>
-                <th>Dernier usage</th>
-                <th>Statut</th>
-                {viewer.canConfigure ? <th style={{ textAlign: 'right' }}>Action</th> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {apiKeys.map((k) => (
-                <tr key={k.id}>
-                  <td>
-                    <div style={{ fontWeight: 600 }}>{k.name}</div>
-                    <code style={{ fontSize: 12 }}>{k.keyPrefix}…</code>
-                  </td>
-                  <td style={{ fontSize: 12 }}>{k.scopes.join(', ')}</td>
-                  <td style={{ fontSize: 12 }}>{k.lastUsedAt ? k.lastUsedAt.toLocaleDateString('fr-FR') : 'Jamais'}</td>
-                  <td><span className="badge">{k.revokedAt ? 'Révoquée' : 'Active'}</span></td>
-                  {viewer.canConfigure ? (
-                    <td style={{ textAlign: 'right' }}>
-                      {!k.revokedAt ? (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          disabled={pending}
-                          onClick={() => startTransition(async () => { await revokeApiKeyAction(slug, k.id); })}
-                        >
-                          Révoquer
-                        </button>
+          <div className="ds-table-card">
+            <div className="ds-scroll">
+              <table className="ds-table" style={{ minWidth: 680 }}>
+                <thead>
+                  <tr>
+                    <th>Nom & préfixe</th>
+                    <th>Permissions</th>
+                    <th style={{ width: 130 }}>Dernier usage</th>
+                    <th style={{ width: 110 }}>Statut</th>
+                    {viewer.canConfigure ? <th style={{ width: 120, textAlign: 'right' }}>Action</th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {apiKeys.map((k) => (
+                    <tr key={k.id} style={{ cursor: 'default' }}>
+                      <td>
+                        <div className="ds-primary">
+                          {k.name}
+                          <small className="ds-mono">{k.keyPrefix}…</small>
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                          {k.scopes.map((sc) => (
+                            <span key={sc} className="ds-chip">{sc}</span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="ds-mono">{k.lastUsedAt ? k.lastUsedAt.toLocaleDateString('fr-FR') : 'Jamais'}</td>
+                      <td>
+                        <span className={`pill ${k.revokedAt ? 'pill--muted' : 'pill--ok'}`}>
+                          {k.revokedAt ? 'Révoquée' : 'Active'}
+                        </span>
+                      </td>
+                      {viewer.canConfigure ? (
+                        <td style={{ textAlign: 'right' }}>
+                          {!k.revokedAt ? (
+                            <button
+                              type="button"
+                              className="btn btn-danger-ghost btn-sm"
+                              disabled={pending}
+                              onClick={() => startTransition(async () => { await revokeApiKeyAction(slug, k.id); })}
+                            >
+                              Révoquer
+                            </button>
+                          ) : null}
+                        </td>
                       ) : null}
-                    </td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         ) : null}
 
         <details>
-          <summary style={{ cursor: 'pointer', fontSize: 13 }}>Exemples d’appels API (`curl`)</summary>
-          <pre style={{ marginTop: 8, padding: 12, borderRadius: 8, background: 'var(--bg)', overflowX: 'auto', fontSize: 12 }}>
+          <summary>Exemples d’appels API (curl)</summary>
+          <pre
+            className="ds-mono"
+            style={{
+              marginTop: 8,
+              padding: '12px 14px',
+              borderRadius: 'var(--radius-m)',
+              background: 'var(--surface-2)',
+              border: '1px solid var(--border)',
+              overflowX: 'auto',
+              fontSize: 12,
+              lineHeight: 1.6,
+            }}
+          >
 {`# État global conformité / risques / vulnérabilités
 curl -H "Authorization: Bearer trn_live_VOTRE_CLE" ${infra.baseUrl}/api/v1/status
 
@@ -195,144 +238,181 @@ curl -X POST -H "Authorization: Bearer trn_live_VOTRE_CLE" -H "Content-Type: app
   ${infra.baseUrl}/api/v1/vulnerabilities`}
           </pre>
         </details>
-      </section>
+      </article>
 
       {/* 2. Webhooks sortants */}
-      <section className="card" style={{ display: 'grid', gap: 14 }}>
-        <div>
-          <h2 style={{ margin: 0, fontSize: 16 }}>Webhooks sortants signés (HMAC-SHA256)</h2>
-          <p className="sub" style={{ margin: '4px 0 0' }}>
-            Notifiez Slack, Microsoft Teams, Jira, ServiceNow ou votre SIEM à chaque incident, vulnérabilité critique,
-            demande DSAR ou publication de politique. Signature vérifiable dans l’en-tête <code>X-Toron-Signature-256</code>.
-          </p>
+      <article className="card settings-card">
+        <div className="settings-card-head">
+          <div>
+            <h2>Webhooks sortants signés (HMAC-SHA256)</h2>
+            <p className="hint">
+              Notifiez Slack, Microsoft Teams, Jira, ServiceNow ou votre SIEM à chaque incident, vulnérabilité critique,
+              demande DSAR ou publication de politique. Signature vérifiable dans l’en-tête <code className="ds-mono">X-Toron-Signature-256</code>.
+            </p>
+          </div>
+          <span className="pill pill--muted">{webhooks.filter((w) => w.active).length} actif{webhooks.filter((w) => w.active).length > 1 ? 's' : ''}</span>
         </div>
 
         {newHookSecret ? (
-          <div className="mut-band" style={{ borderColor: 'var(--accent)', display: 'grid', gap: 6 }}>
-            <strong>Secret de signature HMAC du webhook créé :</strong>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="secret-reveal" role="status">
+            <strong>Secret de signature HMAC du webhook créé (affiché une seule fois) :</strong>
+            <div className="secret-reveal-row">
               <code>{newHookSecret}</code>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => copy(newHookSecret)}>Copier</button>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => copy('hook-secret', newHookSecret)}>
+                {copiedId === 'hook-secret' ? 'Copié' : 'Copier'}
+              </button>
             </div>
           </div>
         ) : null}
 
         {viewer.canConfigure ? (
-          <form onSubmit={onCreateWebhook} style={{ display: 'grid', gap: 10 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+          <form onSubmit={onCreateWebhook} style={{ display: 'grid', gap: 14 }}>
+            <div className="settings-grid">
               <label className="field">
-                <span>Nom du webhook *</span>
-                <input name="name" className="input" required placeholder="Ex. Alerte Slack RSSI / Jira SecOps" />
+                Nom du webhook *
+                <input name="name" required placeholder="Ex. Alerte Slack RSSI / Jira SecOps" />
               </label>
               <label className="field">
-                <span>URL cible (HTTPS) *</span>
-                <input name="url" type="url" className="input" required placeholder="https://hooks.exemple.fr/toron" />
+                URL cible (HTTPS) *
+                <input name="url" type="url" required placeholder="https://hooks.exemple.fr/toron" />
               </label>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 6 }}>
-              {WEBHOOK_EVENTS.filter((e) => e !== 'webhook.test').map((ev: WebhookEvent) => (
-                <label key={ev} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
-                  <input type="checkbox" name="events" value={ev} defaultChecked={ev === 'incident.created' || ev === 'vulnerability.critical'} />
-                  <span>{WEBHOOK_EVENT_LABEL[ev]}</span>
-                </label>
-              ))}
+            <div style={{ display: 'grid', gap: 8 }}>
+              <span className="drawer-section-label">Événements déclencheurs</span>
+              <div className="check-card-grid">
+                {WEBHOOK_EVENTS.filter((e) => e !== 'webhook.test').map((ev: WebhookEvent) => (
+                  <label key={ev} className="check-card">
+                    <input
+                      type="checkbox"
+                      name="events"
+                      value={ev}
+                      defaultChecked={ev === 'incident.created' || ev === 'vulnerability.critical'}
+                    />
+                    <span>{WEBHOOK_EVENT_LABEL[ev]}</span>
+                  </label>
+                ))}
+              </div>
             </div>
-            <div>
+            <div className="settings-actions" style={{ marginTop: 2 }}>
               <button type="submit" className="btn btn-primary btn-sm" disabled={pending}>
-                {pending ? 'Enregistrement...' : '+ Ajouter un webhook'}
+                {pending ? 'Enregistrement…' : '+ Ajouter un webhook'}
               </button>
             </div>
           </form>
         ) : null}
 
         {webhooks.length > 0 ? (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Webhook & cible</th>
-                <th>Événements</th>
-                <th>Dernière livraison</th>
-                {viewer.canConfigure ? <th style={{ textAlign: 'right' }}>Actions</th> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {webhooks.map((w) => (
-                <tr key={w.id}>
-                  <td>
-                    <div style={{ fontWeight: 600 }}>{w.name} {!w.active ? <span className="badge">Inactif</span> : null}</div>
-                    <div className="sub" style={{ fontSize: 12, wordBreak: 'break-all' }}>{w.url}</div>
-                  </td>
-                  <td style={{ fontSize: 12 }}>{w.events.join(', ')}</td>
-                  <td style={{ fontSize: 12 }}>
-                    {w.lastDeliveredAt
-                      ? `${w.lastOk ? 'OK' : 'Échec'} (HTTP ${w.lastStatus ?? '—'})`
-                      : 'Jamais envoyé'}
-                  </td>
-                  {viewer.canConfigure ? (
-                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                      <div style={{ display: 'inline-flex', gap: 6 }}>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          disabled={pending}
-                          onClick={() => startTransition(async () => {
-                            const res = await testWebhookAction(slug, w.id);
-                            if (res.ok) setFeedback(res.message);
-                            else setError(res.message);
-                          })}
-                        >
-                          Tester
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          disabled={pending}
-                          onClick={() => startTransition(async () => { await toggleWebhookAction(slug, w.id, !w.active); })}
-                        >
-                          {w.active ? 'Désactiver' : 'Activer'}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          disabled={pending}
-                          onClick={() => startTransition(async () => { await deleteWebhookAction(slug, w.id); })}
-                        >
-                          ×
-                        </button>
-                      </div>
-                    </td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="ds-table-card">
+            <div className="ds-scroll">
+              <table className="ds-table" style={{ minWidth: 740 }}>
+                <thead>
+                  <tr>
+                    <th>Webhook & cible</th>
+                    <th>Événements</th>
+                    <th style={{ width: 155 }}>Dernière livraison</th>
+                    {viewer.canConfigure ? <th style={{ width: 250, textAlign: 'right' }}>Actions</th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {webhooks.map((w) => (
+                    <tr key={w.id} style={{ cursor: 'default' }}>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <span className="ds-primary">{w.name}</span>
+                          <span className={`pill ${w.active ? 'pill--ok' : 'pill--muted'}`}>
+                            {w.active ? 'Actif' : 'Inactif'}
+                          </span>
+                        </div>
+                        <div className="ds-muted ds-mono" style={{ fontSize: 11.5, marginTop: 2, wordBreak: 'break-all' }}>{w.url}</div>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                          {w.events.map((ev) => (
+                            <span key={ev} className="ds-chip">{ev}</span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="ds-mono" style={{ fontSize: 12 }}>
+                        {w.lastDeliveredAt
+                          ? `${w.lastOk ? 'OK' : 'Échec'} (HTTP ${w.lastStatus ?? '—'})`
+                          : 'Jamais envoyé'}
+                      </td>
+                      {viewer.canConfigure ? (
+                        <td style={{ textAlign: 'right' }}>
+                          <div className="row-actions">
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              disabled={pending}
+                              onClick={() => startTransition(async () => {
+                                const res = await testWebhookAction(slug, w.id);
+                                if (res.ok) setFeedback(res.message);
+                                else setError(res.message);
+                              })}
+                            >
+                              Tester
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              disabled={pending}
+                              onClick={() => startTransition(async () => { await toggleWebhookAction(slug, w.id, !w.active); })}
+                            >
+                              {w.active ? 'Désactiver' : 'Activer'}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-danger-ghost btn-sm"
+                              disabled={pending}
+                              onClick={() => startTransition(async () => { await deleteWebhookAction(slug, w.id); })}
+                            >
+                              Supprimer
+                            </button>
+                          </div>
+                        </td>
+                      ) : null}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         ) : null}
-      </section>
+      </article>
 
       {/* 3. SSO OIDC & Stockage objet S3 / MinIO */}
-      <section className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
-        <div>
-          <h3 style={{ margin: '0 0 6px', fontSize: 15 }}>SSO d’entreprise (OIDC)</h3>
-          <p className="sub" style={{ margin: '0 0 8px', fontSize: 13 }}>
-            Statut : <b>{infra.oidcEnabled ? `Actif (${infra.oidcProviderName})` : 'Non configuré (connexion e-mail + TOTP)'}</b>
-          </p>
-          <p className="sub" style={{ margin: 0, fontSize: 12 }}>
+      <div className="infra-grid">
+        <article className="card infra-card">
+          <div className="infra-card-head">
+            <strong>SSO d’entreprise (OIDC)</strong>
+            <span className={`pill ${infra.oidcEnabled ? 'pill--ok' : 'pill--muted'}`}>
+              {infra.oidcEnabled ? `Actif · ${infra.oidcProviderName}` : 'Non configuré'}
+            </span>
+          </div>
+          <p className="hint" style={{ margin: 0 }}>
             Compatible Microsoft Entra ID, Keycloak, Okta, Authentik et Google Workspace. Renseignez{' '}
-            <code>OIDC_ISSUER_URL</code>, <code>OIDC_CLIENT_ID</code>, <code>OIDC_CLIENT_SECRET</code> dans{' '}
-            <code>infra/.env.selfhost</code>. URL de redirection : <code>{infra.baseUrl}/api/auth/sso/callback</code>.
+            <code className="ds-mono">OIDC_ISSUER_URL</code>, <code className="ds-mono">OIDC_CLIENT_ID</code> et{' '}
+            <code className="ds-mono">OIDC_CLIENT_SECRET</code> dans <code className="ds-mono">infra/.env.selfhost</code>.
           </p>
-        </div>
-        <div>
-          <h3 style={{ margin: '0 0 6px', fontSize: 15 }}>Stockage objet S3 / MinIO</h3>
-          <p className="sub" style={{ margin: '0 0 8px', fontSize: 13 }}>
-            Statut : <b>{infra.s3Enabled ? `Actif (bucket ${infra.s3Bucket})` : 'PostgreSQL intégré (bytea)'}</b>
+          <p className="hint" style={{ margin: 0 }}>
+            URL de redirection : <code className="ds-mono">{infra.baseUrl}/api/auth/sso/callback</code>
           </p>
-          <p className="sub" style={{ margin: 0, fontSize: 12 }}>
+        </article>
+
+        <article className="card infra-card">
+          <div className="infra-card-head">
+            <strong>Stockage objet S3 / MinIO</strong>
+            <span className={`pill ${infra.s3Enabled ? 'pill--ok' : 'pill--muted'}`}>
+              {infra.s3Enabled ? `S3 · ${infra.s3Bucket}` : 'PostgreSQL intégré'}
+            </span>
+          </div>
+          <p className="hint" style={{ margin: 0 }}>
             Pour externaliser de gros volumes de preuves sur MinIO, AWS S3, Scaleway ou OVH, définissez{' '}
-            <code>S3_ENDPOINT</code>, <code>S3_BUCKET</code>, <code>S3_ACCESS_KEY_ID</code> et <code>S3_SECRET_ACCESS_KEY</code>.
+            <code className="ds-mono">S3_ENDPOINT</code>, <code className="ds-mono">S3_BUCKET</code>,{' '}
+            <code className="ds-mono">S3_ACCESS_KEY_ID</code> et <code className="ds-mono">S3_SECRET_ACCESS_KEY</code>.
           </p>
-        </div>
-      </section>
-    </div>
+        </article>
+      </div>
+    </>
   );
 }

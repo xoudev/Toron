@@ -87,29 +87,32 @@ export default async function TraitementsPage({
         </div>
 
         {/* Navigation par onglets sobres sans surcharger la barre latérale */}
-        <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
+        <nav className="ds-tabs" aria-label="Vues RGPD">
           <a
             href={`/t/${slug}/traitements?onglet=registre`}
-            className={tab === 'registre' ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'}
+            className="ds-tab"
+            aria-current={tab === 'registre' ? 'page' : undefined}
           >
-            Registre Art. 30 ({items.length})
+            Registre Art. 30 <span className="ds-tab-count">{items.length}</span>
           </a>
           <a
             href={`/t/${slug}/traitements?onglet=aipd`}
-            className={tab === 'aipd' ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'}
+            className="ds-tab"
+            aria-current={tab === 'aipd' ? 'page' : undefined}
           >
-            Analyses d’impact AIPD ({dpias.length})
+            Analyses d’impact AIPD <span className="ds-tab-count">{dpias.length}</span>
           </a>
           <a
             href={`/t/${slug}/traitements?onglet=dsar`}
-            className={tab === 'dsar' ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'}
+            className="ds-tab"
+            aria-current={tab === 'dsar' ? 'page' : undefined}
           >
-            Droits des personnes DSAR ({openDsarCount} ouvert{openDsarCount > 1 ? 's' : ''})
+            Droits des personnes DSAR <span className="ds-tab-count">{openDsarCount}</span>
           </a>
-        </div>
+        </nav>
 
         {overdueDsarCount > 0 ? (
-          <div className="mut-band" style={{ borderColor: '#ff5d73', marginBottom: 16 }}>
+          <div className="mut-band ent-alert--danger" style={{ marginBottom: 16 }}>
             <p>
               <b>{overdueDsarCount} demande{overdueDsarCount > 1 ? 's' : ''} DSAR hors délai légal (30 jours).</b>{' '}
               <a href={`/t/${slug}/traitements?onglet=dsar`}>Traiter maintenant</a>

@@ -729,39 +729,44 @@
   font: inherit;
   font-size: 12px;
   color: var(--text);
-  background: var(--surface-2);
+  background-color: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-m);
-  padding: 6px 8px;
+  min-height: 32px;
+  padding: 5px 30px 5px 10px;
+}
+@supports (appearance: base-select) {
+  .map-picker select {
+    padding: 5px 10px;
+  }
 }
 
 .field {
   display: grid;
-  gap: 5px;
+  gap: 6px;
   font-size: 12px;
   font-weight: 500;
   color: var(--text-2);
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
-.field input,
+.field input:not([type='checkbox']):not([type='radio']),
 .field textarea,
 .field select {
   font: inherit;
+  font-size: 13px;
   font-weight: 400;
   color: var(--text);
   background-color: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-m);
-  padding: 7px 10px;
 }
-.field select {
-  padding-right: 26px;
+.field input:not([type='checkbox']):not([type='radio']),
+.field textarea {
+  padding: 7px 11px;
 }
 .field input:focus,
 .field textarea:focus,
 .field select:focus {
-  /* Complément visuel ; l'anneau de focus global (:focus-visible de
-     shell.css) reste actif au clavier — on ne le supprime jamais. */
   border-color: var(--accent);
 }
 .form-error {
@@ -827,23 +832,11 @@
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 6px;
-}
-.btn-danger {
-  background: var(--danger);
-  color: var(--on-danger);
-}
-.btn-danger:hover {
-  filter: brightness(1.08);
-}
-.btn:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-.btn-sm {
-  padding: 4px 10px;
-  font-size: 12px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 
 /* ─── Évaluation (module 5.3) ───────────────────────────────────────── */
@@ -862,10 +855,10 @@
   font: inherit;
   font-size: 12.5px;
   color: var(--text);
-  background: var(--surface-2);
+  background-color: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-m);
-  padding: 5px 8px;
+  min-height: 32px;
   max-width: 260px;
 }
 .campaign-bar-label {

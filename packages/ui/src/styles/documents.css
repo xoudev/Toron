@@ -89,8 +89,9 @@
 .version-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 7px 8px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
   font-size: 13px;
@@ -226,14 +227,20 @@
 /* ── Éditeur niveau Word : compléments ───────────────────────────────── */
 .tb-select {
   height: 28px;
-  padding: 0 6px;
+  min-height: 28px;
+  padding: 0 26px 0 8px;
   font-size: 12px;
   border: 1px solid var(--border);
   border-radius: 5px;
-  background: var(--surface-2);
+  background-color: var(--surface-2);
   color: var(--text);
   cursor: pointer;
-  max-width: 120px;
+  max-width: 132px;
+}
+@supports (appearance: base-select) {
+  .tb-select {
+    padding: 0 8px;
+  }
 }
 .tb-btn.on {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
@@ -287,13 +294,13 @@
 .ack-toggle {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 9px;
   font-size: 12.5px;
   color: var(--text);
+  cursor: pointer;
 }
 .ack-toggle input {
-  margin-top: 2px;
-  accent-color: var(--accent);
+  margin-top: 1px;
 }
 .ack-progress {
   display: grid;

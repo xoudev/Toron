@@ -58,7 +58,7 @@ export function SectionModules({ slug, viewer, disabled }: { slug: string; viewe
               const req = MODULE_META[m].requires;
               return (
                 <label key={m} className={`module-row${enabled ? ' is-on' : ''}`}>
-                  <input type="checkbox" checked={enabled} disabled={!viewer.canConfigure || pending} onChange={(e) => toggle(m, e.target.checked)} />
+                  <input type="checkbox" role="switch" checked={enabled} disabled={!viewer.canConfigure || pending} onChange={(e) => toggle(m, e.target.checked)} />
                   <span>
                     <b>{MODULE_META[m].label}</b>
                     <small>{MODULE_META[m].description}{req ? ` Nécessite ${MODULE_META[req].label.toLowerCase()}.` : ''}</small>

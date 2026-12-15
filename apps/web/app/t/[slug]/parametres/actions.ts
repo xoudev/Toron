@@ -7,7 +7,7 @@ import {
 import {
   countOwners, createInvitation, deleteLegalEntity, deleteOrganisationScope, deleteSite, getMembership,
   getOrganisationProfile, isEmailMember, removeMember, revokeInvitation, saveLegalEntity, saveOrganisationScope,
-  saveSite, setDisabledModules, updateMemberRole, updateOrganisationProfile, verifyAuditChain, withTenant, writeAuditEntry,
+  saveSite, setDisabledModules, updateMemberRole, updateOrganisationBranding, updateOrganisationProfile, verifyAuditChain, withTenant, writeAuditEntry,
 } from '@toron/db';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -65,6 +65,53 @@ export async function updateOrganisationAction(slug: string, input: unknown): Pr
     return { ok: true, data: undefined };
   } catch (err) {
     return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'L’enregistrement du profil a échoué — réessayez.')) };
+  }
+}
+
+const SAFE_LOGO_DATA_RE = /^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
+
+const BrandingSchema = z.object({
+  logoDataUrl: z.string().max(420_000, 'Logo trop volumineux (300 Ko max).').nullable().optional()
+    .transform((v) => (v && v.trim() ? v.trim() : null))
+    .refine((v) => v === null || SAFE_LOGO_DATA_RE.test(v), 'Format de logo non supporté (PNG, JPEG ou WebP uniquement).'),
+  brandColor: z.string().trim().nullable().optional()
+    .transform((v) => (v && v.trim() ? v.trim() : null))
+    .refine((v) => v === null || /^#[0-9a-fA-F]{6}$/.test(v), 'Couleur hexadécimale invalide (ex. #1e293b).'),
+  docFooterText: z.string().trim().max(240).nullable().optional().transform((v) => (v && v.trim() ? v.trim() : null)),
+  website: z.string().trim().max(240).nullable().optional().transform((v) => (v && v.trim() ? v.trim() : null)),
+  legalMention: z.string().trim().max(320).nullable().optional().transform((v) => (v && v.trim() ? v.trim() : null)),
+});
+
+export async function updateOrganisationBrandingAction(slug: string, input: unknown): Promise<ActionResult> {
+  const auth = await authorizeRole(slug, canConfigureOrganisation, CONFIG_REFUSAL);
+  if (isActionError(auth)) return { ok: false, error: auth };
+  const parsed = BrandingSchema.safeParse(input);
+  if (!parsed.success) return invalid(firstIssue(parsed.error, 'Configuration de marque invalide.'));
+  const d = parsed.data;
+  try {
+    await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      await updateOrganisationBranding(tx, {
+        logoDataUrl: d.logoDataUrl,
+        brandColor: d.brandColor,
+        docFooterText: d.docFooterText,
+        website: d.website,
+        legalMention: d.legalMention,
+      });
+      await writeAuditEntry(tx, {
+        tenantId: auth.tenantId,
+        actorUserId: auth.userId,
+        action: 'organisation.branding_update',
+        objectType: 'organisation',
+        objectId: auth.tenantId,
+        after: { hasLogo: Boolean(d.logoDataUrl), brandColor: d.brandColor, docFooterText: d.docFooterText },
+        ip: auth.ip,
+        userAgent: auth.userAgent,
+      });
+    });
+    revalidateTenant(slug);
+    return { ok: true, data: undefined };
+  } catch (err) {
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'L’enregistrement de la charte visuelle a échoué.')) };
   }
 }
 

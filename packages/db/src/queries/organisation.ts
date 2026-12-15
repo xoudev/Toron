@@ -12,6 +12,11 @@ export interface OrganisationProfile {
   id: string; name: string; slug: string; employeeCount: number | null;
   sector: string | null; region: string; plan: string; createdAt: Date;
   disabledModules: OptionalModule[];
+  logoDataUrl: string | null;
+  brandColor: string | null;
+  docFooterText: string | null;
+  website: string | null;
+  legalMention: string | null;
   scopeCount: number; siteCount: number; entityCount: number;
 }
 
@@ -21,12 +26,28 @@ export async function getOrganisationProfile(tx: TenantTx): Promise<Organisation
     employeeCount: schema.tenants.employeeCount, sector: schema.tenants.sector,
     region: schema.tenants.region, plan: schema.tenants.plan, createdAt: schema.tenants.createdAt,
     disabledModules: schema.tenants.disabledModules,
+    logoDataUrl: schema.tenants.logoDataUrl,
+    brandColor: schema.tenants.brandColor,
+    docFooterText: schema.tenants.docFooterText,
+    website: schema.tenants.website,
+    legalMention: schema.tenants.legalMention,
     scopeCount: sql<number>`(select count(*)::integer from scopes)`,
     siteCount: sql<number>`(select count(*)::integer from sites)`,
     entityCount: sql<number>`(select count(*)::integer from legal_entities)`,
   }).from(schema.tenants);
   if (!row) throw new Error('Organisation introuvable.');
   return { ...row, disabledModules: normalizeDisabledModules(row.disabledModules) };
+}
+
+export async function updateOrganisationBranding(tx: TenantTx, input: {
+  logoDataUrl: string | null;
+  brandColor: string | null;
+  docFooterText: string | null;
+  website: string | null;
+  legalMention: string | null;
+}): Promise<void> {
+  await tx.update(schema.tenants).set(input)
+    .where(sql`${schema.tenants.id} = current_setting('app.tenant_id')::uuid`);
 }
 
 /** Modules masqués de l'organisation courante (liste normalisée, dépendances comprises). */

@@ -569,11 +569,176 @@ export function htmlToMarkdown(html: string): string {
   return `${md}\n`;
 }
 
+export const DOCUMENT_CLASSIFICATIONS = ['public', 'interne', 'confidentiel', 'restreint'] as const;
+export type DocumentClassification = (typeof DOCUMENT_CLASSIFICATIONS)[number];
+
+export const DOCUMENT_CLASSIFICATION_LABEL: Record<DocumentClassification, string> = {
+  public: 'Public',
+  interne: 'Interne',
+  confidentiel: 'Confidentiel',
+  restreint: 'Diffusion restreinte',
+};
+
+export const DOCUMENT_CLASSIFICATION_HINT: Record<DocumentClassification, string> = {
+  public: 'Visible par tous les membres et diffusable à l’externe (clients, partenaires, auditeurs).',
+  interne: 'Visible par l’ensemble des membres de l’organisation.',
+  confidentiel: 'Accès limité : Propriétaire, Direction, RSSI, Resp. qualité, Auditeur, propriétaire du document et liste autorisée.',
+  restreint: 'Accès strict : Propriétaire, Direction, RSSI, propriétaire du document et liste nominative uniquement.',
+};
+
+const CONFIDENTIAL_ROLES = new Set<string>(['owner', 'direction', 'rssi', 'resp_qualite', 'auditeur']);
+const RESTRICTED_ROLES = new Set<string>(['owner', 'direction', 'rssi']);
+
+/**
+ * Contrôle d'accès réel par classification documentaire (C2/C3/C4).
+ * Jamais purement cosmétique : appelé par les requêtes DB, routes de
+ * téléchargement, Studio, recherche globale et Pack d'audit.
+ */
+export function canReadDocument(
+  role: string,
+  userId: string,
+  doc: { classification?: string | null; ownerUserId?: string | null; allowedUserIds?: readonly string[] | null },
+): boolean {
+  const level = (doc.classification ?? 'interne') as DocumentClassification;
+  if (level === 'public' || level === 'interne') return true;
+  if (doc.ownerUserId && doc.ownerUserId === userId) return true;
+  if (doc.allowedUserIds && doc.allowedUserIds.includes(userId)) return true;
+  if (level === 'confidentiel') return CONFIDENTIAL_ROLES.has(role);
+  if (level === 'restreint') return RESTRICTED_ROLES.has(role);
+  return false;
+}
+
+export type DocumentLayoutPreset = 'classique' | 'moderne' | 'minimal' | 'officiel';
+export type DocumentFontPreset = 'sans' | 'serif' | 'corporate' | 'mono';
+export type DocumentMarginPreset = 'etroites' | 'normales' | 'larges';
+export type DocumentOrientation = 'portrait' | 'paysage';
+export type DocumentLogoPosition = 'gauche' | 'centre' | 'droite';
+
+export interface DocumentStyleConfig {
+  layout: DocumentLayoutPreset;
+  fontFamily: DocumentFontPreset;
+  fontSizePt: number;
+  lineHeight: number;
+  accentColor: string;
+  margins: DocumentMarginPreset;
+  orientation: DocumentOrientation;
+  showLogo: boolean;
+  logoPosition: DocumentLogoPosition;
+  logoHeightPx: number;
+  showCartouche: boolean;
+  showClassificationBanner: boolean;
+  watermarkText: string;
+  headerNote: string;
+  footerText: string;
+  showPageNumbers: boolean;
+}
+
+export const DEFAULT_DOCUMENT_STYLE: DocumentStyleConfig = {
+  layout: 'classique',
+  fontFamily: 'sans',
+  fontSizePt: 10.5,
+  lineHeight: 1.6,
+  accentColor: '#1e293b',
+  margins: 'normales',
+  orientation: 'portrait',
+  showLogo: true,
+  logoPosition: 'gauche',
+  logoHeightPx: 38,
+  showCartouche: true,
+  showClassificationBanner: true,
+  watermarkText: '',
+  headerNote: '',
+  footerText: '',
+  showPageNumbers: true,
+};
+
+export const DOCUMENT_LAYOUT_LABELS: Record<DocumentLayoutPreset, string> = {
+  classique: 'Classique ISO (cartouche encadré)',
+  moderne: 'Moderne (bandeau couleur)',
+  minimal: 'Minimaliste éditorial',
+  officiel: 'Officiel (double filet juridique)',
+};
+
+export const DOCUMENT_FONT_LABELS: Record<DocumentFontPreset, string> = {
+  sans: 'Moderne Sans (IBM Plex / Inter)',
+  serif: 'Éditorial Serif (Georgia)',
+  corporate: 'Corporate (Segoe / Calibri)',
+  mono: 'Technique (IBM Plex Mono)',
+};
+
+export const DOCUMENT_MARGIN_LABELS: Record<DocumentMarginPreset, string> = {
+  etroites: 'Étroites (14 mm)',
+  normales: 'Normales (20 mm)',
+  larges: 'Larges (28 mm)',
+};
+
+export const DOCUMENT_ACCENT_PRESETS: readonly { label: string; hex: string }[] = [
+  { label: 'Encre', hex: '#1e293b' },
+  { label: 'Forêt', hex: '#14532d' },
+  { label: 'Marine', hex: '#1d4ed8' },
+  { label: 'Ardoise', hex: '#475569' },
+  { label: 'Bordeaux', hex: '#881337' },
+  { label: 'Ambre', hex: '#92400e' },
+];
+
+export function normalizeDocumentStyle(
+  raw: unknown,
+  tenantBrandColor?: string | null,
+): DocumentStyleConfig {
+  const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const validHex = (v: unknown): string | null =>
+    typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v.trim()) ? v.trim() : null;
+  const fallbackAccent = validHex(tenantBrandColor) ?? DEFAULT_DOCUMENT_STYLE.accentColor;
+
+  const layout = (['classique', 'moderne', 'minimal', 'officiel'] as const).includes(src.layout as DocumentLayoutPreset)
+    ? (src.layout as DocumentLayoutPreset)
+    : DEFAULT_DOCUMENT_STYLE.layout;
+  const fontFamily = (['sans', 'serif', 'corporate', 'mono'] as const).includes(src.fontFamily as DocumentFontPreset)
+    ? (src.fontFamily as DocumentFontPreset)
+    : DEFAULT_DOCUMENT_STYLE.fontFamily;
+  const margins = (['etroites', 'normales', 'larges'] as const).includes(src.margins as DocumentMarginPreset)
+    ? (src.margins as DocumentMarginPreset)
+    : DEFAULT_DOCUMENT_STYLE.margins;
+  const orientation = (['portrait', 'paysage'] as const).includes(src.orientation as DocumentOrientation)
+    ? (src.orientation as DocumentOrientation)
+    : DEFAULT_DOCUMENT_STYLE.orientation;
+  const logoPosition = (['gauche', 'centre', 'droite'] as const).includes(src.logoPosition as DocumentLogoPosition)
+    ? (src.logoPosition as DocumentLogoPosition)
+    : DEFAULT_DOCUMENT_STYLE.logoPosition;
+
+  const rawSize = typeof src.fontSizePt === 'number' ? src.fontSizePt : Number(src.fontSizePt);
+  const fontSizePt = Number.isFinite(rawSize) && rawSize >= 8.5 && rawSize <= 14 ? rawSize : DEFAULT_DOCUMENT_STYLE.fontSizePt;
+  const rawLh = typeof src.lineHeight === 'number' ? src.lineHeight : Number(src.lineHeight);
+  const lineHeight = Number.isFinite(rawLh) && rawLh >= 1.2 && rawLh <= 2.2 ? rawLh : DEFAULT_DOCUMENT_STYLE.lineHeight;
+  const rawLogoH = typeof src.logoHeightPx === 'number' ? src.logoHeightPx : Number(src.logoHeightPx);
+  const logoHeightPx = Number.isFinite(rawLogoH) && rawLogoH >= 20 && rawLogoH <= 84 ? Math.round(rawLogoH) : DEFAULT_DOCUMENT_STYLE.logoHeightPx;
+
+  return {
+    layout,
+    fontFamily,
+    fontSizePt,
+    lineHeight,
+    accentColor: validHex(src.accentColor) ?? fallbackAccent,
+    margins,
+    orientation,
+    showLogo: typeof src.showLogo === 'boolean' ? src.showLogo : DEFAULT_DOCUMENT_STYLE.showLogo,
+    logoPosition,
+    logoHeightPx,
+    showCartouche: typeof src.showCartouche === 'boolean' ? src.showCartouche : DEFAULT_DOCUMENT_STYLE.showCartouche,
+    showClassificationBanner: typeof src.showClassificationBanner === 'boolean' ? src.showClassificationBanner : DEFAULT_DOCUMENT_STYLE.showClassificationBanner,
+    watermarkText: typeof src.watermarkText === 'string' ? src.watermarkText.slice(0, 60) : '',
+    headerNote: typeof src.headerNote === 'string' ? src.headerNote.slice(0, 140) : '',
+    footerText: typeof src.footerText === 'string' ? src.footerText.slice(0, 200) : '',
+    showPageNumbers: typeof src.showPageNumbers === 'boolean' ? src.showPageNumbers : DEFAULT_DOCUMENT_STYLE.showPageNumbers,
+  };
+}
+
 /**
  * Durcit un fragment HTML avant stockage (défense en profondeur) : retire les
  * balises exécutables et les vecteurs d'événement en itérant jusqu'au point
  * fixe (empêche les contournements par imbrication de type `<scr<script>ipt>`).
- * L'allowlist DOM côté client reste la barrière principale au rendu.
+ * Autorise les images raster embarquées (`data:image/png|jpeg|webp|gif`) tout
+ * en bloquant `data:image/svg+xml`, `data:text/html`, `javascript:` et `vbscript:`.
  */
 export function hardenDocumentHtml(html: string): string {
   let prev = '';
@@ -586,8 +751,10 @@ export function hardenDocumentHtml(html: string): string {
       .replace(/\son[a-z]+\s*=\s*"[^"]*"/gi, '')
       .replace(/\son[a-z]+\s*=\s*'[^']*'/gi, '')
       .replace(/\son[a-z]+\s*=\s*[^\s>]+/gi, '')
-      .replace(/(href|src|xlink:href)\s*=\s*("|')\s*(?:javascript|data|vbscript)\s*:[^"']*\2/gi, '$1=$2#$2')
-      .replace(/(href|src|xlink:href)\s*=\s*(?:javascript|data|vbscript)\s*:[^\s>]+/gi, '$1="#"');
+      .replace(/(href|xlink:href)\s*=\s*("|')\s*(?:javascript|data|vbscript)\s*:[^"']*\2/gi, '$1=$2#$2')
+      .replace(/(href|xlink:href)\s*=\s*(?:javascript|data|vbscript)\s*:[^\s>]+/gi, '$1="#"')
+      .replace(/src\s*=\s*("|')\s*(?:javascript|vbscript)\s*:[^"']*\1/gi, 'src=$1#$1')
+      .replace(/src\s*=\s*("|')\s*data:(?!image\/(?:png|jpeg|jpg|webp|gif);base64,)[^"']*\1/gi, 'src=$1#$1');
   }
   return cur;
 }

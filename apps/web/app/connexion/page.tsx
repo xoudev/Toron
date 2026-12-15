@@ -24,22 +24,45 @@ function ConnexionForm() {
   const [showPwd, setShowPwd] = useState(false);
   const [erreur, setErreur] = useState<string | null>(
     ssoErr === 'unknown_user'
-      ? 'Votre compte SSO n’est pas encore invité sur cette instance Toron. Demandez une invitation à votre administrateur.'
-      : ssoErr
-        ? 'La connexion SSO a échoué. Réessayez ou utilisez vos identifiants habituels.'
-        : null,
+      ? 'Votre compte SSO n’est pas encore invité sur cette instance Toron. Demandez une invitation ou activez le provisionnement JIT.'
+      : ssoErr === 'domain'
+        ? 'Votre domaine e-mail n’est pas autorisé pour ce fournisseur SSO.'
+        : ssoErr === 'id_token'
+          ? 'La vérification cryptographique du jeton OIDC (JWKS / nonce) a échoué.'
+          : ssoErr
+            ? 'La connexion SSO a échoué. Réessayez ou utilisez vos identifiants habituels.'
+            : null,
   );
   const [enCours, setEnCours] = useState(false);
-  const [ssoProvider, setSsoProvider] = useState<string | null>(null);
+  const [ssoInfo, setSsoInfo] = useState<{
+    globalEnabled: boolean;
+    globalProviderName: string | null;
+    providers: { tenantSlug: string; tenantName: string; providerName: string; emailDomains: string[] }[];
+  }>({ globalEnabled: false, globalProviderName: null, providers: [] });
 
   useEffect(() => {
     fetch('/api/auth/sso/config')
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { enabled?: boolean; providerName?: string } | null) => {
-        if (d?.enabled && d.providerName) setSsoProvider(d.providerName);
+      .then((d: {
+        globalEnabled?: boolean;
+        globalProviderName?: string | null;
+        providers?: { tenantSlug: string; tenantName: string; providerName: string; emailDomains: string[] }[];
+      } | null) => {
+        if (d) {
+          setSsoInfo({
+            globalEnabled: Boolean(d.globalEnabled),
+            globalProviderName: d.globalProviderName ?? null,
+            providers: Array.isArray(d.providers) ? d.providers : [],
+          });
+        }
       })
       .catch(() => {});
   }, []);
+
+  const typedDomain = email.includes('@') ? email.trim().toLowerCase().split('@').pop() ?? '' : '';
+  const matchedProvider = typedDomain
+    ? ssoInfo.providers.find((p) => p.emailDomains.includes(typedDomain)) ?? null
+    : null;
 
   async function seConnecter(e: React.FormEvent) {
     e.preventDefault();
@@ -116,15 +139,38 @@ function ConnexionForm() {
             <p style={{ marginTop: 4 }}>Accédez à votre espace organisationnel.</p>
           </div>
 
-          {ssoProvider ? (
+          {matchedProvider ? (
             <div style={{ display: 'grid', gap: 10 }}>
               <a
-                className="btn btn-ghost"
+                className="btn btn-primary"
                 style={{ justifyContent: 'center', width: '100%' }}
-                href={`/api/auth/sso/login?suite=${encodeURIComponent(suite)}`}
+                href={`/api/auth/sso/login?tenant=${encodeURIComponent(matchedProvider.tenantSlug)}&email=${encodeURIComponent(email.trim())}&suite=${encodeURIComponent(suite)}`}
               >
-                Se connecter avec {ssoProvider}
+                Continuer avec {matchedProvider.providerName} ({matchedProvider.tenantName})
               </a>
+              <div style={{ textAlign: 'center', fontSize: 12, opacity: 0.6 }}>ou par mot de passe local</div>
+            </div>
+          ) : ssoInfo.globalEnabled || ssoInfo.providers.length > 0 ? (
+            <div style={{ display: 'grid', gap: 8 }}>
+              {ssoInfo.globalEnabled && ssoInfo.globalProviderName ? (
+                <a
+                  className="btn btn-ghost"
+                  style={{ justifyContent: 'center', width: '100%' }}
+                  href={`/api/auth/sso/login?suite=${encodeURIComponent(suite)}`}
+                >
+                  Se connecter avec {ssoInfo.globalProviderName}
+                </a>
+              ) : null}
+              {ssoInfo.providers.map((p) => (
+                <a
+                  key={p.tenantSlug}
+                  className="btn btn-ghost"
+                  style={{ justifyContent: 'center', width: '100%' }}
+                  href={`/api/auth/sso/login?tenant=${encodeURIComponent(p.tenantSlug)}&suite=${encodeURIComponent(suite)}`}
+                >
+                  SSO · {p.providerName} ({p.tenantName})
+                </a>
+              ))}
               <div style={{ textAlign: 'center', fontSize: 12, opacity: 0.6 }}>ou par identifiants locaux</div>
             </div>
           ) : null}

@@ -448,3 +448,19 @@ export async function addCustomRequirement(
     .returning({ id: schema.requirements.id });
   return row!.id;
 }
+
+/** Désactive un référentiel sur un périmètre (réversible : les contrôles et évaluations restent conservés). */
+export async function deactivateFrameworkOnScope(
+  tx: TenantTx,
+  frameworkId: string,
+  scopeId?: string | null,
+): Promise<number> {
+  const where = scopeId
+    ? and(eq(schema.scopeFrameworks.frameworkId, frameworkId), eq(schema.scopeFrameworks.scopeId, scopeId))
+    : eq(schema.scopeFrameworks.frameworkId, frameworkId);
+  const deleted = await tx
+    .delete(schema.scopeFrameworks)
+    .where(where)
+    .returning({ frameworkId: schema.scopeFrameworks.frameworkId });
+  return deleted.length;
+}

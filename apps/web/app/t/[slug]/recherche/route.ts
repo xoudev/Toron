@@ -1,12 +1,12 @@
-import { SEARCH_KIND_META, parseSearchQuery, refCodeFor, workKindEnabled } from '@toron/core';
-import { searchTenant, withTenant } from '@toron/db';
+import { SEARCH_KIND_META, canReadDocument, parseSearchQuery, refCodeFor, workKindEnabled } from '@toron/core';
+import { listDocuments, searchTenant, withTenant } from '@toron/db';
 
 import { appDb } from '@/lib/db';
 import { getOrganisationOverview } from '@/lib/organisation-overview';
 import { getTenantContext } from '@/lib/tenant-context-cache';
 
 // Recherche transverse pour la palette Ctrl+K : lecture seule, réservée aux
-// membres de l'organisation, résultats bornés et jamais mis en cache.
+// membres de l'organisation, filtrée par classification documentaire (RBAC).
 
 export interface SearchResult {
   kind: string;
@@ -25,8 +25,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const raw = new URL(req.url).searchParams.get('q') ?? '';
   const query = parseSearchQuery(raw.slice(0, 200));
   const { disabledModules } = await getOrganisationOverview(ctx.tenantId);
-  const hits = (await withTenant(appDb().db, ctx.tenantId, (tx) => searchTenant(tx, query)))
-    .filter((h) => workKindEnabled(h.kind, disabledModules));
+  const { rawHits, readableDocIds } = await withTenant(appDb().db, ctx.tenantId, async (tx) => {
+    const found = await searchTenant(tx, query);
+    const hasDocs = found.some((h) => h.kind === 'document');
+    const docs = hasDocs ? await listDocuments(tx) : [];
+    const allowed = new Set(docs.filter((d) => canReadDocument(ctx.role, ctx.userId, d)).map((d) => d.id));
+    return { rawHits: found, readableDocIds: allowed };
+  });
+  const hits = rawHits.filter(
+    (h) => workKindEnabled(h.kind, disabledModules) && (h.kind !== 'document' || readableDocIds.has(h.id)),
+  );
   const base = `/t/${slug}`;
 
   const results: SearchResult[] = hits.map((h) => {

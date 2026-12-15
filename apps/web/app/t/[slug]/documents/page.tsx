@@ -1,5 +1,5 @@
-import { canManageControls } from '@toron/core';
-import { listDocuments, listProcesses, listScopes, listTenantMembers, withTenant } from '@toron/db';
+import { canManageControls, canReadDocument } from '@toron/core';
+import { getOrganisationProfile, listDocuments, listProcesses, listScopes, listTenantMembers, withTenant } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
@@ -21,15 +21,22 @@ export default async function DocumentsPage({ params }: { params: Promise<{ slug
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
   const canManage = canManageControls(ctx.role);
 
-  const { documents, scopes, members, processes, requirements } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
-    documents: await listDocuments(tx),
-    scopes: await listScopes(tx),
-    members: await listTenantMembers(tx),
-    processes: (await listProcesses(tx)).map((p) => ({ id: p.id, name: p.name })),
-    requirements: await listActiveRequirements(tx),
-  }));
+  const { allDocuments, scopes, members, processes, requirements, profile } = await withTenant(appDb().db, ctx.tenantId, async (tx) => {
+    const prof = await getOrganisationProfile(tx);
+    return {
+      profile: prof,
+      allDocuments: await listDocuments(tx, { includeArchived: canManage, tenantBrandColor: prof.brandColor }),
+      scopes: await listScopes(tx),
+      members: await listTenantMembers(tx),
+      processes: (await listProcesses(tx)).map((p) => ({ id: p.id, name: p.name })),
+      requirements: await listActiveRequirements(tx),
+    };
+  });
 
-  const late = documents.filter((d) => d.reviewOverdue).length;
+  // Contrôle d'accès réel par classification (Confidentiel / Restreint)
+  const documents = allDocuments.filter((d) => canReadDocument(ctx.role, ctx.userId, d));
+  const restrictedCount = allDocuments.filter((d) => !d.archivedAt).length - documents.filter((d) => !d.archivedAt).length;
+  const late = documents.filter((d) => !d.archivedAt && d.reviewOverdue).length;
 
   return (
     <>
@@ -39,7 +46,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ slug
         actions={
           <>
             <span className="topbar-crumb" style={{ marginRight: 4 }}>
-              {documents.length} DOCUMENT{documents.length > 1 ? 'S' : ''}
+              {documents.filter((d) => !d.archivedAt).length} DOCUMENT{documents.filter((d) => !d.archivedAt).length > 1 ? 'S' : ''}
             </span>
             <ExportCsvLink slug={slug} registre="documents" />
             <ThemeToggle />
@@ -51,8 +58,8 @@ export default async function DocumentsPage({ params }: { params: Promise<{ slug
           <div>
             <h1>Documents</h1>
             <p className="sub">
-              Documents versionnés — une version publiée est immuable. La date de revue déclenche une
-              alerte.
+              Documents maîtrisés, classifiés (Public, Interne, Confidentiel, Restreint) et versionnés avec empreinte SHA-256.
+              {restrictedCount > 0 ? ` (${restrictedCount} document${restrictedCount > 1 ? 's' : ''} classifié${restrictedCount > 1 ? 's' : ''} masqué${restrictedCount > 1 ? 's' : ''} selon vos droits.)` : ''}
             </p>
           </div>
         </div>
@@ -65,7 +72,19 @@ export default async function DocumentsPage({ params }: { params: Promise<{ slug
           </div>
         ) : null}
 
-        <DocumentsBoard slug={slug} canManage={canManage} currentUserId={ctx.userId} documents={documents} scopes={scopes} members={members} processes={processes} requirements={requirements} />
+        <DocumentsBoard
+          slug={slug}
+          canManage={canManage}
+          currentUserId={ctx.userId}
+          documents={documents}
+          scopes={scopes}
+          members={members}
+          processes={processes}
+          requirements={requirements}
+          tenantName={profile.name}
+          tenantLogo={profile.logoDataUrl}
+          tenantBrandColor={profile.brandColor}
+        />
       </main>
     </>
   );

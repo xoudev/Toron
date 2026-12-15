@@ -115,14 +115,22 @@ button.ds-legend-item[aria-pressed='true'] {
   color: var(--text-3);
   font-weight: 600;
   text-transform: uppercase;
-  padding: 0 12px;
-  height: 38px;
+  padding: 0 14px;
+  height: 40px;
   background: color-mix(in srgb, var(--surface-2) 65%, var(--surface));
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
+.ds-table thead th:first-child,
+.ds-table tbody td:first-child {
+  padding-left: 18px;
+}
+.ds-table thead th:last-child,
+.ds-table tbody td:last-child {
+  padding-right: 18px;
+}
 .ds-table tbody td {
-  padding: 12px 12px;
+  padding: 13px 14px;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
   vertical-align: middle;
 }
@@ -147,6 +155,26 @@ button.ds-legend-item[aria-pressed='true'] {
   border-radius: 6px;
   padding: 2px 7px;
   white-space: nowrap;
+}
+td.ds-id {
+  display: table-cell;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  border-radius: 0;
+  padding: 13px 14px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.ds-table tbody tr:last-child td.ds-id {
+  border-bottom: none;
+}
+td.ds-id:first-child {
+  padding-left: 18px;
 }
 .ds-primary {
   font-size: 12.5px;

@@ -7,10 +7,12 @@ import {
   DOCUMENT_TYPE_LABEL,
   buildProcessDocumentHtml,
   canEditVersion,
+  canReadDocument,
   documentTemplate,
   hardenDocumentHtml,
   htmlToMarkdown,
   nextSemver,
+  normalizeDocumentStyle,
   reviewOverdue,
 } from './documents.ts';
 
@@ -124,5 +126,41 @@ describe('catalogue de modèles riches, fiche processus et export Markdown', () 
     expect(md).toContain('**important**');
     expect(md).toContain('| A | B |');
     expect(md).toContain('| 1 | 2 |');
+  });
+});
+
+describe('classification documentaire (RBAC réel) et style personnalisable', () => {
+  it('applique la matrice d’accès public / interne / confidentiel / restreint', () => {
+    const pub = { classification: 'public', ownerUserId: 'u-owner', allowedUserIds: [] };
+    const conf = { classification: 'confidentiel', ownerUserId: 'u-owner', allowedUserIds: ['u-guest'] };
+    const rest = { classification: 'restreint', ownerUserId: 'u-owner', allowedUserIds: ['u-vip'] };
+
+    expect(canReadDocument('lecteur', 'u-1', pub)).toBe(true);
+    expect(canReadDocument('lecteur', 'u-1', conf)).toBe(false);
+    expect(canReadDocument('contributeur', 'u-1', conf)).toBe(false);
+    expect(canReadDocument('rssi', 'u-2', conf)).toBe(true);
+    expect(canReadDocument('auditeur', 'u-3', conf)).toBe(true);
+    expect(canReadDocument('lecteur', 'u-guest', conf)).toBe(true);
+    expect(canReadDocument('lecteur', 'u-owner', conf)).toBe(true);
+
+    expect(canReadDocument('auditeur', 'u-3', rest)).toBe(false);
+    expect(canReadDocument('resp_qualite', 'u-4', rest)).toBe(false);
+    expect(canReadDocument('direction', 'u-5', rest)).toBe(true);
+    expect(canReadDocument('owner', 'u-6', rest)).toBe(true);
+    expect(canReadDocument('lecteur', 'u-vip', rest)).toBe(true);
+  });
+
+  it('normalise le style documentaire avec repli sur la couleur entreprise', () => {
+    const s = normalizeDocumentStyle({ layout: 'moderne', fontSizePt: 11, accentColor: 'bad' }, '#14532d');
+    expect(s.layout).toBe('moderne');
+    expect(s.fontSizePt).toBe(11);
+    expect(s.accentColor).toBe('#14532d');
+  });
+
+  it('préserve les images raster PNG embarquées mais bloque data:image/svg+xml', () => {
+    const html = '<img src="data:image/png;base64,iVBORw0KGgo=" alt="ok"><img src="data:image/svg+xml;base64,PHN2Zz4=" alt="bad">';
+    const clean = hardenDocumentHtml(html);
+    expect(clean).toContain('data:image/png;base64,iVBORw0KGgo=');
+    expect(clean).not.toContain('data:image/svg+xml');
   });
 });

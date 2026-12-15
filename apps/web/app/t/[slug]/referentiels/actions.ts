@@ -7,6 +7,7 @@ import {
   addRequirementToOpenAssessments,
   createControl,
   createCustomFramework,
+  deactivateFrameworkOnScope,
   deleteControl,
   getControlDeleteImpact,
   getFramework,
@@ -229,6 +230,36 @@ export async function deleteControlAction(
       ok: false,
       error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression a échoué — réessayez.')),
     };
+  }
+}
+
+export async function deactivateFrameworkAction(
+  slug: string,
+  input: { frameworkId: string; scopeId?: string },
+): Promise<ActionResult> {
+  const auth = await authorizeManager(slug);
+  if (isActionError(auth)) return { ok: false, error: auth };
+  const parsed = z.object({ frameworkId: z.uuid(), scopeId: z.uuid().optional() }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référentiel invalide.') };
+  try {
+    await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      await deactivateFrameworkOnScope(tx, parsed.data.frameworkId, parsed.data.scopeId ?? null);
+      await writeAuditEntry(tx, {
+        tenantId: auth.tenantId,
+        actorUserId: auth.userId,
+        action: 'framework.deactivate',
+        objectType: 'framework',
+        objectId: parsed.data.frameworkId,
+        after: { scopeId: parsed.data.scopeId ?? null },
+        ip: auth.ip,
+        userAgent: auth.userAgent,
+      });
+    });
+    revalidatePath(`/t/${slug}/referentiels`, 'layout');
+    revalidatePath(`/t/${slug}`, 'layout');
+    return { ok: true, data: undefined };
+  } catch (err) {
+    return { ok: false, error: logFailure(err, appError('ECHEC_DESACTIVATION', 'La désactivation du référentiel a échoué.')) };
   }
 }
 

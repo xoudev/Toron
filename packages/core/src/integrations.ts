@@ -110,3 +110,45 @@ export function validateWebhookUrl(raw: string, allowHttpLocal = false): { ok: t
   }
   return { ok: true, url: parsed.toString() };
 }
+
+export const SSO_PROVIDER_PRESETS = ['entra', 'google', 'okta', 'keycloak', 'authentik', 'oidc'] as const;
+export type SsoProviderPreset = (typeof SSO_PROVIDER_PRESETS)[number];
+
+export const SSO_PRESET_META: Record<SsoProviderPreset, { label: string; issuerPlaceholder: string; defaultScopes: string; hint: string }> = {
+  entra: {
+    label: 'Microsoft Entra ID (Azure AD)',
+    issuerPlaceholder: 'https://login.microsoftonline.com/<TENANT_ID>/v2.0',
+    defaultScopes: 'openid email profile',
+    hint: 'Inscription d’application Entra ID > Plateforme Web > ajoutez l’URI de redirection ci-dessous.',
+  },
+  google: {
+    label: 'Google Workspace',
+    issuerPlaceholder: 'https://accounts.google.com',
+    defaultScopes: 'openid email profile',
+    hint: 'Console Google Cloud > Identifiants OAuth 2.0 (application Web) > URI de redirection autorisé.',
+  },
+  okta: {
+    label: 'Okta',
+    issuerPlaceholder: 'https://votre-domaine.okta.com/oauth2/default',
+    defaultScopes: 'openid email profile',
+    hint: 'Okta Admin > Applications > Create App Integration (OIDC Web Application).',
+  },
+  keycloak: {
+    label: 'Keycloak (auto-hébergé)',
+    issuerPlaceholder: 'https://sso.entreprise.fr/realms/mon-royaume',
+    defaultScopes: 'openid email profile',
+    hint: 'Client OIDC confidentiel avec Standard Flow activé et PKCE S256.',
+  },
+  authentik: {
+    label: 'Authentik (auto-hébergé)',
+    issuerPlaceholder: 'https://auth.entreprise.fr/application/o/toron/',
+    defaultScopes: 'openid email profile',
+    hint: 'Provider OAuth2/OpenID Connect dans Authentik lié à votre application Toron.',
+  },
+  oidc: {
+    label: 'Fournisseur OIDC générique',
+    issuerPlaceholder: 'https://idp.entreprise.fr',
+    defaultScopes: 'openid email profile',
+    hint: 'Tout fournisseur conforme OpenID Connect 1.0 exposant /.well-known/openid-configuration.',
+  },
+};

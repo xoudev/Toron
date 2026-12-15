@@ -7,7 +7,7 @@ import { useState, useTransition } from 'react';
 
 import { keepValues } from '@/lib/forms';
 
-import { activateFrameworkAction, createCustomFrameworkAction, setFrameworkHiddenAction } from './actions';
+import { activateFrameworkAction, createCustomFrameworkAction, deactivateFrameworkAction, setFrameworkHiddenAction } from './actions';
 
 const SCOPE_KIND_LABEL: Record<string, string> = {
   smsi: 'SMSI',
@@ -153,8 +153,8 @@ export function ActivateFrameworkButton({
       {open ? (
         <Dialog title="Activer sur un périmètre" onClose={() => setOpen(false)}>
           <p>
-            Le référentiel sera suivi sur le périmètre de management choisi. L’activation ne peut pas être
-            annulée pour l’instant : consultez d’abord le référentiel si vous hésitez.
+            Le référentiel sera suivi sur le périmètre de management choisi. L’activation reste réversible
+            à tout moment sans perdre vos contrôles ni vos évaluations.
           </p>
           <label className="field">
             Périmètre
@@ -173,6 +173,49 @@ export function ActivateFrameworkButton({
             </button>
             <button className="btn btn-primary btn-sm" onClick={confirm} disabled={pending || !scopeId}>
               {pending ? 'Activation…' : 'Activer'}
+            </button>
+          </div>
+        </Dialog>
+      ) : null}
+    </>
+  );
+}
+
+export function DeactivateFrameworkButton({ slug, frameworkId, name }: { slug: string; frameworkId: string; name: string }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+
+  function confirm() {
+    setError(null);
+    start(async () => {
+      const res = await deactivateFrameworkAction(slug, { frameworkId });
+      if (res.ok) {
+        setOpen(false);
+        router.refresh();
+      } else {
+        setError(res.error.message);
+      }
+    });
+  }
+
+  return (
+    <>
+      <button type="button" className="btn btn-danger-ghost btn-sm" onClick={() => setOpen(true)}>
+        Désactiver
+      </button>
+      {open ? (
+        <Dialog title="Désactiver ce référentiel ?" onClose={() => setOpen(false)}>
+          <p className="hint">
+            <b>{name}</b> sera retiré de vos périmètres actifs et replacé dans les référentiels disponibles.
+            Vos contrôles, preuves et campagnes déjà enregistrées sont conservés et restent réactivables.
+          </p>
+          {error ? <p className="form-error" role="alert">{error}</p> : null}
+          <div className="dialog-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>Annuler</button>
+            <button type="button" className="btn btn-danger btn-sm" disabled={pending} onClick={confirm}>
+              {pending ? 'Désactivation…' : 'Désactiver'}
             </button>
           </div>
         </Dialog>

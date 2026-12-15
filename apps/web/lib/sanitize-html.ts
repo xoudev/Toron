@@ -6,8 +6,9 @@
 
 const ALLOWED_TAGS = new Set([
   'p', 'br', 'div', 'span', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li',
-  'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'font', 'a', 'blockquote', 'hr',
-  'table', 'thead', 'tbody', 'tr', 'td', 'th',
+  'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'mark', 'sup', 'sub', 'code', 'pre',
+  'font', 'a', 'blockquote', 'hr', 'img', 'label', 'input',
+  'table', 'thead', 'tbody', 'tfoot', 'colgroup', 'col', 'tr', 'td', 'th',
 ]);
 // Balises dont tout le sous-arbre doit être supprimé (jamais remonté en texte).
 const DROP_SUBTREE_TAGS = new Set([
@@ -16,19 +17,27 @@ const DROP_SUBTREE_TAGS = new Set([
 const ATTRS_BY_TAG: Record<string, Set<string>> = {
   a: new Set(['href', 'title', 'name']),
   font: new Set(['color', 'size', 'face']),
-  td: new Set(['colspan', 'rowspan']),
-  th: new Set(['colspan', 'rowspan']),
+  td: new Set(['colspan', 'rowspan', 'colwidth']),
+  th: new Set(['colspan', 'rowspan', 'colwidth']),
+  col: new Set(['span']),
+  img: new Set(['src', 'alt', 'title', 'width', 'height']),
+  ul: new Set(['data-type']),
+  li: new Set(['data-type', 'data-checked']),
+  mark: new Set(['data-color']),
+  input: new Set(['type', 'checked', 'disabled']),
+  div: new Set(['data-page-break']),
 };
 // Balises pouvant porter un id (ancres du sommaire cliquable).
 const ID_ALLOWED_TAGS = new Set(['h1', 'h2', 'h3', 'h4']);
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const SAFE_IMG_SRC = /^(?:https?:\/\/|\/(?!\/)|data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$)/i;
 const ALLOWED_STYLE_PROPS = new Set([
   'color', 'background-color', 'text-align', 'font-weight', 'font-style',
   'text-decoration', 'font-size', 'font-family', 'line-height',
-  'margin', 'margin-left', 'margin-top', 'margin-bottom',
+  'margin', 'margin-left', 'margin-right', 'margin-top', 'margin-bottom',
   'padding', 'padding-left', 'padding-right', 'padding-top', 'padding-bottom',
-  'border', 'border-left', 'border-top', 'border-bottom', 'border-collapse', 'border-radius',
-  'width', 'vertical-align', 'list-style-type',
+  'border', 'border-left', 'border-right', 'border-top', 'border-bottom', 'border-collapse', 'border-radius',
+  'width', 'min-width', 'max-width', 'height', 'vertical-align', 'list-style-type', 'page-break-after',
 ]);
 
 function filterStyle(style: string): string {
@@ -86,6 +95,15 @@ function cleanNode(node: Node): void {
         } else if (!v.startsWith('#')) {
           el.setAttribute('rel', 'noopener noreferrer');
         }
+        return;
+      }
+      if (name === 'src' && tag === 'img') {
+        const v = attr.value.trim();
+        if (!SAFE_IMG_SRC.test(v)) el.removeAttribute('src');
+        return;
+      }
+      if (tag === 'input' && name === 'type' && attr.value.toLowerCase() !== 'checkbox') {
+        el.setAttribute('type', 'checkbox');
         return;
       }
       if (name === 'id') {

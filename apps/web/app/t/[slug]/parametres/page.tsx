@@ -1,6 +1,6 @@
 import { canConfigureOrganisation, canManageMembers, invitationState } from '@toron/core';
 import {
-  countAuditLog, exportedTableNames, getAuditChainHead, getOrganisationProfile, listApiKeys, listAuditLog, listInvitations, listLegalEntities,
+  countAuditLog, exportedTableNames, getAuditChainHead, getOrganisationProfile, getTenantSsoConfig, listApiKeys, listAuditLog, listInvitations, listLegalEntities,
   listScopeDetails, listSites, listTenantMemberDetails, listWebhooks, withTenant,
 } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
@@ -54,14 +54,15 @@ export default async function ParametresPage({
     chainHead: await getAuditChainHead(tx),
     apiKeys: await listApiKeys(tx),
     webhooks: await listWebhooks(tx),
+    ssoConfig: await getTenantSsoConfig(tx),
   }));
 
   const pendingInvitations = data.invitations.filter((i) => invitationState(i, now) === 'en_attente').length;
   const oidc = getOidcConfig();
   const s3 = getS3Config();
   const infra = {
-    oidcEnabled: Boolean(oidc),
-    oidcProviderName: oidc?.providerName ?? null,
+    oidcEnabled: Boolean(data.ssoConfig?.enabled || oidc),
+    oidcProviderName: data.ssoConfig?.enabled ? data.ssoConfig.providerName : oidc?.providerName ?? null,
     s3Enabled: Boolean(s3),
     s3Bucket: s3?.bucket ?? null,
     baseUrl: env().BETTER_AUTH_URL.replace(/\/$/, ''),
@@ -98,6 +99,7 @@ export default async function ParametresPage({
           exportTables={exportedTableNames()}
           apiKeys={data.apiKeys}
           webhooks={data.webhooks}
+          ssoConfig={data.ssoConfig}
           infra={infra}
         />
       </main>

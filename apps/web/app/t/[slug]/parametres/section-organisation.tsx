@@ -7,7 +7,7 @@ import { useState, useTransition } from 'react';
 
 import { keepValues } from '@/lib/forms';
 
-import { deleteEntityAction, deleteSiteAction, saveEntityAction, saveSiteAction, updateOrganisationAction } from './actions';
+import { deleteEntityAction, deleteSiteAction, saveEntityAction, saveSiteAction, updateOrganisationAction, updateOrganisationBrandingAction } from './actions';
 import type { Viewer } from './parametres-client';
 
 export function SectionOrganisation({ slug, viewer, profile, entities, sites }: {
@@ -16,9 +16,163 @@ export function SectionOrganisation({ slug, viewer, profile, entities, sites }: 
   return (
     <>
       <ProfileCard slug={slug} viewer={viewer} profile={profile} />
+      <BrandingCard slug={slug} viewer={viewer} profile={profile} />
       <EntitiesCard slug={slug} viewer={viewer} entities={entities} />
       <SitesCard slug={slug} viewer={viewer} entities={entities} sites={sites} />
     </>
+  );
+}
+
+function BrandingCard({ slug, viewer, profile }: { slug: string; viewer: Viewer; profile: OrganisationProfile }) {
+  const router = useRouter();
+  const [logoDataUrl, setLogoDataUrl] = useState<string | null>(profile.logoDataUrl ?? null);
+  const [brandColor, setBrandColor] = useState<string>(profile.brandColor ?? '#1e293b');
+  const [docFooterText, setDocFooterText] = useState<string>(profile.docFooterText ?? '');
+  const [website, setWebsite] = useState<string>(profile.website ?? '');
+  const [legalMention, setLegalMention] = useState<string>(profile.legalMention ?? '');
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [pending, start] = useTransition();
+
+  function onLogoFile(e: React.ChangeEvent<HTMLInputElement>) {
+    setError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      setError('Format accepté : PNG, JPEG ou WebP uniquement.');
+      return;
+    }
+    if (file.size > 300 * 1024) {
+      setError('Logo trop volumineux (300 Ko maximum).');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setLogoDataUrl(reader.result);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSaved(false);
+    start(async () => {
+      const res = await updateOrganisationBrandingAction(slug, {
+        logoDataUrl,
+        brandColor: /^#[0-9a-fA-F]{6}$/.test(brandColor) ? brandColor : null,
+        docFooterText: docFooterText.trim() || null,
+        website: website.trim() || null,
+        legalMention: legalMention.trim() || null,
+      });
+      if (res.ok) {
+        setSaved(true);
+        router.refresh();
+      } else {
+        setError(res.error.message);
+      }
+    });
+  }
+
+  return (
+    <article className="card settings-card">
+      <div className="settings-card-head">
+        <div>
+          <h2>Identité visuelle &amp; marque (Documents &amp; exports)</h2>
+          <p className="hint">
+            Votre logo d’entreprise et votre couleur remplacent la marque Toron dans le Studio documentaire,
+            les cartouches ISO, les exports Word (.docx) et les exports PDF.
+          </p>
+        </div>
+        <span className={`pill ${logoDataUrl ? 'pill--ok' : 'pill--muted'}`}>
+          {logoDataUrl ? 'Logo actif' : 'Aucun logo'}
+        </span>
+      </div>
+      <form onSubmit={submit} style={{ display: 'grid', gap: 14 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 16 }}>
+          <div
+            style={{
+              width: 180,
+              height: 76,
+              borderRadius: 10,
+              border: '1px solid var(--border)',
+              background: '#ffffff',
+              display: 'grid',
+              placeItems: 'center',
+              padding: 10,
+              overflow: 'hidden',
+            }}
+          >
+            {logoDataUrl ? (
+              <img src={logoDataUrl} alt={`Logo ${profile.name}`} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+            ) : (
+              <span style={{ fontSize: 11.5, color: '#64748b', textAlign: 'center' }}>Aperçu du logo entreprise (sur fond A4)</span>
+            )}
+          </div>
+          {viewer.canConfigure ? (
+            <div style={{ display: 'grid', gap: 8 }}>
+              <div className="row-actions" style={{ justifyContent: 'flex-start' }}>
+                <label className="btn btn-ghost btn-sm" style={{ cursor: 'pointer', margin: 0 }}>
+                  {logoDataUrl ? 'Remplacer le logo' : 'Importer le logo (PNG / JPG / WebP)'}
+                  <input type="file" accept="image/png,image/jpeg,image/webp" onChange={onLogoFile} style={{ display: 'none' }} />
+                </label>
+                {logoDataUrl ? (
+                  <button type="button" className="btn btn-danger-ghost btn-sm" onClick={() => setLogoDataUrl(null)}>
+                    Retirer
+                  </button>
+                ) : null}
+              </div>
+              <span className="ds-muted">Recommandé : PNG transparent horizontal, hauteur ≥ 120 px, 300 Ko max.</span>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="settings-grid">
+          <label className="field">
+            Couleur principale de l’entreprise
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <input
+                type="color"
+                value={/^#[0-9a-fA-F]{6}$/.test(brandColor) ? brandColor : '#1e293b'}
+                onChange={(e) => setBrandColor(e.target.value)}
+                disabled={!viewer.canConfigure}
+                style={{ width: 44, height: 36, padding: 2, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface-2)' }}
+              />
+              <input
+                value={brandColor}
+                onChange={(e) => setBrandColor(e.target.value)}
+                placeholder="#1e293b"
+                maxLength={7}
+                disabled={!viewer.canConfigure}
+                style={{ fontFamily: 'var(--font-mono)', flex: 1 }}
+              />
+            </div>
+          </label>
+          <label className="field">
+            Site web (facultatif)
+            <input value={website} onChange={(e) => setWebsite(e.target.value)} maxLength={240} placeholder="https://www.mon-entreprise.fr" disabled={!viewer.canConfigure} />
+          </label>
+          <label className="field">
+            Pied de page par défaut des documents
+            <input value={docFooterText} onChange={(e) => setDocFooterText(e.target.value)} maxLength={240} placeholder="Ex. Propriété exclusive de Meridiane Logistics — reproduction interdite" disabled={!viewer.canConfigure} />
+          </label>
+          <label className="field">
+            Mention légale / en-tête corporate (facultatif)
+            <input value={legalMention} onChange={(e) => setLegalMention(e.target.value)} maxLength={320} placeholder="Ex. SAS au capital de 500 000 € · RCS Lyon" disabled={!viewer.canConfigure} />
+          </label>
+        </div>
+
+        {error ? <p className="form-error" role="alert">{error}</p> : null}
+        {viewer.canConfigure ? (
+          <div className="settings-actions">
+            {saved ? <span className="status" role="status">Identité visuelle enregistrée.</span> : null}
+            <button className="btn btn-primary btn-sm" type="submit" disabled={pending}>
+              {pending ? 'Enregistrement…' : 'Enregistrer la marque'}
+            </button>
+          </div>
+        ) : null}
+      </form>
+    </article>
   );
 }
 

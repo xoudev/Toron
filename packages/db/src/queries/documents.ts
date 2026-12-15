@@ -1,5 +1,10 @@
+import { createHash } from 'node:crypto';
+
 import {
+  normalizeDocumentStyle,
   reviewOverdue,
+  type DocumentClassification,
+  type DocumentStyleConfig,
   type DocumentType,
   type DocumentVersionStatus,
 } from '@toron/core';
@@ -8,10 +13,9 @@ import { and, eq, sql } from 'drizzle-orm';
 import * as schema from '../schema/index.ts';
 import type { TenantTx } from '../tenant.ts';
 
-// ── Couche d'accès de la gestion documentaire (module 5.6, MVP light) ──
-// RLS active. RM §5.6 : une version publiée est immuable (garantie par un
-// trigger en base) — on n'expose donc que « ajouter une version » et
-// « publier un brouillon ».
+// ── Couche d'accès de la gestion documentaire (module 5.6 + Studio) ─────
+// RLS active. Une version PUBLIÉE est immuable (trigger PostgreSQL) : toute
+// modification produit une nouvelle version traçable (changeNote + SHA-256).
 
 export interface CreateDocumentInput {
   tenantId: string;
@@ -21,6 +25,9 @@ export interface CreateDocumentInput {
   processId?: string | null;
   ownerUserId?: string | null;
   reviewDue?: string | null;
+  classification?: DocumentClassification;
+  allowedUserIds?: string[];
+  styleConfig?: Partial<DocumentStyleConfig>;
 }
 
 export async function createDocument(tx: TenantTx, input: CreateDocumentInput): Promise<string> {
@@ -34,6 +41,9 @@ export async function createDocument(tx: TenantTx, input: CreateDocumentInput): 
       processId: input.processId ?? null,
       ownerUserId: input.ownerUserId ?? null,
       reviewDue: input.reviewDue ?? null,
+      classification: input.classification ?? 'interne',
+      allowedUserIds: input.allowedUserIds ?? [],
+      styleConfig: input.styleConfig ?? {},
     })
     .returning({ id: schema.documents.id });
   return row!.id;
@@ -54,35 +64,132 @@ export interface UpdateDocumentInput {
   title: string;
   ownerUserId: string | null;
   reviewDue: string | null;
+  classification?: DocumentClassification;
+  allowedUserIds?: string[];
 }
 
-/**
- * Met à jour l'en-tête d'un document : intitulé, propriétaire, date de revue
- * (reporter la date solde une revue échue). Les versions ne sont pas
- * touchées. Renvoie le nombre de lignes affectées (0 si introuvable).
- */
 export async function updateDocument(tx: TenantTx, input: UpdateDocumentInput): Promise<number> {
+  const patch: Record<string, unknown> = {
+    title: input.title,
+    ownerUserId: input.ownerUserId,
+    reviewDue: input.reviewDue,
+  };
+  if (input.classification !== undefined) patch.classification = input.classification;
+  if (input.allowedUserIds !== undefined) patch.allowedUserIds = input.allowedUserIds;
   const u = await tx
     .update(schema.documents)
-    .set({ title: input.title, ownerUserId: input.ownerUserId, reviewDue: input.reviewDue })
+    .set(patch)
     .where(eq(schema.documents.id, input.documentId))
     .returning({ id: schema.documents.id });
   return u.length;
+}
+
+export async function updateDocumentStyle(
+  tx: TenantTx,
+  documentId: string,
+  styleConfig: DocumentStyleConfig,
+): Promise<number> {
+  const u = await tx
+    .update(schema.documents)
+    .set({ styleConfig })
+    .where(eq(schema.documents.id, documentId))
+    .returning({ id: schema.documents.id });
+  return u.length;
+}
+
+export async function setDocumentArchived(
+  tx: TenantTx,
+  documentId: string,
+  archived: boolean,
+): Promise<number> {
+  const u = await tx
+    .update(schema.documents)
+    .set({ archivedAt: archived ? new Date() : null })
+    .where(eq(schema.documents.id, documentId))
+    .returning({ id: schema.documents.id });
+  return u.length;
+}
+
+export async function deleteDocument(tx: TenantTx, documentId: string): Promise<number> {
+  const d = await tx
+    .delete(schema.documents)
+    .where(eq(schema.documents.id, documentId))
+    .returning({ id: schema.documents.id });
+  return d.length;
 }
 
 export interface DocumentRef {
   title: string;
   ownerUserId: string | null;
   reviewDue: string | null;
+  classification: DocumentClassification;
+  allowedUserIds: string[];
+  archivedAt: Date | null;
 }
 
-/** En-tête actuel d'un document (état « avant » du journal), ou null. */
+/** En-tête & métadonnées d'accès d'un document, ou null. */
 export async function getDocumentRef(tx: TenantTx, documentId: string): Promise<DocumentRef | null> {
   const [row] = await tx
-    .select({ title: schema.documents.title, ownerUserId: schema.documents.ownerUserId, reviewDue: schema.documents.reviewDue })
+    .select({
+      title: schema.documents.title,
+      ownerUserId: schema.documents.ownerUserId,
+      reviewDue: schema.documents.reviewDue,
+      classification: schema.documents.classification,
+      allowedUserIds: schema.documents.allowedUserIds,
+      archivedAt: schema.documents.archivedAt,
+    })
     .from(schema.documents)
     .where(eq(schema.documents.id, documentId));
-  return row ?? null;
+  if (!row) return null;
+  return {
+    title: row.title,
+    ownerUserId: row.ownerUserId,
+    reviewDue: row.reviewDue,
+    classification: (row.classification as DocumentClassification) ?? 'interne',
+    allowedUserIds: row.allowedUserIds ?? [],
+    archivedAt: row.archivedAt ?? null,
+  };
+}
+
+export interface DocumentAccessByVersion extends DocumentRef {
+  documentId: string;
+  type: DocumentType;
+}
+
+/** Métadonnées d'accès du document parent d'une version (contrôle RBAC réel). */
+export async function getDocumentAccessByVersion(
+  tx: TenantTx,
+  versionId: string,
+): Promise<DocumentAccessByVersion | null> {
+  const rows = await tx.execute(sql`
+    SELECT d.id AS document_id, d.type, d.title, d.owner_user_id, d.review_due::text AS review_due,
+           d.classification, d.allowed_user_ids, d.archived_at
+    FROM document_versions v
+    JOIN documents d ON d.id = v.document_id
+    WHERE v.id = ${versionId}
+    LIMIT 1
+  `);
+  const r = (rows as unknown as {
+    document_id: string;
+    type: DocumentType;
+    title: string;
+    owner_user_id: string | null;
+    review_due: string | null;
+    classification: DocumentClassification;
+    allowed_user_ids: string[] | null;
+    archived_at: string | null;
+  }[])[0];
+  if (!r) return null;
+  return {
+    documentId: r.document_id,
+    type: r.type,
+    title: r.title,
+    ownerUserId: r.owner_user_id,
+    reviewDue: r.review_due,
+    classification: r.classification ?? 'interne',
+    allowedUserIds: r.allowed_user_ids ?? [],
+    archivedAt: r.archived_at ? new Date(r.archived_at) : null,
+  };
 }
 
 export interface AddVersionInput {
@@ -93,11 +200,17 @@ export interface AddVersionInput {
   content?: Buffer | null;
   /** Contenu rédigé dans l'éditeur intégré (alternative à l'upload). */
   body?: string | null;
+  changeNote?: string | null;
+  styleConfig?: Partial<DocumentStyleConfig> | null;
   createdBy: string;
 }
 
-/** Ajoute une version en brouillon. Renvoie son id. */
+/** Ajoute une version en brouillon avec empreinte SHA-256 du contenu. Renvoie son id. */
 export async function addVersion(tx: TenantTx, input: AddVersionInput): Promise<string> {
+  const hashSource = input.body ?? (input.content ? input.content : null);
+  const bodySha256 = hashSource
+    ? createHash('sha256').update(hashSource).digest('hex')
+    : null;
   const [row] = await tx
     .insert(schema.documentVersions)
     .values({
@@ -107,14 +220,15 @@ export async function addVersion(tx: TenantTx, input: AddVersionInput): Promise<
       fileName: input.fileName ?? null,
       content: input.content ?? null,
       body: input.body ?? null,
+      changeNote: input.changeNote ?? null,
+      styleConfig: input.styleConfig ?? {},
+      bodySha256,
       createdBy: input.createdBy,
     })
     .returning({ id: schema.documentVersions.id });
   return row!.id;
 }
 
-/** Contenu rédigé (éditeur intégré) d'une version, ou null. */
-/** Options de lecture : un lecteur ne voit que les versions publiées. */
 export interface VersionReadOptions {
   publishedOnly?: boolean;
 }
@@ -128,9 +242,79 @@ export async function getVersionBody(tx: TenantTx, versionId: string, opts: Vers
   return row.body ?? null;
 }
 
-/**
- * Soumet un brouillon pour approbation (brouillon -> en_revue, ISO 27001 §7.5).
- */
+export interface DocumentVersionSnapshot {
+  id: string;
+  documentId: string;
+  semver: string;
+  status: DocumentVersionStatus;
+  body: string | null;
+  changeNote: string | null;
+  styleConfig: DocumentStyleConfig;
+  bodySha256: string | null;
+  createdByName: string | null;
+  approvedByName: string | null;
+  approvalComment: string | null;
+  createdAt: Date;
+  publishedAt: Date | null;
+}
+
+/** Instantané complet d'une version (aperçu historique, diff, restauration, exports). */
+export async function getVersionSnapshot(
+  tx: TenantTx,
+  versionId: string,
+  opts: VersionReadOptions = {},
+  tenantBrandColor?: string | null,
+): Promise<DocumentVersionSnapshot | null> {
+  const rows = await tx.execute(sql`
+    SELECT v.id, v.document_id, v.semver, v.status, v.body, v.change_note,
+           v.style_config, d.style_config AS doc_style_config, v.body_sha256,
+           u.name AS created_by_name, au.name AS approved_by_name, v.approval_comment,
+           v.created_at::text AS created_at, v.published_at::text AS published_at
+    FROM document_versions v
+    JOIN documents d ON d.id = v.document_id
+    LEFT JOIN users u ON u.id = v.created_by
+    LEFT JOIN users au ON au.id = v.approved_by
+    WHERE v.id = ${versionId}
+      ${opts.publishedOnly ? sql`AND v.status = 'publie'` : sql``}
+    LIMIT 1
+  `);
+  const r = (rows as unknown as {
+    id: string;
+    document_id: string;
+    semver: string;
+    status: DocumentVersionStatus;
+    body: string | null;
+    change_note: string | null;
+    style_config: unknown;
+    doc_style_config: unknown;
+    body_sha256: string | null;
+    created_by_name: string | null;
+    approved_by_name: string | null;
+    approval_comment: string | null;
+    created_at: string;
+    published_at: string | null;
+  }[])[0];
+  if (!r) return null;
+  const rawStyle = r.style_config && typeof r.style_config === 'object' && Object.keys(r.style_config as object).length > 0
+    ? r.style_config
+    : r.doc_style_config;
+  return {
+    id: r.id,
+    documentId: r.document_id,
+    semver: r.semver,
+    status: r.status,
+    body: r.body,
+    changeNote: r.change_note,
+    styleConfig: normalizeDocumentStyle(rawStyle, tenantBrandColor),
+    bodySha256: r.body_sha256,
+    createdByName: r.created_by_name,
+    approvedByName: r.approved_by_name,
+    approvalComment: r.approval_comment,
+    createdAt: new Date(r.created_at),
+    publishedAt: r.published_at ? new Date(r.published_at) : null,
+  };
+}
+
 export async function submitVersionForReview(tx: TenantTx, versionId: string, submittedBy: string): Promise<number> {
   const updated = await tx
     .update(schema.documentVersions)
@@ -140,9 +324,6 @@ export async function submitVersionForReview(tx: TenantTx, versionId: string, su
   return updated.length;
 }
 
-/**
- * Renvoie une version « en_revue » en brouillon avec commentaire de révision.
- */
 export async function returnVersionToDraft(
   tx: TenantTx,
   versionId: string,
@@ -156,11 +337,6 @@ export async function returnVersionToDraft(
   return updated.length;
 }
 
-/**
- * Publie une version en brouillon ou en approbation (brouillon|en_revue -> publié).
- * Enregistre l'approbateur et son éventuel commentaire. Ne touche jamais une
- * version déjà publiée (le trigger `document_versions_freeze` la protège).
- */
 export async function publishVersion(
   tx: TenantTx,
   versionId: string,
@@ -190,6 +366,10 @@ export interface DocumentSummary {
   id: string;
   type: DocumentType;
   title: string;
+  classification: DocumentClassification;
+  allowedUserIds: string[];
+  styleConfig: DocumentStyleConfig;
+  archivedAt: Date | null;
   scopeName: string | null;
   processId: string | null;
   processName: string | null;
@@ -202,11 +382,9 @@ export interface DocumentSummary {
   latestSemver: string | null;
   latestStatus: DocumentVersionStatus | null;
   requirementCount: number;
-  /** Lecture obligatoire par tous les membres (accusé par version publiée). */
   acknowledgementRequired: boolean;
   publishedVersionId: string | null;
   publishedSemver: string | null;
-  /** Accusés reçus sur la version publiée courante. */
   ackCount: number;
   memberCount: number;
 }
@@ -215,6 +393,10 @@ interface RawDocument {
   id: string;
   type: DocumentType;
   title: string;
+  classification: DocumentClassification;
+  allowed_user_ids: string[] | null;
+  style_config: unknown;
+  archived_at: string | null;
   scope_name: string | null;
   process_id: string | null;
   process_name: string | null;
@@ -233,11 +415,16 @@ interface RawDocument {
   member_count: number | string;
 }
 
-/** Liste les documents du tenant avec leur dernière version et l'alerte de revue. */
-export async function listDocuments(tx: TenantTx): Promise<DocumentSummary[]> {
+/** Liste les documents du tenant avec classification, style, dernière version et alerte de revue. */
+export async function listDocuments(
+  tx: TenantTx,
+  opts: { includeArchived?: boolean; tenantBrandColor?: string | null } = {},
+): Promise<DocumentSummary[]> {
   const rows = await tx.execute(sql`
     SELECT
-      d.id, d.type, d.title, s.name AS scope_name, d.owner_user_id, o.name AS owner_name,
+      d.id, d.type, d.title, d.classification, d.allowed_user_ids, d.style_config,
+      d.archived_at::text AS archived_at,
+      s.name AS scope_name, d.owner_user_id, o.name AS owner_name,
       d.process_id, p.name AS process_name,
       d.review_due::text AS review_due,
       (SELECT count(*) FROM document_versions v WHERE v.document_id = d.id) AS version_count,
@@ -258,13 +445,18 @@ export async function listDocuments(tx: TenantTx): Promise<DocumentSummary[]> {
       SELECT id, semver FROM document_versions v
       WHERE v.document_id = d.id AND v.status = 'publie' ORDER BY v.published_at DESC NULLS LAST, v.created_at DESC LIMIT 1
     ) pv ON true
-    ORDER BY d.type, d.title
+    ${opts.includeArchived ? sql`` : sql`WHERE d.archived_at IS NULL`}
+    ORDER BY d.archived_at NULLS FIRST, d.type, d.title
   `);
   const now = new Date();
   return (rows as unknown as RawDocument[]).map((r) => ({
     id: r.id,
     type: r.type,
     title: r.title,
+    classification: r.classification ?? 'interne',
+    allowedUserIds: r.allowed_user_ids ?? [],
+    styleConfig: normalizeDocumentStyle(r.style_config, opts.tenantBrandColor),
+    archivedAt: r.archived_at ? new Date(r.archived_at) : null,
     scopeName: r.scope_name,
     processId: r.process_id,
     processName: r.process_name,
@@ -292,11 +484,14 @@ export interface DocumentVersionRow {
   fileName: string | null;
   hasContent: boolean;
   hasBody: boolean;
+  changeNote: string | null;
+  bodySha256: string | null;
   createdByName: string | null;
   submittedByName: string | null;
   approvedByName: string | null;
   approvalComment: string | null;
   createdAt: Date;
+  publishedAt: Date | null;
 }
 
 /** Versions d'un document (la plus récente d'abord). */
@@ -304,11 +499,13 @@ export async function listVersions(tx: TenantTx, documentId: string, opts: Versi
   const rows = await tx.execute(sql`
     SELECT v.id, v.semver, v.status, v.file_name, (v.content IS NOT NULL) AS has_content,
            (v.body IS NOT NULL) AS has_body,
+           v.change_note, v.body_sha256,
            u.name AS created_by_name,
            su.name AS submitted_by_name,
            au.name AS approved_by_name,
            v.approval_comment,
-           v.created_at::text AS created_at
+           v.created_at::text AS created_at,
+           v.published_at::text AS published_at
     FROM document_versions v
     LEFT JOIN users u ON u.id = v.created_by
     LEFT JOIN users su ON su.id = v.submitted_by
@@ -325,11 +522,14 @@ export async function listVersions(tx: TenantTx, documentId: string, opts: Versi
       file_name: string | null;
       has_content: boolean;
       has_body: boolean;
+      change_note: string | null;
+      body_sha256: string | null;
       created_by_name: string | null;
       submitted_by_name: string | null;
       approved_by_name: string | null;
       approval_comment: string | null;
       created_at: string;
+      published_at: string | null;
     }[]
   ).map((r) => ({
     id: r.id,
@@ -338,15 +538,17 @@ export async function listVersions(tx: TenantTx, documentId: string, opts: Versi
     fileName: r.file_name,
     hasContent: r.has_content,
     hasBody: r.has_body,
+    changeNote: r.change_note,
+    bodySha256: r.body_sha256,
     createdByName: r.created_by_name,
     submittedByName: r.submitted_by_name,
     approvedByName: r.approved_by_name,
     approvalComment: r.approval_comment,
     createdAt: new Date(r.created_at),
+    publishedAt: r.published_at ? new Date(r.published_at) : null,
   }));
 }
 
-/** Dernier semver d'un document (pour proposer le prochain), ou null. */
 export async function latestSemver(tx: TenantTx, documentId: string): Promise<string | null> {
   const rows = await tx.execute(sql`
     SELECT semver FROM document_versions WHERE document_id = ${documentId}
@@ -361,7 +563,6 @@ export interface VersionContent {
   fileName: string | null;
 }
 
-/** Contenu binaire d'une version (téléchargement), scopé au tenant. */
 export async function getVersionContent(
   tx: TenantTx,
   versionId: string,
@@ -375,7 +576,6 @@ export async function getVersionContent(
   return { content: row.content, fileName: row.fileName };
 }
 
-// ── Exigences couvertes (RM §5.6 : apparaissent dans la SoA) ────────────
 export async function linkRequirement(
   tx: TenantTx,
   input: { tenantId: string; documentId: string; requirementId: string },
@@ -423,7 +623,6 @@ export interface CoveringDocument {
   latestStatus: DocumentVersionStatus | null;
 }
 
-/** Documents couvrant une exigence (alimente la SoA, RM §5.6). */
 export async function listDocumentsCoveringRequirement(
   tx: TenantTx,
   requirementId: string,
@@ -435,6 +634,7 @@ export async function listDocumentsCoveringRequirement(
     FROM document_requirements dr
     JOIN documents d ON d.id = dr.document_id
     WHERE dr.requirement_id = ${requirementId}
+      AND d.archived_at IS NULL
     ORDER BY d.title
   `);
   return (

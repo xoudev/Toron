@@ -3,12 +3,18 @@
 import {
   API_KEY_SCOPES,
   API_KEY_SCOPE_LABEL,
+  MEMBERSHIP_ROLES,
+  MEMBERSHIP_ROLE_LABEL,
+  SSO_PRESET_META,
+  SSO_PROVIDER_PRESETS,
   WEBHOOK_EVENTS,
   WEBHOOK_EVENT_LABEL,
   type ApiKeyScope,
+  type MembershipRole,
+  type SsoProviderPreset,
   type WebhookEvent,
 } from '@toron/core';
-import type { ApiKeyRow, WebhookRow } from '@toron/db';
+import type { ApiKeyRow, TenantSsoConfigRow, WebhookRow } from '@toron/db';
 import { useState, useTransition } from 'react';
 
 import { copyToClipboard } from '@/lib/clipboard';
@@ -16,8 +22,11 @@ import { copyToClipboard } from '@/lib/clipboard';
 import {
   createApiKeyAction,
   createWebhookAction,
+  deleteTenantSsoAction,
   deleteWebhookAction,
   revokeApiKeyAction,
+  saveTenantSsoAction,
+  testTenantSsoAction,
   testWebhookAction,
   toggleWebhookAction,
 } from './integrations-actions';
@@ -36,12 +45,14 @@ export function SectionIntegrations({
   viewer,
   apiKeys,
   webhooks,
+  ssoConfig,
   infra,
 }: {
   slug: string;
   viewer: Viewer;
   apiKeys: ApiKeyRow[];
   webhooks: WebhookRow[];
+  ssoConfig: TenantSsoConfigRow | null;
   infra: InfraIntegrationsStatus;
 }) {
   const [newKey, setNewKey] = useState<{ plaintext: string; name: string } | null>(null);
@@ -49,6 +60,8 @@ export function SectionIntegrations({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [ssoPreset, setSsoPreset] = useState<SsoProviderPreset>(ssoConfig?.providerPreset ?? 'entra');
+  const [ssoIssuer, setSsoIssuer] = useState(ssoConfig?.issuerUrl ?? '');
   const [pending, startTransition] = useTransition();
 
   function onCreateKey(e: React.FormEvent<HTMLFormElement>) {
@@ -380,39 +393,205 @@ curl -X POST -H "Authorization: Bearer trn_live_VOTRE_CLE" -H "Content-Type: app
         ) : null}
       </article>
 
-      {/* 3. SSO OIDC & Stockage objet S3 / MinIO */}
-      <div className="infra-grid">
-        <article className="card infra-card">
-          <div className="infra-card-head">
-            <strong>SSO d’entreprise (OIDC)</strong>
-            <span className={`pill ${infra.oidcEnabled ? 'pill--ok' : 'pill--muted'}`}>
-              {infra.oidcEnabled ? `Actif · ${infra.oidcProviderName}` : 'Non configuré'}
-            </span>
+      {/* 3. SSO d'entreprise (OIDC configurable par organisation) */}
+      <article className="card settings-card">
+        <div className="settings-card-head">
+          <div>
+            <h2>SSO d’entreprise (OpenID Connect / PKCE S256)</h2>
+            <p className="hint">
+              Connectez directement Microsoft Entra ID, Google Workspace, Okta, Keycloak ou Authentik. Le secret client est
+              chiffré AES-256-GCM en base, les jetons ID sont vérifiés par JWKS et le provisionnement JIT est optionnel.
+            </p>
           </div>
-          <p className="hint" style={{ margin: 0 }}>
-            Compatible Microsoft Entra ID, Keycloak, Okta, Authentik et Google Workspace. Renseignez{' '}
-            <code className="ds-mono">OIDC_ISSUER_URL</code>, <code className="ds-mono">OIDC_CLIENT_ID</code> et{' '}
-            <code className="ds-mono">OIDC_CLIENT_SECRET</code> dans <code className="ds-mono">infra/.env.selfhost</code>.
-          </p>
-          <p className="hint" style={{ margin: 0 }}>
-            URL de redirection : <code className="ds-mono">{infra.baseUrl}/api/auth/sso/callback</code>
-          </p>
-        </article>
+          <span className={`pill ${ssoConfig?.enabled ? 'pill--ok' : infra.oidcEnabled ? 'pill--ok' : 'pill--muted'}`}>
+            {ssoConfig?.enabled ? `Actif · ${ssoConfig.providerName}` : infra.oidcEnabled ? `Global · ${infra.oidcProviderName}` : 'Non configuré'}
+          </span>
+        </div>
 
-        <article className="card infra-card">
-          <div className="infra-card-head">
-            <strong>Stockage objet S3 / MinIO</strong>
-            <span className={`pill ${infra.s3Enabled ? 'pill--ok' : 'pill--muted'}`}>
-              {infra.s3Enabled ? `S3 · ${infra.s3Bucket}` : 'PostgreSQL intégré'}
-            </span>
+        <div className="secret-reveal">
+          <span className="ds-muted" style={{ fontSize: 12 }}>URI de redirection OAuth 2.0 / OIDC à copier dans votre IdP :</span>
+          <div className="secret-reveal-row">
+            <code>{infra.baseUrl}/api/auth/sso/callback</code>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => copy('sso-cb', `${infra.baseUrl}/api/auth/sso/callback`)}>
+              {copiedId === 'sso-cb' ? 'Copié' : 'Copier l’URI'}
+            </button>
           </div>
-          <p className="hint" style={{ margin: 0 }}>
-            Pour externaliser de gros volumes de preuves sur MinIO, AWS S3, Scaleway ou OVH, définissez{' '}
-            <code className="ds-mono">S3_ENDPOINT</code>, <code className="ds-mono">S3_BUCKET</code>,{' '}
-            <code className="ds-mono">S3_ACCESS_KEY_ID</code> et <code className="ds-mono">S3_SECRET_ACCESS_KEY</code>.
-          </p>
-        </article>
-      </div>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setError(null);
+            setFeedback(null);
+            const fd = new FormData(e.currentTarget);
+            startTransition(async () => {
+              const res = await saveTenantSsoAction(slug, fd);
+              if (res.ok) setFeedback(res.message);
+              else setError(res.message);
+            });
+          }}
+          style={{ display: 'grid', gap: 14 }}
+        >
+          <div className="settings-grid">
+            <label className="field">
+              Fournisseur d’identité
+              <select
+                name="providerPreset"
+                value={ssoPreset}
+                disabled={!viewer.canConfigure}
+                onChange={(e) => setSsoPreset(e.target.value as SsoProviderPreset)}
+              >
+                {SSO_PROVIDER_PRESETS.map((p) => (
+                  <option key={p} value={p}>{SSO_PRESET_META[p].label}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              Libellé affiché sur la page de connexion *
+              <input
+                name="providerName"
+                defaultValue={ssoConfig?.providerName ?? SSO_PRESET_META[ssoPreset].label}
+                required
+                disabled={!viewer.canConfigure}
+                placeholder="Ex. SSO Meridiane (Entra ID)"
+              />
+            </label>
+            <label className="field">
+              URL d’émetteur OIDC (Issuer URL) *
+              <input
+                name="issuerUrl"
+                value={ssoIssuer}
+                onChange={(e) => setSsoIssuer(e.target.value)}
+                required
+                disabled={!viewer.canConfigure}
+                placeholder={SSO_PRESET_META[ssoPreset].issuerPlaceholder}
+              />
+            </label>
+            <label className="field">
+              Client ID *
+              <input
+                name="clientId"
+                defaultValue={ssoConfig?.clientId ?? ''}
+                required
+                disabled={!viewer.canConfigure}
+                placeholder="Ex. 4f8c9a12-..."
+              />
+            </label>
+            <label className="field">
+              Client Secret {ssoConfig?.hasClientSecret ? '(déjà enregistré — laisser vide pour conserver)' : '*'}
+              <input
+                name="clientSecret"
+                type="password"
+                autoComplete="new-password"
+                required={!ssoConfig?.hasClientSecret}
+                disabled={!viewer.canConfigure}
+                placeholder={ssoConfig?.hasClientSecret ? '••••••••••••••••' : 'Secret client OIDC'}
+              />
+            </label>
+            <label className="field">
+              Domaines e-mail associés (séparés par virgule)
+              <input
+                name="emailDomains"
+                defaultValue={ssoConfig?.emailDomains.join(', ') ?? ''}
+                disabled={!viewer.canConfigure}
+                placeholder="Ex. mon-entreprise.fr, filiale.com"
+              />
+            </label>
+            <label className="field">
+              Scopes OIDC
+              <input
+                name="scopes"
+                defaultValue={ssoConfig?.scopes ?? 'openid email profile'}
+                disabled={!viewer.canConfigure}
+              />
+            </label>
+            <label className="field">
+              Rôle par défaut (si provisionnement JIT)
+              <select name="defaultRole" defaultValue={ssoConfig?.defaultRole ?? 'lecteur'} disabled={!viewer.canConfigure}>
+                {MEMBERSHIP_ROLES.filter((r) => r !== 'owner').map((r: MembershipRole) => (
+                  <option key={r} value={r}>{MEMBERSHIP_ROLE_LABEL[r]}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <p className="hint" style={{ margin: 0 }}>{SSO_PRESET_META[ssoPreset].hint}</p>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18 }}>
+            <label className="ent-inline-check" style={{ minHeight: 30 }}>
+              <input type="checkbox" name="enabled" defaultChecked={ssoConfig?.enabled ?? false} disabled={!viewer.canConfigure} />
+              <span>Activer le SSO OIDC pour cette organisation</span>
+            </label>
+            <label className="ent-inline-check" style={{ minHeight: 30 }}>
+              <input type="checkbox" name="jitProvisioning" defaultChecked={ssoConfig?.jitProvisioning ?? false} disabled={!viewer.canConfigure} />
+              <span>Création automatique des comptes à la première connexion (JIT)</span>
+            </label>
+          </div>
+
+          {ssoConfig?.lastTestedAt ? (
+            <p className="ds-muted" style={{ margin: 0 }}>
+              Dernier test de découverte OIDC : {ssoConfig.lastTestOk ? 'Succès' : 'Échec'} ({new Date(ssoConfig.lastTestedAt).toLocaleString('fr-FR')}).
+            </p>
+          ) : null}
+
+          {viewer.canConfigure ? (
+            <div className="settings-actions" style={{ justifyContent: 'flex-start', flexWrap: 'wrap', gap: 10 }}>
+              <button type="submit" className="btn btn-primary btn-sm" disabled={pending}>
+                {pending ? 'Enregistrement…' : 'Enregistrer le SSO'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={pending || !ssoIssuer.trim()}
+                onClick={() => {
+                  setError(null);
+                  setFeedback(null);
+                  startTransition(async () => {
+                    const res = await testTenantSsoAction(slug, ssoIssuer);
+                    if (res.ok) setFeedback(res.message);
+                    else setError(res.message);
+                  });
+                }}
+              >
+                Tester la connexion OIDC
+              </button>
+              {ssoConfig ? (
+                <button
+                  type="button"
+                  className="btn btn-danger-ghost btn-sm"
+                  disabled={pending}
+                  onClick={() => {
+                    setError(null);
+                    setFeedback(null);
+                    startTransition(async () => {
+                      const res = await deleteTenantSsoAction(slug);
+                      if (res.ok) setFeedback('Configuration SSO supprimée.');
+                      else setError(res.message);
+                    });
+                  }}
+                >
+                  Supprimer le SSO
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </form>
+      </article>
+
+      {/* 4. Stockage objet S3 / MinIO */}
+      <article className="card infra-card">
+        <div className="infra-card-head">
+          <strong>Stockage objet S3 / MinIO</strong>
+          <span className={`pill ${infra.s3Enabled ? 'pill--ok' : 'pill--muted'}`}>
+            {infra.s3Enabled ? `S3 · ${infra.s3Bucket}` : 'PostgreSQL intégré'}
+          </span>
+        </div>
+        <p className="hint" style={{ margin: 0 }}>
+          Pour externaliser de gros volumes de preuves sur MinIO, AWS S3, Scaleway ou OVH, définissez{' '}
+          <code className="ds-mono">S3_ENDPOINT</code>, <code className="ds-mono">S3_BUCKET</code>,{' '}
+          <code className="ds-mono">S3_ACCESS_KEY_ID</code> et <code className="ds-mono">S3_SECRET_ACCESS_KEY</code>.
+        </p>
+      </article>
     </>
   );
 }

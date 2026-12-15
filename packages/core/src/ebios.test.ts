@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { deriveScenarioLikelihood, likelihoodValue, scenarioRiskRating, scenarioStatus, EBIOS_WORKSHOPS } from './ebios.ts';
+import {
+  EBIOS_WORKSHOPS,
+  computeStakeholderThreat,
+  deriveScenarioLikelihood,
+  likelihoodValue,
+  normalizeEbiosWorkspace,
+  scenarioRiskRating,
+  scenarioStatus,
+} from './ebios.ts';
 
 describe('ateliers EBIOS RM', () => {
   it('expose les cinq ateliers dans l’ordre', () => {
@@ -42,5 +50,26 @@ describe('statut et cotation du scénario', () => {
   it('la gravité est celle choisie par l’utilisateur, sans valeur imposée', () => {
     expect(scenarioRiskRating('v2', 1)).toEqual({ g: 1, v: 2 });
     expect(scenarioRiskRating('v2', 2).g).toBe(2);
+  });
+});
+
+describe('ateliers 1-3 EBIOS RM (workspace & menace partie prenante ANSSI)', () => {
+  it('calcule (Dépendance × Pénétration) / (Maturité × Confiance)', () => {
+    const high = computeStakeholderThreat({ dependency: 4, penetration: 3, maturity: 2, trust: 2 });
+    expect(high.exposure).toBe(12);
+    expect(high.reliability).toBe(4);
+    expect(high.threat).toBe(3);
+    expect(high.critical).toBe(true);
+
+    const low = computeStakeholderThreat({ dependency: 2, penetration: 2, maturity: 3, trust: 3 });
+    expect(low.threat).toBeLessThan(1);
+    expect(low.critical).toBe(false);
+  });
+
+  it('normalise un workspace vide ou partiel sans perte', () => {
+    const ws = normalizeEbiosWorkspace({ missions: 'Logistique' });
+    expect(ws.missions).toBe('Logistique');
+    expect(ws.businessValues).toEqual([]);
+    expect(ws.srOvCouples).toEqual([]);
   });
 });

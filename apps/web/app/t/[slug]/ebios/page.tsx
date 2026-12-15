@@ -1,5 +1,5 @@
 import { canManageControls, defaultRiskScale } from '@toron/core';
-import { getActiveScale, listScopes, listStudies, withTenant } from '@toron/db';
+import { getActiveScale, listAssets, listScopes, listStudies, withTenant } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
@@ -22,11 +22,10 @@ export default async function EbiosPage({ params }: { params: Promise<{ slug: st
   if (!(await getOrganisationOverview(ctx.tenantId)).enabled('ebios')) return <ModuleDisabled slug={slug} module="ebios" role={ctx.role} />;
   const canManage = canManageControls(ctx.role);
 
-  const { studies, scopes, scale } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
+  const { studies, scopes, assets, scale } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
     studies: await listStudies(tx),
     scopes: await listScopes(tx),
-    // Libellés de gravité proposés à l'atelier 5 (échelle par défaut tant
-    // qu'aucune n'est posée : la génération du risque la pose à l'identique).
+    assets: (await listAssets(tx)).map((a) => ({ id: a.id, name: a.name, category: a.category })),
     scale: (await getActiveScale(tx))?.scale ?? defaultRiskScale(),
   }));
 
@@ -35,21 +34,26 @@ export default async function EbiosPage({ params }: { params: Promise<{ slug: st
       <Topbar
         crumbRoot="Risques"
         crumbCurrent="Ateliers EBIOS RM"
-        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>MÉTHODE ANSSI</span><ThemeToggle /></>}
+        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>MÉTHODE ANSSI · 5 ATELIERS</span><ThemeToggle /></>}
       />
       <main className="app-page">
         <div className="page-head">
           <div>
             <h1>Ateliers EBIOS RM</h1>
             <p className="sub">
-              Cinq ateliers guidés (méthode ANSSI). L’atelier 4 construit chaque scénario
-              opérationnel en kill chain « Connaître → Rentrer → Trouver → Exploiter » — la
-              vraisemblance se dérive des phases renseignées. L’atelier 5 verse le risque dans
-              le registre unique.
+              Méthode ANSSI complète et réversible : cadrage &amp; valeurs métier (A1), sources de risque (A2),
+              écosystème &amp; scénarios stratégiques (A3), kill chain opérationnelle (A4) et traitement dans le registre (A5).
             </p>
           </div>
         </div>
-        <EbiosBoard slug={slug} canManage={canManage} studies={studies} scopes={scopes} gravityLabels={Array.from({ length: scale.size }, (_, i) => scale.gLabels[i] ?? `Niveau ${i + 1}`)} />
+        <EbiosBoard
+          slug={slug}
+          canManage={canManage}
+          studies={studies}
+          scopes={scopes}
+          assets={assets}
+          gravityLabels={Array.from({ length: scale.size }, (_, i) => scale.gLabels[i] ?? `Niveau ${i + 1}`)}
+        />
       </main>
     </>
   );

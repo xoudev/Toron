@@ -1,14 +1,13 @@
-import { attachmentDisposition, canManageControls } from '@toron/core';
-import { getVersionContent, withTenant } from '@toron/db';
+import { attachmentDisposition, canManageControls, canReadDocument } from '@toron/core';
+import { getDocumentAccessByVersion, getVersionContent, withTenant } from '@toron/db';
 import { z } from 'zod';
 
 import { appDb } from '@/lib/db';
 import { getTenantContext } from '@/lib/tenant-context-cache';
 
-// Téléchargement du contenu d'une version documentaire : tout membre peut
-// télécharger une version publiée ; un brouillon reste réservé aux rôles qui
-// gèrent la documentation. Lecture via withTenant (RLS). Nom de fichier
-// assaini pour l'en-tête Content-Disposition, accents gardés.
+// Téléchargement du contenu d'une version documentaire : contrôle strict de
+// classification (public / interne / confidentiel / restreint) + brouillons
+// réservés aux rôles gestionnaires. Lecture via withTenant (RLS).
 
 export async function GET(
   _req: Request,
@@ -22,14 +21,24 @@ export async function GET(
   if (ctx.verdict !== 'autorise') {
     return new Response('Accès refusé', { status: 403 });
   }
-  const found = await withTenant(appDb().db, ctx.tenantId, (tx) => getVersionContent(tx, versionId, { publishedOnly: !canManageControls(ctx.role) }));
-  if (!found) {
+  const result = await withTenant(appDb().db, ctx.tenantId, async (tx) => {
+    const meta = await getDocumentAccessByVersion(tx, versionId);
+    if (!meta) return { status: 404 as const };
+    if (!canReadDocument(ctx.role, ctx.userId, meta)) return { status: 403 as const };
+    const found = await getVersionContent(tx, versionId, { publishedOnly: !canManageControls(ctx.role) });
+    if (!found) return { status: 404 as const };
+    return { status: 200 as const, found };
+  });
+  if (result.status === 403) {
+    return new Response('Accès refusé — document classifié', { status: 403 });
+  }
+  if (result.status === 404) {
     return new Response('Version introuvable ou sans contenu', { status: 404 });
   }
-  return new Response(new Uint8Array(found.content), {
+  return new Response(new Uint8Array(result.found.content), {
     headers: {
       'Content-Type': 'application/octet-stream',
-      'Content-Disposition': attachmentDisposition(found.fileName, 'document'),
+      'Content-Disposition': attachmentDisposition(result.found.fileName, 'document'),
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'private, no-store',
     },

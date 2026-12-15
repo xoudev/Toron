@@ -1,8 +1,10 @@
 import {
   deriveScenarioLikelihood,
+  normalizeEbiosWorkspace,
   scenarioRiskRating,
   type EbiosLikelihood,
   type EbiosPhase,
+  type EbiosWorkspaceData,
 } from '@toron/core';
 import { eq, sql } from 'drizzle-orm';
 
@@ -10,10 +12,7 @@ import { createRisk } from './risks.ts';
 import * as schema from '../schema/index.ts';
 import type { TenantTx } from '../tenant.ts';
 
-// ── Couche d'accès des ateliers EBIOS RM (module 5.4b) ─────────────────
-// L'atelier 4 construit la kill chain ; la vraisemblance se dérive de la
-// complétude des phases (packages/core). L'atelier 5 génère le risque dans
-// le registre UNIQUE (source 'ebios'). RLS active.
+// ── Couche d'accès des ateliers EBIOS RM (5 ateliers ANSSI, 100 % réversible) ─
 
 export async function createStudy(tx: TenantTx, input: { tenantId: string; title: string; scopeId?: string | null }): Promise<string> {
   const [row] = await tx
@@ -21,6 +20,26 @@ export async function createStudy(tx: TenantTx, input: { tenantId: string; title
     .values({ tenantId: input.tenantId, title: input.title, scopeId: input.scopeId ?? null })
     .returning({ id: schema.ebiosStudies.id });
   return row!.id;
+}
+
+export async function updateStudy(
+  tx: TenantTx,
+  input: { studyId: string; title: string; scopeId?: string | null },
+): Promise<number> {
+  const u = await tx
+    .update(schema.ebiosStudies)
+    .set({ title: input.title, scopeId: input.scopeId ?? null })
+    .where(eq(schema.ebiosStudies.id, input.studyId))
+    .returning({ id: schema.ebiosStudies.id });
+  return u.length;
+}
+
+export async function deleteStudy(tx: TenantTx, studyId: string): Promise<number> {
+  const d = await tx
+    .delete(schema.ebiosStudies)
+    .where(eq(schema.ebiosStudies.id, studyId))
+    .returning({ id: schema.ebiosStudies.id });
+  return d.length;
 }
 
 export async function setWorkshop(tx: TenantTx, studyId: string, workshop: number): Promise<number> {
@@ -32,15 +51,78 @@ export async function setWorkshop(tx: TenantTx, studyId: string, workshop: numbe
   return u.length;
 }
 
+export async function saveStudyWorkspace(
+  tx: TenantTx,
+  studyId: string,
+  workspaceData: EbiosWorkspaceData,
+): Promise<number> {
+  const u = await tx
+    .update(schema.ebiosStudies)
+    .set({ workspaceData })
+    .where(eq(schema.ebiosStudies.id, studyId))
+    .returning({ id: schema.ebiosStudies.id });
+  return u.length;
+}
+
 export async function addScenario(
   tx: TenantTx,
-  input: { tenantId: string; studyId: string; riskSource: string; targetObjective: string; kind?: 'strategique' | 'operationnel' },
+  input: {
+    tenantId: string;
+    studyId: string;
+    riskSource: string;
+    targetObjective: string;
+    kind?: 'strategique' | 'operationnel';
+    gravity?: number | null;
+    notes?: string | null;
+  },
 ): Promise<string> {
   const [row] = await tx
     .insert(schema.ebiosScenarios)
-    .values({ tenantId: input.tenantId, studyId: input.studyId, riskSource: input.riskSource, targetObjective: input.targetObjective, kind: input.kind ?? 'operationnel' })
+    .values({
+      tenantId: input.tenantId,
+      studyId: input.studyId,
+      riskSource: input.riskSource,
+      targetObjective: input.targetObjective,
+      kind: input.kind ?? 'operationnel',
+      gravity: input.gravity ?? null,
+      notes: input.notes ?? null,
+    })
     .returning({ id: schema.ebiosScenarios.id });
   return row!.id;
+}
+
+export async function updateScenario(
+  tx: TenantTx,
+  input: {
+    scenarioId: string;
+    riskSource: string;
+    targetObjective: string;
+    gravity?: number | null;
+    notes?: string | null;
+    likelihood?: EbiosLikelihood | null;
+  },
+): Promise<number> {
+  const patch: Record<string, unknown> = {
+    riskSource: input.riskSource,
+    targetObjective: input.targetObjective,
+  };
+  if (input.gravity !== undefined) patch.gravity = input.gravity;
+  if (input.notes !== undefined) patch.notes = input.notes;
+  if (input.likelihood !== undefined) patch.likelihood = input.likelihood;
+  const u = await tx
+    .update(schema.ebiosScenarios)
+    .set(patch)
+    .where(eq(schema.ebiosScenarios.id, input.scenarioId))
+    .returning({ id: schema.ebiosScenarios.id });
+  return u.length;
+}
+
+export async function deleteScenario(tx: TenantTx, scenarioId: string): Promise<number> {
+  const d = await tx
+    .delete(schema.ebiosScenarios)
+    .where(eq(schema.ebiosScenarios.id, scenarioId))
+    .returning({ id: schema.ebiosScenarios.id });
+  return d.length;
 }
 
 /** Ajoute une action élémentaire à une phase, puis recote la vraisemblance. */
@@ -59,6 +141,35 @@ export async function addAction(
   return recomputeLikelihood(tx, input.scenarioId);
 }
 
+/** Modifie une étape de kill chain (phase, libellé, MITRE ATT&CK) puis recote. */
+export async function updateAction(
+  tx: TenantTx,
+  input: { actionId: string; phase: EbiosPhase; label: string; mitreId?: string | null; mitreName?: string | null },
+): Promise<EbiosLikelihood | null> {
+  const [row] = await tx
+    .update(schema.ebiosActions)
+    .set({
+      phase: input.phase,
+      label: input.label,
+      mitreId: input.mitreId ?? null,
+      mitreName: input.mitreName ?? null,
+    })
+    .where(eq(schema.ebiosActions.id, input.actionId))
+    .returning({ scenarioId: schema.ebiosActions.scenarioId });
+  if (!row) return null;
+  return recomputeLikelihood(tx, row.scenarioId);
+}
+
+/** Supprime une étape de kill chain et recote automatiquement la vraisemblance. */
+export async function deleteAction(tx: TenantTx, actionId: string): Promise<EbiosLikelihood | null> {
+  const [row] = await tx
+    .delete(schema.ebiosActions)
+    .where(eq(schema.ebiosActions.id, actionId))
+    .returning({ scenarioId: schema.ebiosActions.scenarioId });
+  if (!row) return null;
+  return recomputeLikelihood(tx, row.scenarioId);
+}
+
 /** Recalcule la vraisemblance depuis les phases renseignées et l'enregistre. */
 export async function recomputeLikelihood(tx: TenantTx, scenarioId: string): Promise<EbiosLikelihood | null> {
   const rows = (await tx.execute(sql`
@@ -69,10 +180,7 @@ export async function recomputeLikelihood(tx: TenantTx, scenarioId: string): Pro
   return likelihood;
 }
 
-/**
- * Génère le risque dans le registre unique (atelier 5, source 'ebios'). La
- * gravité est choisie par l'utilisateur ; la vraisemblance vient du scénario.
- */
+/** Génère le risque dans le registre unique (atelier 5, source 'ebios'). */
 export async function generateRiskFromScenario(
   tx: TenantTx,
   input: { tenantId: string; scenarioId: string; scopeId: string; gravity: number; ratedBy: string },
@@ -100,8 +208,21 @@ export async function generateRiskFromScenario(
     ratedBy: input.ratedBy,
     source: 'ebios',
   });
-  await tx.update(schema.ebiosScenarios).set({ generatedRiskId: riskId }).where(eq(schema.ebiosScenarios.id, input.scenarioId));
+  await tx
+    .update(schema.ebiosScenarios)
+    .set({ generatedRiskId: riskId, gravity: input.gravity })
+    .where(eq(schema.ebiosScenarios.id, input.scenarioId));
   return riskId;
+}
+
+/** Détache un risque généré du scénario (réversibilité Atelier 5). */
+export async function unlinkRiskFromScenario(tx: TenantTx, scenarioId: string): Promise<number> {
+  const u = await tx
+    .update(schema.ebiosScenarios)
+    .set({ generatedRiskId: null })
+    .where(eq(schema.ebiosScenarios.id, scenarioId))
+    .returning({ id: schema.ebiosScenarios.id });
+  return u.length;
 }
 
 export interface StudySummary {
@@ -120,6 +241,7 @@ interface RawStudy {
   scope_id: string | null;
   scope_name: string | null;
   workshop: number | string;
+  workspace_data?: unknown;
   scenario_count: number | string;
   rated_count: number | string;
 }
@@ -137,7 +259,7 @@ function toStudySummary(r: RawStudy): StudySummary {
 }
 
 const STUDY_COLUMNS = sql`
-  st.id, st.title, st.scope_id, s.name AS scope_name, st.workshop,
+  st.id, st.title, st.scope_id, s.name AS scope_name, st.workshop, st.workspace_data,
   (SELECT count(*) FROM ebios_scenarios sc WHERE sc.study_id = st.id) AS scenario_count,
   (SELECT count(*) FROM ebios_scenarios sc WHERE sc.study_id = st.id AND sc.likelihood IS NOT NULL) AS rated_count
 `;
@@ -164,10 +286,13 @@ export interface EbiosScenarioRow {
   riskSource: string;
   targetObjective: string;
   likelihood: EbiosLikelihood | null;
+  gravity: number | null;
+  notes: string | null;
   generatedRiskId: string | null;
   actions: EbiosActionRow[];
 }
 export interface StudyDetail extends StudySummary {
+  workspaceData: EbiosWorkspaceData;
   scenarios: EbiosScenarioRow[];
 }
 
@@ -181,10 +306,19 @@ export async function getStudy(tx: TenantTx, studyId: string): Promise<StudyDeta
   if (heads.length === 0) return null;
 
   const scenarioRows = (await tx.execute(sql`
-    SELECT id, kind, risk_source, target_objective, likelihood, generated_risk_id
+    SELECT id, kind, risk_source, target_objective, likelihood, gravity, notes, generated_risk_id
     FROM ebios_scenarios WHERE study_id = ${studyId}
     ORDER BY created_at
-  `)) as unknown as { id: string; kind: 'strategique' | 'operationnel'; risk_source: string; target_objective: string; likelihood: EbiosLikelihood | null; generated_risk_id: string | null }[];
+  `)) as unknown as {
+    id: string;
+    kind: 'strategique' | 'operationnel';
+    risk_source: string;
+    target_objective: string;
+    likelihood: EbiosLikelihood | null;
+    gravity: number | null;
+    notes: string | null;
+    generated_risk_id: string | null;
+  }[];
 
   const actionRows = (await tx.execute(sql`
     SELECT a.id, a.scenario_id, a.phase, a.mitre_id, a.mitre_name, a.label
@@ -203,12 +337,15 @@ export async function getStudy(tx: TenantTx, studyId: string): Promise<StudyDeta
 
   return {
     ...toStudySummary(heads[0]!),
+    workspaceData: normalizeEbiosWorkspace(heads[0]!.workspace_data),
     scenarios: scenarioRows.map((s) => ({
       id: s.id,
       kind: s.kind,
       riskSource: s.risk_source,
       targetObjective: s.target_objective,
       likelihood: s.likelihood,
+      gravity: s.gravity,
+      notes: s.notes,
       generatedRiskId: s.generated_risk_id,
       actions: byScenario.get(s.id) ?? [],
     })),

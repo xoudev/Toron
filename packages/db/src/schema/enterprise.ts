@@ -11,6 +11,7 @@ import {
 
 import { actions } from './actions.ts';
 import { assets } from './assets.ts';
+import { membershipRole } from './enums.ts';
 import { processingActivities } from './processing.ts';
 import { risks } from './risks.ts';
 import { tenants, users } from './tenancy.ts';
@@ -113,4 +114,24 @@ export const webhookDeliveries = pgTable('webhook_deliveries', {
   ok: boolean('ok').notNull().default(false),
   errorMessage: text('error_message'),
   deliveredAt: timestamp('delivered_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const tenantSsoConfigs = pgTable('tenant_sso_configs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull().unique().references(() => tenants.id, { onDelete: 'cascade' }),
+  enabled: boolean('enabled').notNull().default(false),
+  providerPreset: text('provider_preset').notNull().default('oidc'),
+  providerName: text('provider_name').notNull(),
+  issuerUrl: text('issuer_url').notNull(),
+  clientId: text('client_id').notNull(),
+  clientSecretEnc: text('client_secret_enc').notNull(),
+  scopes: text('scopes').notNull().default('openid email profile'),
+  emailDomains: text('email_domains').array().notNull().default([]),
+  jitProvisioning: boolean('jit_provisioning').notNull().default(false),
+  defaultRole: membershipRole('default_role').notNull().default('lecteur'),
+  enforceSso: boolean('enforce_sso').notNull().default(false),
+  lastTestedAt: timestamp('last_tested_at', { withTimezone: true }),
+  lastTestOk: boolean('last_test_ok'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

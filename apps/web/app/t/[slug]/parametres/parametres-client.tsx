@@ -2,7 +2,7 @@
 
 import type { MembershipRole } from '@toron/core';
 import type {
-  ApiKeyRow, AuditRow, InvitationRow, LegalEntityRow, OrganisationProfile, ScopeDetail, SiteRow, TenantMemberDetail, WebhookRow,
+  ApiKeyRow, AuditRow, InvitationRow, LegalEntityRow, OrganisationProfile, ScopeDetail, SiteRow, TenantMemberDetail, TenantSsoConfigRow, WebhookRow,
 } from '@toron/db';
 
 import { SectionDonnees } from './section-donnees';
@@ -48,6 +48,7 @@ export function ParametresClient(props: {
   exportTables: string[];
   apiKeys: ApiKeyRow[];
   webhooks: WebhookRow[];
+  ssoConfig: TenantSsoConfigRow | null;
   infra: InfraIntegrationsStatus;
 }) {
   const { slug, section } = props;
@@ -83,7 +84,7 @@ export function ParametresClient(props: {
           <SectionSecurite slug={slug} viewer={props.viewer} members={props.members} profile={props.profile} infra={props.infra} />
         ) : null}
         {section === 'integrations' ? (
-          <SectionIntegrations slug={slug} viewer={props.viewer} apiKeys={props.apiKeys} webhooks={props.webhooks} infra={props.infra} />
+          <SectionIntegrations slug={slug} viewer={props.viewer} apiKeys={props.apiKeys} webhooks={props.webhooks} ssoConfig={props.ssoConfig} infra={props.infra} />
         ) : null}
         {section === 'journal' ? <SectionJournal slug={slug} journal={props.journal} /> : null}
         {section === 'donnees' ? (

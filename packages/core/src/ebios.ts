@@ -80,3 +80,116 @@ export const SCENARIO_STATUS_LABEL: Record<ScenarioStatus, string> = {
 export function scenarioRiskRating(likelihood: EbiosLikelihood, gravity: number): { g: number; v: number } {
   return { g: gravity, v: likelihoodValue(likelihood) };
 }
+
+// ── Ateliers 1, 2 et 3 structurés (réversibles, éditables, supprimables) ──
+
+export interface EbiosBusinessValue {
+  id: string;
+  name: string;
+  nature: 'processus' | 'information';
+  owner: string;
+  description: string;
+}
+
+export interface EbiosSupportingAsset {
+  id: string;
+  name: string;
+  businessValueId: string | null;
+  assetId: string | null;
+  category: string;
+}
+
+export interface EbiosFearedEvent {
+  id: string;
+  businessValueId: string | null;
+  label: string;
+  impact: string;
+  gravity: 1 | 2 | 3 | 4;
+}
+
+export interface EbiosSrOvCouple {
+  id: string;
+  riskSource: string;
+  targetObjective: string;
+  motivation: 1 | 2 | 3 | 4;
+  resources: 1 | 2 | 3 | 4;
+  retained: boolean;
+  rationale: string;
+}
+
+export interface EbiosStakeholder {
+  id: string;
+  name: string;
+  category: 'fournisseur' | 'partenaire' | 'client' | 'prestataire' | 'interne';
+  dependency: 1 | 2 | 3 | 4;
+  penetration: 1 | 2 | 3 | 4;
+  maturity: 1 | 2 | 3 | 4;
+  trust: 1 | 2 | 3 | 4;
+}
+
+export interface EbiosStrategicScenario {
+  id: string;
+  title: string;
+  riskSource: string;
+  targetObjective: string;
+  stakeholderId: string | null;
+  fearedEventId: string | null;
+  attackPath: string;
+  gravity: 1 | 2 | 3 | 4;
+}
+
+export interface EbiosWorkspaceData {
+  missions: string;
+  baselineNotes: string;
+  businessValues: EbiosBusinessValue[];
+  supportingAssets: EbiosSupportingAsset[];
+  fearedEvents: EbiosFearedEvent[];
+  srOvCouples: EbiosSrOvCouple[];
+  stakeholders: EbiosStakeholder[];
+  strategicScenarios: EbiosStrategicScenario[];
+}
+
+export function emptyEbiosWorkspace(): EbiosWorkspaceData {
+  return {
+    missions: '',
+    baselineNotes: '',
+    businessValues: [],
+    supportingAssets: [],
+    fearedEvents: [],
+    srOvCouples: [],
+    stakeholders: [],
+    strategicScenarios: [],
+  };
+}
+
+export function normalizeEbiosWorkspace(raw: unknown): EbiosWorkspaceData {
+  const empty = emptyEbiosWorkspace();
+  if (!raw || typeof raw !== 'object') return empty;
+  const r = raw as Partial<EbiosWorkspaceData>;
+  return {
+    missions: typeof r.missions === 'string' ? r.missions : '',
+    baselineNotes: typeof r.baselineNotes === 'string' ? r.baselineNotes : '',
+    businessValues: Array.isArray(r.businessValues) ? r.businessValues : [],
+    supportingAssets: Array.isArray(r.supportingAssets) ? r.supportingAssets : [],
+    fearedEvents: Array.isArray(r.fearedEvents) ? r.fearedEvents : [],
+    srOvCouples: Array.isArray(r.srOvCouples) ? r.srOvCouples : [],
+    stakeholders: Array.isArray(r.stakeholders) ? r.stakeholders : [],
+    strategicScenarios: Array.isArray(r.strategicScenarios) ? r.strategicScenarios : [],
+  };
+}
+
+/**
+ * Niveau de menace d'une partie prenante selon la formule ANSSI EBIOS RM (Atelier 3) :
+ * Menace = (Dépendance × Pénétration) / (Maturité × Confiance).
+ */
+export function computeStakeholderThreat(s: Pick<EbiosStakeholder, 'dependency' | 'penetration' | 'maturity' | 'trust'>): {
+  exposure: number;
+  reliability: number;
+  threat: number;
+  critical: boolean;
+} {
+  const exposure = s.dependency * s.penetration;
+  const reliability = Math.max(1, s.maturity * s.trust);
+  const threat = Math.round((exposure / reliability) * 100) / 100;
+  return { exposure, reliability, threat, critical: threat >= 2 };
+}

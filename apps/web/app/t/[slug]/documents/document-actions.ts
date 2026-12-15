@@ -2,15 +2,26 @@
 
 import { createHash } from 'node:crypto';
 
-import { appError, canManageControls, hardenDocumentHtml, nextSemver } from '@toron/core';
+import {
+  appError,
+  canManageControls,
+  canReadDocument,
+  DOCUMENT_CLASSIFICATIONS,
+  hardenDocumentHtml,
+  nextSemver,
+  normalizeDocumentStyle,
+} from '@toron/core';
 import {
   acknowledgeDocument,
   addVersion,
   createDocument,
+  deleteDocument,
   getAcknowledgementStatus,
+  getDocumentAccessByVersion,
   getDocumentRef,
-  setAcknowledgementRequired,
+  getOrganisationProfile,
   getVersionBody,
+  getVersionSnapshot,
   isTenantMember,
   latestSemver,
   linkRequirement,
@@ -18,13 +29,17 @@ import {
   listVersions,
   publishVersion,
   returnVersionToDraft,
+  setAcknowledgementRequired,
+  setDocumentArchived,
   setDocumentProcess,
   submitVersionForReview,
   unlinkRequirement,
   updateDocument,
+  updateDocumentStyle,
   withTenant,
   writeAuditEntry,
   type DocumentVersionRow,
+  type DocumentVersionSnapshot,
 } from '@toron/db';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -42,11 +57,10 @@ import { dispatchTenantWebhooks } from '@/lib/webhooks';
 
 export type { ActionResult };
 
-// Lire un document publié est ouvert à tout membre ; les brouillons restent
-// réservés aux rôles qui gèrent la documentation.
 const authorizeReader = (slug: string) => authorizeRole(slug, () => true, 'Accès refusé.');
 
 const DocType = z.enum(['pssi', 'politique', 'procedure', 'charte', 'pca_pra', 'fiche_processus', 'autre']);
+const Classification = z.enum(DOCUMENT_CLASSIFICATIONS);
 const Semver = z.string().trim().regex(/^\d+(\.\d+){0,2}$/, 'Version attendue au format « 1.0 ».');
 const DateStr = z
   .string()
@@ -54,7 +68,6 @@ const DateStr = z
   .optional()
   .nullable();
 
-// Allowlist de types de fichiers (extensions) + taille max (S8/§8).
 const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED_EXT = ['pdf', 'doc', 'docx', 'odt', 'txt', 'md', 'ppt', 'pptx', 'xls', 'xlsx'];
 
@@ -65,6 +78,8 @@ const CreateSchema = z.object({
   processId: z.uuid().optional().nullable(),
   ownerUserId: z.uuid().optional().nullable(),
   reviewDue: DateStr,
+  classification: Classification.optional().default('interne'),
+  allowedUserIds: z.array(z.uuid()).max(100).optional().default([]),
 });
 
 export async function createDocumentAction(
@@ -88,6 +103,8 @@ export async function createDocumentAction(
         processId: d.processId ?? null,
         ownerUserId: d.ownerUserId ?? null,
         reviewDue: d.reviewDue ?? null,
+        classification: d.classification,
+        allowedUserIds: d.allowedUserIds,
       });
       await writeAuditEntry(tx, {
         tenantId: auth.tenantId,
@@ -95,7 +112,7 @@ export async function createDocumentAction(
         action: 'document.create',
         objectType: 'document',
         objectId: id,
-        after: { type: d.type, title: d.title, ownerUserId: d.ownerUserId ?? null, reviewDue: d.reviewDue ?? null },
+        after: { type: d.type, title: d.title, classification: d.classification, ownerUserId: d.ownerUserId ?? null, reviewDue: d.reviewDue ?? null },
         ip: auth.ip,
         userAgent: auth.userAgent,
       });
@@ -108,16 +125,13 @@ export async function createDocumentAction(
   }
 }
 
-/**
- * Ajoute une version (brouillon) avec téléversement de fichier. Reçoit un
- * FormData : documentId, semver, file. Allowlist de types + taille max.
- */
 export async function addVersionAction(slug: string, formData: FormData): Promise<ActionResult> {
   const auth = await authorizeManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
 
   const documentId = String(formData.get('documentId') ?? '');
   const semver = String(formData.get('semver') ?? '');
+  const changeNote = String(formData.get('changeNote') ?? '').trim().slice(0, 500) || null;
   const file = formData.get('file');
 
   if (!z.uuid().safeParse(documentId).success) {
@@ -141,13 +155,16 @@ export async function addVersionAction(slug: string, formData: FormData): Promis
     const content = Buffer.from(await file.arrayBuffer());
     const scan = await antivirusGate(auth, { name: file.name, content, sha256: createHash('sha256').update(content).digest('hex') });
     if (!scan.ok) return { ok: false, error: scan.error };
-    await withTenant(appDb().db, auth.tenantId, async (tx) => {
+    const verdict = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const ref = await getDocumentRef(tx, documentId);
+      if (!ref || !canReadDocument(auth.role, auth.userId, ref)) return 'refuse' as const;
       const versionId = await addVersion(tx, {
         tenantId: auth.tenantId,
         documentId,
         semver,
         fileName: file.name,
         content,
+        changeNote,
         createdBy: auth.userId,
       });
       await writeAuditEntry(tx, {
@@ -156,11 +173,13 @@ export async function addVersionAction(slug: string, formData: FormData): Promis
         action: 'document.version_add',
         objectType: 'document_version',
         objectId: versionId,
-        after: { documentId, semver, fileName: file.name, antivirus: scan.antivirus },
+        after: { documentId, semver, fileName: file.name, changeNote, antivirus: scan.antivirus },
         ip: auth.ip,
         userAgent: auth.userAgent,
       });
+      return 'ok' as const;
     });
+    if (verdict === 'refuse') return { ok: false, error: appError('ACCES_REFUSE', 'Accès refusé sur ce document classifié.') };
     revalidatePath(`/t/${slug}/documents`);
     return { ok: true, data: undefined };
   } catch (err) {
@@ -168,30 +187,80 @@ export async function addVersionAction(slug: string, formData: FormData): Promis
   }
 }
 
-/**
- * Rédige une version DANS Toron (éditeur intégré) : crée un brouillon dont le
- * contenu est du texte, sans téléversement de fichier.
- */
 export async function writeVersionAction(slug: string, input: unknown): Promise<ActionResult<{ versionId: string }>> {
   const auth = await authorizeManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z
-    .object({ documentId: z.uuid(), semver: Semver, body: z.string().trim().min(1, 'Le contenu est vide.').max(400000) })
+    .object({
+      documentId: z.uuid(),
+      semver: Semver,
+      body: z.string().trim().min(1, 'Le contenu est vide.').max(1_500_000),
+      changeNote: z.string().trim().max(500).optional().nullable(),
+      styleConfig: z.record(z.string(), z.unknown()).optional().nullable(),
+    })
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', parsed.error.issues[0]?.message ?? 'Saisie invalide.') };
   const d = parsed.data;
-  // Durcissement anti-XSS avant stockage (le contenu est du HTML riche).
   const body = hardenDocumentHtml(d.body);
   try {
-    const versionId = await withTenant(appDb().db, auth.tenantId, async (tx) => {
-      const vid = await addVersion(tx, { tenantId: auth.tenantId, documentId: d.documentId, semver: d.semver, fileName: 'document.html', body, createdBy: auth.userId });
-      await writeAuditEntry(tx, { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'document.version_write', objectType: 'document_version', objectId: vid, after: { documentId: d.documentId, semver: d.semver }, ip: auth.ip, userAgent: auth.userAgent });
-      return vid;
+    const out = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const ref = await getDocumentRef(tx, d.documentId);
+      if (!ref || !canReadDocument(auth.role, auth.userId, ref)) return { denied: true as const };
+      const profile = await getOrganisationProfile(tx);
+      const style = d.styleConfig ? normalizeDocumentStyle(d.styleConfig, profile.brandColor) : undefined;
+      if (style) {
+        await updateDocumentStyle(tx, d.documentId, style);
+      }
+      const vid = await addVersion(tx, {
+        tenantId: auth.tenantId,
+        documentId: d.documentId,
+        semver: d.semver,
+        fileName: 'document.html',
+        body,
+        changeNote: d.changeNote ?? null,
+        styleConfig: style ?? null,
+        createdBy: auth.userId,
+      });
+      await writeAuditEntry(tx, {
+        tenantId: auth.tenantId,
+        actorUserId: auth.userId,
+        action: 'document.version_write',
+        objectType: 'document_version',
+        objectId: vid,
+        after: { documentId: d.documentId, semver: d.semver, changeNote: d.changeNote ?? null },
+        ip: auth.ip,
+        userAgent: auth.userAgent,
+      });
+      return { denied: false as const, versionId: vid };
     });
+    if (out.denied) return { ok: false, error: appError('ACCES_REFUSE', 'Vous n’avez pas accès à ce document classifié.') };
     revalidatePath(`/t/${slug}/documents`);
-    return { ok: true, data: { versionId } };
+    revalidatePath(`/t/${slug}/documents/editer/${d.documentId}`);
+    return { ok: true, data: { versionId: out.versionId } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_VERSION', 'L’enregistrement a échoué — ce numéro de version existe peut-être déjà : changez-le (champ « v » en haut à droite), puis réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_VERSION', 'L’enregistrement a échoué — ce numéro de version existe peut-être déjà : changez-le (champ « v »), puis réessayez.')) };
+  }
+}
+
+export async function updateDocumentStyleAction(slug: string, input: unknown): Promise<ActionResult> {
+  const auth = await authorizeManager(slug);
+  if (isActionError(auth)) return { ok: false, error: auth };
+  const parsed = z.object({ documentId: z.uuid(), styleConfig: z.record(z.string(), z.unknown()) }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Configuration de style invalide.') };
+  try {
+    const ok = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const ref = await getDocumentRef(tx, parsed.data.documentId);
+      if (!ref || !canReadDocument(auth.role, auth.userId, ref)) return false;
+      const prof = await getOrganisationProfile(tx);
+      const style = normalizeDocumentStyle(parsed.data.styleConfig, prof.brandColor);
+      await updateDocumentStyle(tx, parsed.data.documentId, style);
+      return true;
+    });
+    if (!ok) return { ok: false, error: appError('ACCES_REFUSE', 'Accès refusé sur ce document.') };
+    revalidatePath(`/t/${slug}/documents/editer/${parsed.data.documentId}`);
+    return { ok: true, data: undefined };
+  } catch (err) {
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'L’enregistrement du style a échoué.')) };
   }
 }
 
@@ -214,9 +283,10 @@ const UpdateSchema = z.object({
   title: z.string().trim().min(2, '2 caractères minimum').max(200),
   ownerUserId: z.uuid().nullable(),
   reviewDue: DateStr,
+  classification: Classification.optional(),
+  allowedUserIds: z.array(z.uuid()).max(100).optional(),
 });
 
-/** Met à jour l'en-tête d'un document : intitulé, propriétaire, date de revue. */
 export async function updateDocumentAction(slug: string, input: unknown): Promise<ActionResult> {
   const auth = await authorizeManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
@@ -229,24 +299,93 @@ export async function updateDocumentAction(slug: string, input: unknown): Promis
     const res = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ref = await getDocumentRef(tx, d.documentId);
       if (!ref) return 'introuvable' as const;
-      // Un propriétaire parti de l'organisation reste en place tant qu'on ne le change pas.
+      if (!canReadDocument(auth.role, auth.userId, ref)) return 'refuse' as const;
       if (d.ownerUserId && d.ownerUserId !== ref.ownerUserId && !(await isTenantMember(tx, d.ownerUserId))) return 'proprietaire' as const;
-      const n = await updateDocument(tx, { documentId: d.documentId, title: d.title, ownerUserId: d.ownerUserId, reviewDue: d.reviewDue ?? null });
+      const n = await updateDocument(tx, {
+        documentId: d.documentId,
+        title: d.title,
+        ownerUserId: d.ownerUserId,
+        reviewDue: d.reviewDue ?? null,
+        classification: d.classification,
+        allowedUserIds: d.allowedUserIds,
+      });
       if (n === 0) return 'introuvable' as const;
-      // L'état antérieur garde la trace d'une revue reportée et de l'ancien propriétaire.
       await writeAuditEntry(tx, {
         tenantId: auth.tenantId, actorUserId: auth.userId, action: 'document.update', objectType: 'document', objectId: d.documentId,
-        before: { title: ref.title, ownerUserId: ref.ownerUserId, reviewDue: ref.reviewDue },
-        after: { title: d.title, ownerUserId: d.ownerUserId, reviewDue: d.reviewDue ?? null }, ip: auth.ip, userAgent: auth.userAgent,
+        before: { title: ref.title, ownerUserId: ref.ownerUserId, reviewDue: ref.reviewDue, classification: ref.classification },
+        after: { title: d.title, ownerUserId: d.ownerUserId, reviewDue: d.reviewDue ?? null, classification: d.classification ?? ref.classification },
+        ip: auth.ip, userAgent: auth.userAgent,
       });
       return 'ok' as const;
     });
     if (res === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Ce document n’existe plus — rechargez la page.') };
+    if (res === 'refuse') return { ok: false, error: appError('ACCES_REFUSE', 'Vous n’avez pas les droits sur ce document classifié.') };
     if (res === 'proprietaire') return { ok: false, error: appError('PROPRIETAIRE_INVALIDE', 'Le propriétaire choisi ne fait plus partie de l’organisation — choisissez-en un autre.') };
     revalidatePath(`/t/${slug}`, 'layout');
     return { ok: true, data: undefined };
   } catch (err) {
     return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour du document a échoué — réessayez.')) };
+  }
+}
+
+export async function archiveDocumentAction(slug: string, input: unknown): Promise<ActionResult> {
+  const auth = await authorizeManager(slug);
+  if (isActionError(auth)) return { ok: false, error: auth };
+  const parsed = z.object({ documentId: z.uuid(), archived: z.boolean() }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };
+  try {
+    const ok = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const ref = await getDocumentRef(tx, parsed.data.documentId);
+      if (!ref || !canReadDocument(auth.role, auth.userId, ref)) return false;
+      await setDocumentArchived(tx, parsed.data.documentId, parsed.data.archived);
+      await writeAuditEntry(tx, {
+        tenantId: auth.tenantId,
+        actorUserId: auth.userId,
+        action: parsed.data.archived ? 'document.archive' : 'document.restore',
+        objectType: 'document',
+        objectId: parsed.data.documentId,
+        after: { title: ref.title, archived: parsed.data.archived },
+        ip: auth.ip,
+        userAgent: auth.userAgent,
+      });
+      return true;
+    });
+    if (!ok) return { ok: false, error: appError('ACCES_REFUSE', 'Accès refusé sur ce document.') };
+    revalidatePath(`/t/${slug}/documents`);
+    return { ok: true, data: undefined };
+  } catch (err) {
+    return { ok: false, error: logFailure(err, appError('ECHEC_ARCHIVAGE', 'L’opération a échoué.')) };
+  }
+}
+
+export async function deleteDocumentAction(slug: string, input: unknown): Promise<ActionResult> {
+  const auth = await authorizeManager(slug);
+  if (isActionError(auth)) return { ok: false, error: auth };
+  const parsed = z.object({ documentId: z.uuid() }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };
+  try {
+    const ok = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const ref = await getDocumentRef(tx, parsed.data.documentId);
+      if (!ref || !canReadDocument(auth.role, auth.userId, ref)) return false;
+      const n = await deleteDocument(tx, parsed.data.documentId);
+      if (n === 0) return false;
+      await writeAuditEntry(tx, {
+        tenantId: auth.tenantId,
+        actorUserId: auth.userId,
+        action: 'document.delete',
+        objectType: 'document',
+        objectId: parsed.data.documentId,
+        before: { title: ref.title, classification: ref.classification },
+        ip: auth.ip,
+        userAgent: auth.userAgent,
+      });
+      return true;
+    });
+    if (!ok) return { ok: false, error: appError('ACCES_REFUSE', 'Suppression impossible ou droits insuffisants.') };
+    revalidatePath(`/t/${slug}/documents`);
+    return { ok: true, data: undefined };
+  } catch (err) {
+    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression du document a échoué.')) };
   }
 }
 
@@ -256,10 +395,39 @@ export async function getVersionBodyAction(slug: string, input: unknown): Promis
   const parsed = z.object({ versionId: z.uuid() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };
   try {
-    const body = await withTenant(appDb().db, auth.tenantId, (tx) => getVersionBody(tx, parsed.data.versionId, { publishedOnly: !canManageControls(auth.role) }));
-    return { ok: true, data: { body } };
+    const out = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const meta = await getDocumentAccessByVersion(tx, parsed.data.versionId);
+      if (!meta || !canReadDocument(auth.role, auth.userId, meta)) return { denied: true as const };
+      const body = await getVersionBody(tx, parsed.data.versionId, { publishedOnly: !canManageControls(auth.role) });
+      return { denied: false as const, body };
+    });
+    if (out.denied) return { ok: false, error: appError('ACCES_REFUSE', 'Ce document est classifié — accès refusé.') };
+    return { ok: true, data: { body: out.body } };
   } catch (err) {
     return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture du contenu a échoué.')) };
+  }
+}
+
+export async function getVersionSnapshotAction(
+  slug: string,
+  input: unknown,
+): Promise<ActionResult<{ snapshot: DocumentVersionSnapshot | null }>> {
+  const auth = await authorizeReader(slug);
+  if (isActionError(auth)) return { ok: false, error: auth };
+  const parsed = z.object({ versionId: z.uuid() }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };
+  try {
+    const out = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const meta = await getDocumentAccessByVersion(tx, parsed.data.versionId);
+      if (!meta || !canReadDocument(auth.role, auth.userId, meta)) return { denied: true as const };
+      const profile = await getOrganisationProfile(tx);
+      const snapshot = await getVersionSnapshot(tx, parsed.data.versionId, { publishedOnly: !canManageControls(auth.role) }, profile.brandColor);
+      return { denied: false as const, snapshot };
+    });
+    if (out.denied) return { ok: false, error: appError('ACCES_REFUSE', 'Ce document est classifié — accès refusé.') };
+    return { ok: true, data: { snapshot: out.snapshot } };
+  } catch (err) {
+    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture de la version a échoué.')) };
   }
 }
 
@@ -270,6 +438,8 @@ export async function submitVersionForReviewAction(slug: string, input: unknown)
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence de version invalide.') };
   try {
     const n = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const meta = await getDocumentAccessByVersion(tx, parsed.data.versionId);
+      if (!meta || !canReadDocument(auth.role, auth.userId, meta)) return -1;
       const affected = await submitVersionForReview(tx, parsed.data.versionId, auth.userId);
       if (affected > 0) {
         await writeAuditEntry(tx, {
@@ -284,6 +454,7 @@ export async function submitVersionForReviewAction(slug: string, input: unknown)
       }
       return affected;
     });
+    if (n === -1) return { ok: false, error: appError('ACCES_REFUSE', 'Accès refusé sur ce document classifié.') };
     if (n === 0) return { ok: false, error: appError('STATUT_INVALIDE', 'Seul un brouillon peut être soumis pour approbation.') };
     revalidatePath(`/t/${slug}/documents`);
     return { ok: true, data: undefined };
@@ -299,6 +470,8 @@ export async function returnVersionToDraftAction(slug: string, input: unknown): 
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence de version invalide.') };
   try {
     const n = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const meta = await getDocumentAccessByVersion(tx, parsed.data.versionId);
+      if (!meta || !canReadDocument(auth.role, auth.userId, meta)) return -1;
       const affected = await returnVersionToDraft(tx, parsed.data.versionId, parsed.data.comment ?? null);
       if (affected > 0) {
         await writeAuditEntry(tx, {
@@ -314,6 +487,7 @@ export async function returnVersionToDraftAction(slug: string, input: unknown): 
       }
       return affected;
     });
+    if (n === -1) return { ok: false, error: appError('ACCES_REFUSE', 'Accès refusé sur ce document classifié.') };
     if (n === 0) return { ok: false, error: appError('STATUT_INVALIDE', 'Cette version n’est pas en attente d’approbation.') };
     revalidatePath(`/t/${slug}/documents`);
     return { ok: true, data: undefined };
@@ -329,6 +503,8 @@ export async function publishVersionAction(slug: string, input: unknown): Promis
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence de version invalide.') };
   try {
     const n = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const meta = await getDocumentAccessByVersion(tx, parsed.data.versionId);
+      if (!meta || !canReadDocument(auth.role, auth.userId, meta)) return -1;
       const affected = await publishVersion(tx, parsed.data.versionId, {
         approvedBy: auth.userId,
         comment: parsed.data.comment ?? null,
@@ -347,6 +523,7 @@ export async function publishVersionAction(slug: string, input: unknown): Promis
       }
       return affected;
     });
+    if (n === -1) return { ok: false, error: appError('ACCES_REFUSE', 'Accès refusé sur ce document classifié.') };
     if (n === 0) {
       return { ok: false, error: appError('DEJA_PUBLIEE', 'Cette version est déjà publiée ou n’existe plus (une version publiée est immuable).') };
     }
@@ -360,7 +537,6 @@ export async function publishVersionAction(slug: string, input: unknown): Promis
 
 const SuggestSchema = z.object({ documentId: z.uuid() });
 
-/** Charge les versions d'un document + propose le prochain semver. */
 export async function getVersionsAction(
   slug: string,
   input: unknown,
@@ -370,18 +546,19 @@ export async function getVersionsAction(
   const parsed = SuggestSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };
   try {
-    const { versions, next } = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+    const out = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const ref = await getDocumentRef(tx, parsed.data.documentId);
+      if (!ref || !canReadDocument(auth.role, auth.userId, ref)) return { denied: true as const };
       const list = await listVersions(tx, parsed.data.documentId, { publishedOnly: !canManageControls(auth.role) });
       const latest = await latestSemver(tx, parsed.data.documentId);
-      return { versions: list, next: nextSemver(latest) };
+      return { denied: false as const, versions: list, next: nextSemver(latest) };
     });
-    return { ok: true, data: { versions, nextSemver: next } };
+    if (out.denied) return { ok: false, error: appError('ACCES_REFUSE', 'Document classifié — accès refusé.') };
+    return { ok: true, data: { versions: out.versions, nextSemver: out.next } };
   } catch (err) {
     return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture des versions a échoué — réessayez.')) };
   }
 }
-
-// ── Accusés de lecture ──────────────────────────────────────────────────
 
 export interface AcknowledgementView {
   required: boolean;
@@ -389,7 +566,6 @@ export interface AcknowledgementView {
   acknowledgedByMe: Date | null;
   acknowledged: number;
   total: number;
-  /** Détail par membre : réservé aux gestionnaires de la documentation. */
   members: { name: string; acknowledgedAt: Date | null }[] | null;
 }
 
@@ -399,7 +575,12 @@ export async function getAcknowledgementsAction(slug: string, input: unknown): P
   const parsed = z.object({ documentId: z.uuid() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };
   try {
-    const status = await withTenant(appDb().db, auth.tenantId, (tx) => getAcknowledgementStatus(tx, parsed.data.documentId));
+    const status = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const ref = await getDocumentRef(tx, parsed.data.documentId);
+      if (!ref || !canReadDocument(auth.role, auth.userId, ref)) return 'refuse' as const;
+      return getAcknowledgementStatus(tx, parsed.data.documentId);
+    });
+    if (status === 'refuse') return { ok: false, error: appError('ACCES_REFUSE', 'Accès refusé sur ce document.') };
     if (!status) return { ok: false, error: appError('INTROUVABLE', 'Ce document n’existe plus — rechargez la page.') };
     const mine = status.members.find((m) => m.userId === auth.userId);
     return {
@@ -442,7 +623,6 @@ export async function setAcknowledgementRequiredAction(slug: string, input: unkn
   }
 }
 
-/** L'accusé est toujours enregistré au nom de la session, jamais d'un tiers. */
 export async function acknowledgeDocumentAction(slug: string, input: unknown): Promise<ActionResult<{ semver: string }>> {
   const auth = await authorizeReader(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
@@ -450,6 +630,8 @@ export async function acknowledgeDocumentAction(slug: string, input: unknown): P
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };
   try {
     const result = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const ref = await getDocumentRef(tx, parsed.data.documentId);
+      if (!ref || !canReadDocument(auth.role, auth.userId, ref)) return { outcome: 'refuse' as const };
       const r = await acknowledgeDocument(tx, { tenantId: auth.tenantId, documentId: parsed.data.documentId, userId: auth.userId });
       if (r.outcome === 'accepte') {
         await writeAuditEntry(tx, {
@@ -459,6 +641,7 @@ export async function acknowledgeDocumentAction(slug: string, input: unknown): P
       }
       return r;
     });
+    if (result.outcome === 'refuse') return { ok: false, error: appError('ACCES_REFUSE', 'Accès refusé sur ce document.') };
     if (result.outcome === 'aucune_version') {
       return { ok: false, error: appError('AUCUNE_VERSION', 'Aucune version publiée à accepter pour l’instant.') };
     }
@@ -469,8 +652,6 @@ export async function acknowledgeDocumentAction(slug: string, input: unknown): P
   }
 }
 
-// ── Exigences couvertes par un document (alimente la Déclaration d'applicabilité) ──
-
 export async function getDocumentRequirementsAction(
   slug: string,
   input: unknown,
@@ -480,10 +661,13 @@ export async function getDocumentRequirementsAction(
   const parsed = z.object({ documentId: z.uuid() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence de document invalide.') };
   try {
-    const requirementIds = await withTenant(appDb().db, auth.tenantId, (tx) =>
-      listDocumentRequirementIds(tx, parsed.data.documentId),
-    );
-    return { ok: true, data: { requirementIds } };
+    const out = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const ref = await getDocumentRef(tx, parsed.data.documentId);
+      if (!ref || !canReadDocument(auth.role, auth.userId, ref)) return { denied: true as const };
+      return { denied: false as const, ids: await listDocumentRequirementIds(tx, parsed.data.documentId) };
+    });
+    if (out.denied) return { ok: false, error: appError('ACCES_REFUSE', 'Accès refusé sur ce document.') };
+    return { ok: true, data: { requirementIds: out.ids } };
   } catch (err) {
     return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'Le chargement des exigences couvertes a échoué.')) };
   }

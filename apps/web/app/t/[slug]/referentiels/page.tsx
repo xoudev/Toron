@@ -9,7 +9,7 @@ import { ExportCsvLink } from '@/components/export-csv-link';
 import { appDb } from '@/lib/db';
 import { getTenantContext } from '@/lib/tenant-context-cache';
 
-import { ActivateFrameworkButton, CreateFrameworkButton, FrameworkVisibilityButton } from './catalog-client';
+import { ActivateFrameworkButton, CreateFrameworkButton, DeactivateFrameworkButton, FrameworkVisibilityButton } from './catalog-client';
 
 export const dynamic = 'force-dynamic';
 
@@ -165,6 +165,7 @@ export default async function ReferentielsPage({
                     <a className="btn btn-ghost btn-sm" href={`/t/${slug}/referentiels/${f.id}`}>
                       Ouvrir
                     </a>
+                    {canManage ? <DeactivateFrameworkButton slug={slug} frameworkId={f.id} name={f.name} /> : null}
                   </div>
                 </article>
               ))}

@@ -1,98 +1,137 @@
 'use client';
 
 import {
+  DOCUMENT_ACCENT_PRESETS,
+  DOCUMENT_FONT_LABELS,
+  DOCUMENT_LAYOUT_LABELS,
+  DOCUMENT_MARGIN_LABELS,
   DOCUMENT_TEMPLATE_CATALOG,
   TEMPLATE_CATEGORY_LABEL,
-  nextSemver as bumpSemver,
+  htmlToMarkdown,
+  type DocumentClassification,
+  type DocumentFontPreset,
+  type DocumentLayoutPreset,
+  type DocumentLogoPosition,
+  type DocumentMarginPreset,
+  type DocumentOrientation,
+  type DocumentStyleConfig,
+  type DocumentType,
+  type DocumentVersionStatus,
   type RichDocumentTemplate,
   type TemplateCategory,
 } from '@toron/core';
 import { Dialog } from '@toron/ui';
+import CharacterCount from '@tiptap/extension-character-count';
+import Highlight from '@tiptap/extension-highlight';
+import Image from '@tiptap/extension-image';
+import Link from '@tiptap/extension-link';
+import Placeholder from '@tiptap/extension-placeholder';
+import Subscript from '@tiptap/extension-subscript';
+import Superscript from '@tiptap/extension-superscript';
+import { Table, TableRow } from '@tiptap/extension-table';
+import TaskItem from '@tiptap/extension-task-item';
+import TaskList from '@tiptap/extension-task-list';
+import TextAlign from '@tiptap/extension-text-align';
+import { Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style';
+import Underline from '@tiptap/extension-underline';
+import { EditorContent, useEditor } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import { diffWords } from 'diff';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 
-import { exportDocx, exportMarkdown, printDocumentPdf } from '@/lib/document-export';
 import { sanitizeDocumentHtml } from '@/lib/sanitize-html';
+import { PageBreak, StyledTableCell, StyledTableHeader } from '@/lib/tiptap-extensions';
 
-import { publishVersionAction, submitVersionForReviewAction, writeVersionAction } from '../../document-actions';
+import {
+  getVersionSnapshotAction,
+  publishVersionAction,
+  submitVersionForReviewAction,
+  updateDocumentStyleAction,
+  writeVersionAction,
+} from '../../document-actions';
 
-const TEXT_COLORS = [
-  { value: '#11161c', label: 'Encre' },
-  { value: '#2e4300', label: 'Accent Toron' },
-  { value: '#434b56', label: 'Ardoise' },
-  { value: '#b91c1c', label: 'Rouge' },
-  { value: '#166534', label: 'Vert' },
-  { value: '#1d4ed8', label: 'Bleu' },
-  { value: '#854d0e', label: 'Ambre' },
-  { value: '#6b21a8', label: 'Violet' },
-];
-const HILITE_COLORS = [
-  { value: '#f4f6ee', label: 'Accent pâle' },
-  { value: '#fef3c7', label: 'Jaune' },
-  { value: '#fee2e2', label: 'Rouge pâle' },
-  { value: '#dcfce7', label: 'Vert pâle' },
-  { value: '#dbeafe', label: 'Bleu pâle' },
-  { value: 'transparent', label: 'Aucun' },
-];
-const FONTS = [
-  { label: 'Police', value: '' },
-  { label: 'Sans (Moderne)', value: 'Plus Jakarta Sans, Segoe UI, Arial, sans-serif' },
-  { label: 'Serif (Éditorial)', value: 'Georgia, Cambria, serif' },
-  { label: 'Mono (Technique)', value: 'IBM Plex Mono, Consolas, ui-monospace, monospace' },
-];
-const SIZES = [
-  { label: 'Taille', value: '' },
-  { label: 'Petit', value: '2' },
-  { label: 'Normal', value: '3' },
-  { label: 'Grand', value: '5' },
-  { label: 'Très grand', value: '6' },
-];
-const BLOCKS = [
-  { label: 'Paragraphe', value: 'P' },
-  { label: 'Titre 1', value: 'H1' },
-  { label: 'Titre 2', value: 'H2' },
-  { label: 'Titre 3', value: 'H3' },
-  { label: 'Citation', value: 'BLOCKQUOTE' },
-];
+export interface StudioVersionItem {
+  id: string;
+  semver: string;
+  status: DocumentVersionStatus;
+  hasBody: boolean;
+  changeNote: string | null;
+  bodySha256: string | null;
+  createdByName: string | null;
+  approvedByName: string | null;
+  createdAt: string;
+}
 
 interface OutlineItem {
   id: string;
-  level: number;
+  level: 1 | 2 | 3;
   text: string;
 }
 
-function cmd(command: string, value?: string): void {
-  document.execCommand(command, false, value);
+const TEXT_COLORS = [
+  { label: 'Encre', value: '#11161c' },
+  { label: 'Ardoise', value: '#475569' },
+  { label: 'Forêt', value: '#14532d' },
+  { label: 'Rouge', value: '#b91c1c' },
+  { label: 'Ambre', value: '#b45309' },
+  { label: 'Marine', value: '#1d4ed8' },
+  { label: 'Violet', value: '#6d28d9' },
+];
+
+const HIGHLIGHT_COLORS = [
+  { label: 'Jaune', value: '#fef08a' },
+  { label: 'Vert', value: '#dcfce7' },
+  { label: 'Bleu', value: '#dbeafe' },
+  { label: 'Corail', value: '#fee2e2' },
+  { label: 'Sable', value: '#f3f1e8' },
+];
+
+const CELL_BG_COLORS = [
+  { label: 'Aucun', value: '' },
+  { label: 'En-tête gris', value: '#f1f5f9' },
+  { label: 'Vert doux', value: '#ecfdf5' },
+  { label: 'Ambre doux', value: '#fffbeb' },
+  { label: 'Rouge doux', value: '#fef2f2' },
+  { label: 'Bleu doux', value: '#eff6ff' },
+];
+
+const FONT_CSS: Record<DocumentFontPreset, string> = {
+  sans: "'IBM Plex Sans', 'Inter', system-ui, -apple-system, sans-serif",
+  serif: "Georgia, 'Times New Roman', serif",
+  corporate: "'Segoe UI', Calibri, 'Helvetica Neue', Arial, sans-serif",
+  mono: "'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace",
+};
+
+const MARGIN_PX: Record<DocumentMarginPreset, string> = {
+  etroites: '28px 34px',
+  normales: '42px 52px',
+  larges: '56px 68px',
+};
+
+const CLASS_BADGE_COLORS: Record<DocumentClassification, { bg: string; fg: string; border: string }> = {
+  public: { bg: '#ecfdf5', fg: '#166534', border: '#86efac' },
+  interne: { bg: '#f1f5f9', fg: '#334155', border: '#cbd5e1' },
+  confidentiel: { bg: '#fffbeb', fg: '#92400e', border: '#fcd34d' },
+  restreint: { bg: '#fef2f2', fg: '#991b1b', border: '#fca5a5' },
+};
+
+function stripHtmlForDiff(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|h1|h2|h3|h4|li|tr|blockquote|div)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{2,}/g, '\n')
+    .trim();
 }
 
-function statsOf(el: HTMLElement | null): { words: number; chars: number; minutes: number } {
-  const t = (el?.textContent ?? '').trim();
-  if (!t) return { words: 0, chars: 0, minutes: 0 };
-  const words = t.split(/\s+/).length;
-  return { words, chars: t.length, minutes: Math.max(1, Math.ceil(words / 220)) };
-}
-
-function extractOutline(el: HTMLElement | null): OutlineItem[] {
-  if (!el) return [];
-  const hs = Array.from(el.querySelectorAll('h1, h2, h3')) as HTMLElement[];
-  return hs
-    .map((h, i) => {
-      const text = (h.textContent ?? '').trim();
-      if (!text) return null;
-      if (!h.id) h.id = `sec-${i + 1}`;
-      return { id: h.id, level: Number(h.tagName[1]), text };
-    })
-    .filter((x): x is OutlineItem => x !== null);
-}
-
-function esc(s: string): string {
+function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-function fmtDateFr(d: string | null): string {
-  if (!d) return 'Non planifiée';
-  const [y, m, day] = d.slice(0, 10).split('-');
-  return `${day}/${m}/${y}`;
 }
 
 export function DocumentEditor({
@@ -102,657 +141,1271 @@ export function DocumentEditor({
   title,
   docType,
   docTypeLabel,
+  classification,
+  classificationLabel,
   processName,
   ownerName,
   reviewDue,
   tenantName,
+  tenantLogo,
+  tenantBrandColor,
+  tenantFooterText,
+  tenantLegalMention,
+  initialStyle,
   initialBody,
+  versions,
+  latestVersionId,
   nextSemver,
-  hasDraft,
   latestStatus,
   canApprove,
-  entityMeta,
 }: {
   slug: string;
   documentId: string;
   docCode: string;
   title: string;
-  docType: string;
+  docType: DocumentType;
   docTypeLabel: string;
+  classification: DocumentClassification;
+  classificationLabel: string;
   processName: string | null;
   ownerName: string | null;
   reviewDue: string | null;
   tenantName: string;
+  tenantLogo: string | null;
+  tenantBrandColor: string | null;
+  tenantFooterText: string | null;
+  tenantLegalMention: string | null;
+  initialStyle: DocumentStyleConfig;
   initialBody: string;
+  versions: StudioVersionItem[];
+  latestVersionId: string | null;
   nextSemver: string;
   hasDraft: boolean;
-  latestStatus: string | null;
+  latestStatus: DocumentVersionStatus | null;
   canApprove: boolean;
   entityMeta: string;
 }) {
   const router = useRouter();
-  const editorRef = useRef<HTMLDivElement>(null);
-  const rangeRef = useRef<Range | null>(null);
-  const storageKey = `toron-doc-autosave:${documentId}`;
+  const draftStorageKey = `toron-doc-autosave:${documentId}`;
 
   const [semver, setSemver] = useState(nextSemver);
-  const [status, setStatus] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [dirty, setDirty] = useState(false);
-  const [draft, setDraft] = useState(hasDraft);
-  const [stats, setStats] = useState({ words: 0, chars: 0, minutes: 0 });
-  const [outline, setOutline] = useState<OutlineItem[]>([]);
-  const [block, setBlock] = useState('P');
-  const [active, setActive] = useState({ bold: false, italic: false, underline: false });
+  const [changeNote, setChangeNote] = useState('');
+  const [style, setStyle] = useState<DocumentStyleConfig>(initialStyle);
+  const [railTab, setRailTab] = useState<'plan' | 'style' | 'historique'>('plan');
   const [focusMode, setFocusMode] = useState(false);
-  const [recoveredDraft, setRecoveredDraft] = useState<string | null>(null);
-
-  // Modales intégrées (zéro window.prompt / window.confirm)
-  const [linkDialog, setLinkDialog] = useState(false);
-  const [linkUrl, setLinkUrl] = useState('');
-  const [linkLabel, setLinkLabel] = useState('');
-  const [tableDialog, setTableDialog] = useState(false);
-  const [tableRows, setTableRows] = useState(3);
-  const [tableCols, setTableCols] = useState(3);
-  const [tplDialog, setTplDialog] = useState(false);
-  const [tplCategory, setTplCategory] = useState<'tous' | TemplateCategory>('tous');
-  const [pendingTemplate, setPendingTemplate] = useState<RichDocumentTemplate | null>(null);
-
+  const [dirty, setDirty] = useState(false);
+  const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const loaded = useRef(false);
 
-  const syncMeta = useCallback(() => {
-    const el = editorRef.current;
-    setStats(statsOf(el));
-    setOutline(extractOutline(el));
-  }, []);
+  const [outline, setOutline] = useState<OutlineItem[]>([]);
+  const [words, setWords] = useState(0);
+  const [chars, setChars] = useState(0);
+  const [inTable, setInTable] = useState(false);
+  const [recoverable, setRecoverable] = useState<{ html: string; savedAt: string } | null>(null);
 
-  useEffect(() => {
-    if (loaded.current || !editorRef.current) return;
-    loaded.current = true;
-    const cleanInit = sanitizeDocumentHtml(initialBody);
-    editorRef.current.innerHTML = cleanInit;
-    syncMeta();
-    try {
-      const saved = localStorage.getItem(storageKey);
-      if (saved && saved.trim() && saved !== cleanInit) {
-        setRecoveredDraft(saved);
+  // Modales natives Toron (zéro window.prompt / window.confirm)
+  const [linkModal, setLinkModal] = useState<{ url: string } | null>(null);
+  const [tableModal, setTableModal] = useState<{ rows: number; cols: number; withHeaderRow: boolean } | null>(null);
+  const [imageModal, setImageModal] = useState<{ url: string; alt: string } | null>(null);
+  const [templatesModal, setTemplatesModal] = useState(false);
+  const [tplCat, setTplCat] = useState<'tous' | TemplateCategory>('tous');
+  const [findOpen, setFindOpen] = useState(false);
+  const [findTerm, setFindTerm] = useState('');
+  const [replaceTerm, setReplaceTerm] = useState('');
+
+  // Historique / Aperçu / Diff visuel
+  const [previewSnapshot, setPreviewSnapshot] = useState<{
+    semver: string;
+    body: string;
+    changeNote: string | null;
+    bodySha256: string | null;
+    createdByName: string | null;
+    createdAt: string;
+  } | null>(null);
+  const [diffModal, setDiffModal] = useState<{
+    fromSemver: string;
+    toLabel: string;
+    fromText: string;
+    toText: string;
+  } | null>(null);
+
+  const paperRef = useRef<HTMLDivElement>(null);
+
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: [
+      StarterKit.configure({
+        heading: { levels: [1, 2, 3, 4] },
+      }),
+      Underline,
+      Superscript,
+      Subscript,
+      TextStyle,
+      Color,
+      FontFamily,
+      FontSize,
+      Highlight.configure({ multicolor: true }),
+      TextAlign.configure({ types: ['heading', 'paragraph'] }),
+      Link.configure({
+        openOnClick: false,
+        HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' },
+      }),
+      Image.configure({
+        inline: false,
+        allowBase64: true,
+      }),
+      TaskList,
+      TaskItem.configure({ nested: true }),
+      Table.configure({
+        resizable: true,
+        allowTableNodeSelection: true,
+      }),
+      TableRow,
+      StyledTableHeader,
+      StyledTableCell,
+      PageBreak,
+      Placeholder.configure({
+        placeholder: 'Commencez la rédaction ou insérez un bloc ISO depuis la barre latérale…',
+      }),
+      CharacterCount,
+    ],
+    content: initialBody,
+    editorProps: {
+      attributes: {
+        class: 'doc-tiptap-prose',
+        spellcheck: 'true',
+      },
+    },
+    onUpdate: ({ editor: ed }) => {
+      setDirty(true);
+      setSavedMsg(null);
+      const html = ed.getHTML();
+      const c = ed.storage.characterCount?.characters?.() ?? 0;
+      const w = ed.storage.characterCount?.words?.() ?? 0;
+      setChars(c);
+      setWords(w);
+      syncOutlineFromDom();
+      try {
+        localStorage.setItem(draftStorageKey, JSON.stringify({ html, savedAt: new Date().toISOString() }));
+      } catch {
+        // quota localStorage plein
       }
-    } catch {
-      // Ignore storage quota / privacy mode
-    }
-  }, [initialBody, storageKey, syncMeta]);
+    },
+    onSelectionUpdate: ({ editor: ed }) => {
+      setInTable(ed.isActive('table'));
+    },
+  });
 
-  const refreshState = useCallback(() => {
-    if (!editorRef.current) return;
-    const sel = window.getSelection();
-    if (sel && sel.rangeCount && editorRef.current.contains(sel.anchorNode)) {
-      rangeRef.current = sel.getRangeAt(0).cloneRange();
-      let b = document.queryCommandValue('formatBlock').toUpperCase();
-      if (!b || b === 'DIV') b = 'P';
-      setBlock(b);
-      setActive({
-        bold: document.queryCommandState('bold'),
-        italic: document.queryCommandState('italic'),
-        underline: document.queryCommandState('underline'),
-      });
-    }
+  const syncOutlineFromDom = useCallback(() => {
+    const root = paperRef.current?.querySelector('.ProseMirror');
+    if (!root) return;
+    const items: OutlineItem[] = [];
+    root.querySelectorAll('h1, h2, h3').forEach((h, i) => {
+      const txt = h.textContent?.trim() ?? '';
+      if (!txt) return;
+      const id = h.id || `sec-${i + 1}`;
+      if (!h.id) h.id = id;
+      items.push({ id, level: Number(h.tagName.slice(1)) as 1 | 2 | 3, text: txt });
+    });
+    setOutline(items);
   }, []);
 
   useEffect(() => {
-    document.addEventListener('selectionchange', refreshState);
-    return () => document.removeEventListener('selectionchange', refreshState);
-  }, [refreshState]);
-
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
-
-  const currentHtml = useCallback((): string => {
-    return sanitizeDocumentHtml(editorRef.current?.innerHTML ?? '');
-  }, []);
-
-  const onEdit = useCallback(() => {
-    syncMeta();
-    setStatus(null);
-    setDirty(true);
+    if (!editor) return;
+    setChars(editor.storage.characterCount?.characters?.() ?? 0);
+    setWords(editor.storage.characterCount?.words?.() ?? 0);
+    setInTable(editor.isActive('table'));
+    const timer = setTimeout(syncOutlineFromDom, 80);
     try {
-      const html = currentHtml();
-      if (html) localStorage.setItem(storageKey, html);
+      const raw = localStorage.getItem(draftStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { html?: string; savedAt?: string };
+        if (parsed.html && parsed.html.trim() && parsed.html !== initialBody) {
+          setRecoverable({ html: parsed.html, savedAt: parsed.savedAt ?? '' });
+        }
+      }
     } catch {
       // ignore
     }
-  }, [currentHtml, storageKey, syncMeta]);
+    return () => clearTimeout(timer);
+  }, [editor, draftStorageKey, initialBody, syncOutlineFromDom]);
+
+  function getCleanHtml(): string {
+    const raw = editor?.getHTML() ?? initialBody;
+    return sanitizeDocumentHtml(raw);
+  }
+
+  function updateStyle<K extends keyof DocumentStyleConfig>(key: K, value: DocumentStyleConfig[K]) {
+    setStyle((prev) => ({ ...prev, [key]: value }));
+    setDirty(true);
+  }
+
+  function saveStyleOnly() {
+    setError(null);
+    start(async () => {
+      const res = await updateDocumentStyleAction(slug, { documentId, styleConfig: style });
+      if (res.ok) {
+        setSavedMsg('Style enregistré sur la fiche.');
+        router.refresh();
+      } else {
+        setError(res.error.message);
+      }
+    });
+  }
 
   const saveVersion = useCallback(
-    (mode: 'draft' | 'submit' | 'publish') => {
+    (mode: 'draft' | 'review' | 'publish') => {
+      if (!editor) return;
       setError(null);
-      setStatus(null);
-      const body = currentHtml();
-      if (body.replace(/<[^>]*>/g, '').trim().length === 0) {
-        setError('Le document est vide.');
-        return;
-      }
+      setSavedMsg(null);
+      const html = sanitizeDocumentHtml(editor.getHTML());
       start(async () => {
-        const res = await writeVersionAction(slug, { documentId, semver, body });
+        const res = await writeVersionAction(slug, {
+          documentId,
+          semver,
+          body: html,
+          changeNote: changeNote.trim() || null,
+          styleConfig: style,
+        });
         if (!res.ok) {
           setError(res.error.message);
           return;
         }
         const vid = res.data.versionId;
-        try { localStorage.removeItem(storageKey); } catch { /* ignore */ }
-        setRecoveredDraft(null);
-        const savedSemver = semver;
-        const next = bumpSemver(semver);
-        setSemver(next);
-        setDirty(currentHtml() !== body);
-
-        if (mode === 'submit') {
-          const sub = await submitVersionForReviewAction(slug, { versionId: vid });
-          if (sub.ok) {
-            setDraft(false);
-            setStatus(`Version ${savedSemver} enregistrée et soumise pour approbation.`);
-          } else {
-            setDraft(true);
-            setError(`Version ${savedSemver} enregistrée, mais soumission refusée : ${sub.error.message}`);
-          }
-        } else if (mode === 'publish') {
-          const pub = await publishVersionAction(slug, { versionId: vid });
-          if (pub.ok) {
-            setDraft(false);
-            setStatus(`Version ${savedSemver} enregistrée et publiée (immuable).`);
-          } else {
-            setDraft(true);
-            setError(`Version ${savedSemver} enregistrée, mais publication refusée : ${pub.error.message}`);
-          }
-        } else {
-          setDraft(true);
-          setStatus(`Version ${savedSemver} enregistrée en brouillon. Prochaine version : v${next}.`);
+        try {
+          localStorage.removeItem(draftStorageKey);
+        } catch {
+          // ignore
         }
+        setRecoverable(null);
+        setDirty(false);
+        setChangeNote('');
+
+        if (mode === 'publish') {
+          const pub = await publishVersionAction(slug, { versionId: vid });
+          if (!pub.ok) {
+            setError(pub.error.message);
+            return;
+          }
+          setSavedMsg(`Version v${semver} enregistrée et publiée.`);
+          router.refresh();
+          return;
+        }
+        if (mode === 'review') {
+          const sub = await submitVersionForReviewAction(slug, { versionId: vid });
+          if (!sub.ok) {
+            setError(sub.error.message);
+            return;
+          }
+          setSavedMsg(`Version v${semver} soumise pour approbation.`);
+          router.refresh();
+          return;
+        }
+        setSavedMsg(`Brouillon v${semver} enregistré (traçabilité SHA-256).`);
         router.refresh();
       });
     },
-    [currentHtml, documentId, router, semver, slug, storageKey],
+    [editor, slug, documentId, semver, changeNote, style, draftStorageKey, router],
   );
 
-  // Raccourci clavier Ctrl+S / Cmd+S pour enregistrer directement
+  // Raccourci Ctrl+S / Cmd+S + Ctrl+F
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
+    function onKey(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        if (!pending) saveVersion('draft');
+        saveVersion('draft');
       }
-    };
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'h') {
+        e.preventDefault();
+        setFindOpen((v) => !v);
+      }
+    }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [pending, saveVersion]);
+  }, [saveVersion]);
 
-  function restoreSelection() {
-    const editor = editorRef.current;
-    if (!editor || document.activeElement === editor) return;
-    editor.focus();
-    const range = rangeRef.current;
-    const sel = window.getSelection();
-    if (range && sel) {
-      sel.removeAllRanges();
-      sel.addRange(range);
+  async function downloadServerExport(format: 'pdf' | 'docx' | 'html') {
+    setError(null);
+    setExporting(format);
+    try {
+      const body = getCleanHtml();
+      const res = await fetch(`/t/${slug}/documents/export-preview`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          documentId,
+          title,
+          docCode,
+          docTypeLabel,
+          classification,
+          semver,
+          ownerName,
+          reviewDue,
+          html: body,
+          styleConfig: style,
+          format,
+        }),
+      });
+      if (!res.ok) {
+        const txt = await res.text().catch(() => 'Erreur export');
+        setError(`Export ${format.toUpperCase()} impossible : ${txt.slice(0, 140)}`);
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const safeSlug = title.toLowerCase().replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'document';
+      a.download = `${safeSlug}-v${semver}.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    } catch {
+      setError(`L’export ${format.toUpperCase()} a échoué. Réessayez.`);
+    } finally {
+      setExporting(null);
     }
   }
 
-  function insertHtmlBlock(rawHtml: string, note?: string) {
-    restoreSelection();
-    cmd('insertHTML', sanitizeDocumentHtml(rawHtml));
-    onEdit();
-    if (note) setStatus(note);
+  function downloadMarkdown() {
+    const md = `# ${title}\n\n> ${tenantName} · ${docCode} · v${semver} · ${classificationLabel}\n\n${htmlToMarkdown(getCleanHtml())}`;
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/gi, '-') || 'document'}-v${semver}.md`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
   }
 
-  function insertCartouche() {
+  function insertBlock(kind: 'cartouche' | 'raci' | 'revisions' | 'callout-info' | 'callout-warn' | 'checklist' | 'toc') {
+    if (!editor) return;
     const today = new Date().toLocaleDateString('fr-FR');
-    insertHtmlBlock(
-      `<table><thead><tr><th>Référence</th><th>Type</th><th>Version</th><th>Propriétaire</th><th>Date</th></tr></thead>` +
-      `<tbody><tr><td><strong>${esc(docCode)}</strong></td><td>${esc(docTypeLabel)}</td><td>v${esc(semver)}</td><td>${esc(ownerName ?? 'À désigner')}</td><td>${esc(today)}</td></tr></tbody></table><p></p>`,
-      'Cartouche documentaire ISO inséré.',
-    );
+    const snippets: Record<typeof kind, string> = {
+      cartouche: `<table><tbody><tr><th>Référence</th><td>${escapeHtml(docCode)}</td><th>Version</th><td>v${escapeHtml(semver)}</td></tr><tr><th>Organisation</th><td>${escapeHtml(tenantName)}</td><th>Classification</th><td>${escapeHtml(classificationLabel)}</td></tr><tr><th>Propriétaire</th><td>${escapeHtml(ownerName ?? 'À définir')}</td><th>Date</th><td>${today}</td></tr></tbody></table><p></p>`,
+      raci: `<h3>Matrice de responsabilités (RACI)</h3><table><tbody><tr><th>Activité</th><th>Responsable (R)</th><th>Approbateur (A)</th><th>Consulté (C)</th><th>Informé (I)</th></tr><tr><td>Rédaction &amp; mise à jour</td><td>Rédacteur</td><td>Direction</td><td>Pilote processus</td><td>Équipes</td></tr><tr><td>Application &amp; contrôle</td><td>Équipe opérationnelle</td><td>Responsable</td><td>Qualité / RSSI</td><td>Direction</td></tr></tbody></table><p></p>`,
+      revisions: `<h3>Historique des révisions</h3><table><tbody><tr><th>Version</th><th>Date</th><th>Auteur</th><th>Nature de la modification</th></tr><tr><td>v${escapeHtml(semver)}</td><td>${today}</td><td>${escapeHtml(ownerName ?? 'Rédacteur')}</td><td>Création / révision maîtrisée</td></tr></tbody></table><p></p>`,
+      'callout-info': `<blockquote><p><strong>Exigence réglementaire / normative :</strong> Précisez ici la clause ISO 27001 / ISO 9001 / NIS 2 couverte et la preuve attendue en audit.</p></blockquote><p></p>`,
+      'callout-warn': `<blockquote><p><strong>Point de vigilance critique :</strong> Toute dérogation à cette règle doit être formalisée dans le registre des dérogations et validée par le RSSI ou la Direction.</p></blockquote><p></p>`,
+      checklist: `<h3>Liste de vérification (Audit)</h3><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Document revu et validé par le propriétaire désigné</p></li><li data-type="taskItem" data-checked="false"><p>Exigences applicables rattachées dans la Déclaration d’applicabilité</p></li><li data-type="taskItem" data-checked="false"><p>Preuves d’application archivées au coffre</p></li></ul><p></p>`,
+      toc: `<h2>Sommaire</h2><ol>${outline.map((h) => `<li>${escapeHtml(h.text)}</li>`).join('') || '<li>Objet et périmètre</li><li>Exigences et responsabilités</li><li>Révision</li>'}</ol><hr /><p></p>`,
+    };
+    editor.chain().focus().insertContent(snippets[kind]).run();
   }
 
-  function insertRaci() {
-    insertHtmlBlock(
-      '<h3>Matrice de responsabilités (RACI)</h3>' +
-      '<table><thead><tr><th>Activité</th><th>Responsable (R)</th><th>Approbateur (A)</th><th>Consulté (C)</th><th>Informé (I)</th></tr></thead>' +
-      '<tbody><tr><td>Rédaction &amp; mise à jour</td><td>Rédacteur</td><td>Direction</td><td>Pilote processus</td><td>Équipes</td></tr>' +
-      '<tr><td>Application &amp; contrôle</td><td>Équipe opérationnelle</td><td>Responsable</td><td>Qualité / RSSI</td><td>Direction</td></tr></tbody></table><p></p>',
-      'Matrice RACI insérée.',
-    );
-  }
-
-  function insertRevisionLog() {
-    const today = new Date().toISOString().slice(0, 10);
-    insertHtmlBlock(
-      '<h2>Historique des révisions</h2>' +
-      '<table><thead><tr><th>Version</th><th>Date</th><th>Auteur</th><th>Nature de la modification</th></tr></thead>' +
-      `<tbody><tr><td>${esc(semver)}</td><td>${today}</td><td>${esc(ownerName ?? 'Rédacteur')}</td><td>Mise à jour documentaire.</td></tr></tbody></table><p></p>`,
-      'Tableau d’historique des révisions inséré.',
-    );
-  }
-
-  function insertCallout(kind: 'info' | 'warn') {
-    if (kind === 'info') {
-      insertHtmlBlock(
-        '<div style="border-left:3px solid #2e4300;background-color:#f4f6ee;padding:10px 14px;border-radius:6px;margin:12px 0"><p style="margin:0"><strong>Exigence / Point clé</strong><br>Précisez ici la règle normative ou l’engagement applicable.</p></div><p></p>',
-        'Encadré Exigence inséré.',
-      );
-    } else {
-      insertHtmlBlock(
-        '<div style="border-left:3px solid #9a5b13;background-color:#fdf7ec;padding:10px 14px;border-radius:6px;margin:12px 0"><p style="margin:0"><strong>Point de vigilance</strong><br>Signalez ici un délai réglementaire, une exception ou une règle impérative.</p></div><p></p>',
-        'Encadré Vigilance inséré.',
-      );
+  function applyFindReplace(replaceAll: boolean) {
+    if (!editor || !findTerm.trim()) return;
+    const html = editor.getHTML();
+    const escaped = findTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(escaped, replaceAll ? 'g' : '');
+    const next = html.replace(regex, escapeHtml(replaceTerm));
+    if (next !== html) {
+      editor.commands.setContent(next);
+      setDirty(true);
     }
   }
 
-  function insertChecklist() {
-    insertHtmlBlock(
-      '<ul><li>☐ Point de vérification 1 — conforme / preuve archivée</li><li>☐ Point de vérification 2 — validé par le responsable</li><li>☐ Point de vérification 3 — revu en comité</li></ul><p></p>',
-      'Liste de contrôle insérée.',
-    );
+  function openVersionPreview(v: StudioVersionItem) {
+    setError(null);
+    start(async () => {
+      const res = await getVersionSnapshotAction(slug, { versionId: v.id });
+      if (!res.ok || !res.data.snapshot?.body) {
+        setError(res.ok ? 'Cette version ne contient pas de texte rédigé.' : res.error.message);
+        return;
+      }
+      const s = res.data.snapshot;
+      setPreviewSnapshot({
+        semver: s.semver,
+        body: s.body ?? '',
+        changeNote: s.changeNote,
+        bodySha256: s.bodySha256,
+        createdByName: s.createdByName,
+        createdAt: new Date(s.createdAt).toLocaleString('fr-FR'),
+      });
+    });
   }
 
-  function submitTable(e: React.FormEvent) {
-    e.preventDefault();
-    const cols = Math.max(2, Math.min(6, tableCols));
-    const rows = Math.max(2, Math.min(8, tableRows));
-    const head = `<tr>${Array.from({ length: cols }, (_, i) => `<th>Colonne ${i + 1}</th>`).join('')}</tr>`;
-    const body = Array.from({ length: rows - 1 }, () => `<tr>${Array.from({ length: cols }, () => '<td>…</td>').join('')}</tr>`).join('');
-    setTableDialog(false);
-    insertHtmlBlock(`<table><thead>${head}</thead><tbody>${body}</tbody></table><p></p>`, `Tableau ${rows}×${cols} inséré.`);
-  }
-
-  function submitLink(e: React.FormEvent) {
-    e.preventDefault();
-    const raw = linkUrl.trim();
-    if (!raw) return;
-    const href = /^(https?:|mailto:|#|\/)/i.test(raw) ? raw : `https://${raw}`;
-    const label = linkLabel.trim() || href;
-    setLinkDialog(false);
-    setLinkUrl('');
-    setLinkLabel('');
-    restoreSelection();
-    const sel = window.getSelection();
-    if (sel && !sel.isCollapsed && !linkLabel.trim()) {
-      cmd('createLink', href);
-      onEdit();
-    } else {
-      insertHtmlBlock(`<a href="${esc(href)}">${esc(label)}</a> `, 'Lien inséré.');
-    }
-  }
-
-  function applyTemplate(tpl: RichDocumentTemplate) {
-    const editor = editorRef.current;
+  function openVersionDiff(v: StudioVersionItem) {
     if (!editor) return;
-    editor.innerHTML = sanitizeDocumentHtml(tpl.html);
-    setPendingTemplate(null);
-    setTplDialog(false);
-    setStatus(`Modèle « ${tpl.title} » appliqué (pensez à enregistrer).`);
-    onEdit();
+    setError(null);
+    start(async () => {
+      const res = await getVersionSnapshotAction(slug, { versionId: v.id });
+      if (!res.ok || !res.data.snapshot?.body) {
+        setError(res.ok ? 'Impossible de comparer une version sans contenu texte.' : res.error.message);
+        return;
+      }
+      setDiffModal({
+        fromSemver: `v${res.data.snapshot.semver}`,
+        toLabel: `Éditeur actuel (v${semver})`,
+        fromText: stripHtmlForDiff(res.data.snapshot.body),
+        toText: stripHtmlForDiff(editor.getHTML()),
+      });
+    });
   }
 
-  function insertToc() {
-    const editor = editorRef.current;
+  function restoreVersion(v: StudioVersionItem) {
     if (!editor) return;
-    const first = editor.firstElementChild;
-    if (first && /^sommaire$/i.test((first.textContent ?? '').trim()) && /^H[12]$/.test(first.tagName)) {
-      const n1 = first.nextElementSibling;
-      const n2 = n1?.nextElementSibling;
-      if (n2 && n2.tagName === 'HR') n2.remove();
-      n1?.remove();
-      first.remove();
-    }
-    editor.querySelectorAll('a[name^="toc-"]').forEach((a) => a.remove());
-    const headings = Array.from(editor.querySelectorAll('h1, h2, h3')).filter(
-      (h) => (h.textContent ?? '').trim() && !/^sommaire$/i.test((h.textContent ?? '').trim()),
-    ) as HTMLElement[];
-    if (headings.length === 0) {
-      setError('Ajoutez d’abord des titres (H1/H2/H3) pour générer un sommaire.');
+    setError(null);
+    start(async () => {
+      const res = await getVersionSnapshotAction(slug, { versionId: v.id });
+      if (!res.ok || !res.data.snapshot?.body) {
+        setError(res.ok ? 'Cette version ne peut pas être restaurée dans l’éditeur.' : res.error.message);
+        return;
+      }
+      editor.commands.setContent(res.data.snapshot.body);
+      setStyle(res.data.snapshot.styleConfig);
+      setChangeNote(`Restauration depuis v${v.semver}`);
+      setDirty(true);
+      setSavedMsg(`Contenu et style de la v${v.semver} chargés dans l’éditeur. Enregistrez pour créer la v${semver}.`);
+    });
+  }
+
+  function onImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !editor) return;
+    if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
+      setError('Format d’image accepté : PNG, JPEG, WebP ou GIF.');
       return;
     }
-    headings.forEach((h, i) => {
-      const id = `toc-${i + 1}`;
-      h.id = id;
-      const bm = document.createElement('a');
-      bm.setAttribute('name', id);
-      h.insertBefore(bm, h.firstChild);
-    });
-    const items = headings
-      .map((h, i) => {
-        const level = Number(h.tagName[1]);
-        return `<p style="margin:3px 0">${'&nbsp;&nbsp;&nbsp;&nbsp;'.repeat(level - 1)}<a href="#toc-${i + 1}">${esc((h.textContent ?? '').trim())}</a></p>`;
-      })
-      .join('');
-    const toc = `<h2 style="color:#11161c">Sommaire</h2><div style="border-left:3px solid #2e4300;padding-left:12px">${items}</div><hr>`;
-    editor.insertAdjacentHTML('afterbegin', sanitizeDocumentHtml(toc));
-    setError(null);
-    setStatus('Sommaire cliquable inséré (ancres actives dans l’éditeur, le PDF et Word).');
-    onEdit();
+    if (file.size > 1_500_000) {
+      setError('Image trop volumineuse (1,5 Mo maximum).');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        editor.chain().focus().setImage({ src: reader.result, alt: file.name }).run();
+        setImageModal(null);
+      }
+    };
+    reader.readAsDataURL(file);
   }
 
-  function scrollToHeading(id: string) {
-    const target = editorRef.current?.querySelector(`#${CSS.escape(id)}`);
-    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
-
-  const meta = `${entityMeta} · ${docCode} · v${semver}${processName ? ` · Processus : ${processName}` : ''}`;
-  const ficheHref = `/t/${slug}/documents?ouvrir=${documentId}`;
-  const keep = (fn: () => void) => ({
-    onMouseDown: (e: React.MouseEvent) => e.preventDefault(),
-    onClick: () => { restoreSelection(); fn(); refreshState(); },
-  });
-
-  const filteredTemplates = tplCategory === 'tous'
+  const readMin = Math.max(1, Math.round(words / 220));
+  const filteredTemplates = tplCat === 'tous'
     ? DOCUMENT_TEMPLATE_CATALOG
-    : DOCUMENT_TEMPLATE_CATALOG.filter((t) => t.category === tplCategory);
+    : DOCUMENT_TEMPLATE_CATALOG.filter((t) => t.category === tplCat);
+
+  const classColors = CLASS_BADGE_COLORS[classification];
+  const effectiveFooter = style.footerText.trim() || tenantFooterText || `${tenantName} · ${docCode} · Document maîtrisé`;
+  const paperMaxWidth = style.orientation === 'paysage' ? 1040 : 810;
+
+  const diffParts = useMemo(() => {
+    if (!diffModal) return [];
+    return diffWords(diffModal.fromText, diffModal.toText);
+  }, [diffModal]);
+
+  const diffStats = useMemo(() => {
+    let added = 0;
+    let removed = 0;
+    for (const p of diffParts) {
+      const count = p.value.trim() ? p.value.trim().split(/\s+/).length : 0;
+      if (p.added) added += count;
+      else if (p.removed) removed += count;
+    }
+    return { added, removed };
+  }, [diffParts]);
+
+  const activeHeading = editor?.isActive('heading', { level: 1 })
+    ? 'h1'
+    : editor?.isActive('heading', { level: 2 })
+      ? 'h2'
+      : editor?.isActive('heading', { level: 3 })
+        ? 'h3'
+        : editor?.isActive('heading', { level: 4 })
+          ? 'h4'
+          : editor?.isActive('blockquote')
+            ? 'blockquote'
+            : editor?.isActive('codeBlock')
+              ? 'code'
+              : 'p';
 
   return (
-    <main className="app-page doc-editor-page">
-      {/* Barre supérieure du Studio */}
-      <div className="doc-editor-bar">
-        <a className="btn btn-ghost btn-sm" href={ficheHref}>← Documents</a>
-        <span className="ds-id">{docCode}</span>
-        <span className="doc-editor-title">{title}</span>
-        <span className="spacer" />
-        <label className="doc-editor-semver" title="Numéro de version créé à l’enregistrement">
-          v<input value={semver} onChange={(e) => setSemver(e.target.value)} aria-label="Version" />
-        </label>
-        <div className="row-actions">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFocusMode((v) => !v)} aria-pressed={focusMode}>
-            {focusMode ? 'Afficher le plan' : 'Mode focus'}
+    <div className={`doc-editor-page${focusMode ? ' is-focus' : ''}`}>
+      {/* Barre supérieure du Studio (2 lignes alignées) */}
+      <div className="doc-editor-top">
+        <div className="doc-editor-top-row">
+          <a className="btn btn-ghost btn-sm" href={`/t/${slug}/documents`}>← Documents</a>
+          <span className="ds-id">{docCode}</span>
+          <span className={`doc-class doc-class--${classification}`}>{classificationLabel}</span>
+          <h1 className="doc-editor-title">{title}</h1>
+          <span className="spacer" />
+          <label className="doc-ver-field">
+            <span>v</span>
+            <input value={semver} onChange={(e) => setSemver(e.target.value)} aria-label="Numéro de version" />
+          </label>
+        </div>
+        <div className="doc-editor-top-row">
+          <input
+            className="doc-note-input"
+            value={changeNote}
+            onChange={(e) => setChangeNote(e.target.value)}
+            placeholder="Note de révision (ex. Mise à jour A.8.24)…"
+            aria-label="Note de révision"
+          />
+          <span className="spacer" />
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFocusMode((v) => !v)}>
+            {focusMode ? 'Panneaux' : 'Focus'}
           </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => printDocumentPdf(title, meta, currentHtml())}>PDF</button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => exportDocx(title, meta, currentHtml())}>Word</button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => exportMarkdown(title, meta, currentHtml())}>Markdown</button>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={exporting !== null} onClick={() => downloadServerExport('pdf')}>
+            {exporting === 'pdf' ? 'PDF…' : 'PDF'}
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={exporting !== null} onClick={() => downloadServerExport('docx')}>
+            {exporting === 'docx' ? 'Word…' : 'Word (.docx)'}
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={exporting !== null} onClick={() => downloadServerExport('html')}>
+            HTML
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={downloadMarkdown}>
+            MD
+          </button>
           <button type="button" className="btn btn-ghost btn-sm" disabled={pending} onClick={() => saveVersion('draft')}>
-            {pending ? 'Enregistrement…' : 'Enregistrer (brouillon)'}
+            {pending ? 'Enregistrement…' : 'Enregistrer'}
           </button>
           {canApprove ? (
             <button type="button" className="btn btn-primary btn-sm" disabled={pending} onClick={() => saveVersion('publish')}>
               Enregistrer &amp; publier
             </button>
           ) : (
-            <button type="button" className="btn btn-primary btn-sm" disabled={pending} onClick={() => saveVersion('submit')}>
+            <button type="button" className="btn btn-primary btn-sm" disabled={pending} onClick={() => saveVersion('review')}>
               Enregistrer &amp; soumettre
             </button>
           )}
         </div>
       </div>
 
-      {/* Bandeau de récupération auto-save */}
-      {recoveredDraft ? (
-        <div className="mut-band" style={{ marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-          <p style={{ margin: 0 }}>
-            <b>Brouillon local détecté.</b> Des modifications non enregistrées de votre dernière session sont disponibles.
+      {recoverable ? (
+        <div className="mut-band" style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <p style={{ margin: 0, flex: 1 }}>
+            <b>Brouillon local non enregistré détecté</b> ({recoverable.savedAt ? new Date(recoverable.savedAt).toLocaleString('fr-FR') : 'récent'}).
           </p>
-          <div className="row-actions">
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => {
+              editor?.commands.setContent(recoverable.html);
+              setDirty(true);
+              setRecoverable(null);
+            }}
+          >
+            Restaurer
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              try { localStorage.removeItem(draftStorageKey); } catch { /* ignore */ }
+              setRecoverable(null);
+            }}
+          >
+            Ignorer
+          </button>
+        </div>
+      ) : null}
+
+      {error ? <p className="form-error" role="alert" style={{ marginBottom: 10 }}>{error}</p> : null}
+      {savedMsg ? <p className="ack-done" role="status" style={{ marginBottom: 10 }}>{savedMsg}</p> : null}
+
+      {/* Ruban de mise en forme principal (niveau Word / TipTap) */}
+      {editor ? (
+        <div className="doc-toolbar" role="toolbar" aria-label="Mise en forme du document">
+          <div className="doc-tb-group">
+            <button type="button" className="doc-tb-btn" title="Annuler (Ctrl+Z)" disabled={!editor.can().undo()} onClick={() => editor.chain().focus().undo().run()}>↶</button>
+            <button type="button" className="doc-tb-btn" title="Rétablir (Ctrl+Y)" disabled={!editor.can().redo()} onClick={() => editor.chain().focus().redo().run()}>↷</button>
+          </div>
+          <span className="doc-tb-sep" />
+
+          <div className="doc-tb-group">
+            <select
+              className="doc-tb-select"
+              aria-label="Style de bloc"
+              value={activeHeading}
+              onChange={(e) => {
+                const v = e.target.value;
+                const ch = editor.chain().focus();
+                if (v === 'p') ch.setParagraph().run();
+                else if (v === 'h1') ch.setHeading({ level: 1 }).run();
+                else if (v === 'h2') ch.setHeading({ level: 2 }).run();
+                else if (v === 'h3') ch.setHeading({ level: 3 }).run();
+                else if (v === 'h4') ch.setHeading({ level: 4 }).run();
+                else if (v === 'blockquote') ch.toggleBlockquote().run();
+                else if (v === 'code') ch.toggleCodeBlock().run();
+              }}
+            >
+              <option value="p">Paragraphe</option>
+              <option value="h1">Titre 1</option>
+              <option value="h2">Titre 2</option>
+              <option value="h3">Titre 3</option>
+              <option value="h4">Titre 4</option>
+              <option value="blockquote">Encadré / Citation</option>
+              <option value="code">Bloc code</option>
+            </select>
+
+            <select
+              className="doc-tb-select"
+              aria-label="Police"
+              defaultValue=""
+              onChange={(e) => {
+                const v = e.target.value;
+                if (!v) editor.chain().focus().unsetFontFamily().run();
+                else editor.chain().focus().setFontFamily(v).run();
+              }}
+            >
+              <option value="">Police</option>
+              <option value="'IBM Plex Sans', sans-serif">IBM Plex Sans</option>
+              <option value="Georgia, serif">Georgia (Serif)</option>
+              <option value="Arial, Helvetica, sans-serif">Arial / Corporate</option>
+              <option value="'IBM Plex Mono', monospace">IBM Plex Mono</option>
+            </select>
+
+            <select
+              className="doc-tb-select"
+              aria-label="Taille"
+              defaultValue=""
+              onChange={(e) => {
+                const v = e.target.value;
+                if (!v) editor.chain().focus().unsetFontSize().run();
+                else editor.chain().focus().setFontSize(v).run();
+              }}
+            >
+              <option value="">Taille</option>
+              {['10px', '11px', '12px', '13px', '14px', '16px', '18px', '22px', '28px'].map((sz) => (
+                <option key={sz} value={sz}>{sz}</option>
+              ))}
+            </select>
+          </div>
+          <span className="doc-tb-sep" />
+
+          <div className="doc-tb-group">
+            <button type="button" className={`doc-tb-btn${editor.isActive('bold') ? ' is-on' : ''}`} title="Gras" onClick={() => editor.chain().focus().toggleBold().run()}><b>G</b></button>
+            <button type="button" className={`doc-tb-btn${editor.isActive('italic') ? ' is-on' : ''}`} title="Italique" onClick={() => editor.chain().focus().toggleItalic().run()}><i>I</i></button>
+            <button type="button" className={`doc-tb-btn${editor.isActive('underline') ? ' is-on' : ''}`} title="Souligné" onClick={() => editor.chain().focus().toggleUnderline().run()}><u>S</u></button>
+            <button type="button" className={`doc-tb-btn${editor.isActive('strike') ? ' is-on' : ''}`} title="Barré" onClick={() => editor.chain().focus().toggleStrike().run()}><s>B</s></button>
+            <button type="button" className={`doc-tb-btn${editor.isActive('superscript') ? ' is-on' : ''}`} title="Exposant" onClick={() => editor.chain().focus().toggleSuperscript().run()}>x²</button>
+            <button type="button" className={`doc-tb-btn${editor.isActive('subscript') ? ' is-on' : ''}`} title="Indice" onClick={() => editor.chain().focus().toggleSubscript().run()}>x₂</button>
+          </div>
+          <span className="doc-tb-sep" />
+
+          <div className="doc-tb-group" aria-label="Couleur du texte">
+            <span className="doc-tb-label">A</span>
+            {TEXT_COLORS.map((c) => (
+              <button key={c.value} type="button" className="doc-swatch" style={{ background: c.value }} title={`Couleur : ${c.label}`} onClick={() => editor.chain().focus().setColor(c.value).run()} />
+            ))}
+            <button type="button" className="doc-swatch is-clear" title="Réinitialiser couleur" onClick={() => editor.chain().focus().unsetColor().run()} />
+          </div>
+          <span className="doc-tb-sep" />
+
+          <div className="doc-tb-group" aria-label="Surlignage">
+            <span className="doc-tb-label">◐</span>
+            {HIGHLIGHT_COLORS.map((c) => (
+              <button key={c.value} type="button" className="doc-swatch" style={{ background: c.value }} title={`Surligner : ${c.label}`} onClick={() => editor.chain().focus().toggleHighlight({ color: c.value }).run()} />
+            ))}
+            <button type="button" className="doc-swatch is-clear" title="Retirer surlignage" onClick={() => editor.chain().focus().unsetHighlight().run()} />
+          </div>
+          <span className="doc-tb-sep" />
+
+          <div className="doc-tb-group">
+            <button type="button" className={`doc-tb-btn${editor.isActive('bulletList') ? ' is-on' : ''}`} title="Liste à puces" onClick={() => editor.chain().focus().toggleBulletList().run()}>•—</button>
+            <button type="button" className={`doc-tb-btn${editor.isActive('orderedList') ? ' is-on' : ''}`} title="Liste numérotée" onClick={() => editor.chain().focus().toggleOrderedList().run()}>1.</button>
+            <button type="button" className={`doc-tb-btn${editor.isActive('taskList') ? ' is-on' : ''}`} title="Cases à cocher" onClick={() => editor.chain().focus().toggleTaskList().run()}>☑</button>
+          </div>
+          <span className="doc-tb-sep" />
+
+          <div className="doc-tb-group">
+            <button type="button" className={`doc-tb-btn${editor.isActive({ textAlign: 'left' }) ? ' is-on' : ''}`} title="Aligner à gauche" onClick={() => editor.chain().focus().setTextAlign('left').run()}>◀</button>
+            <button type="button" className={`doc-tb-btn${editor.isActive({ textAlign: 'center' }) ? ' is-on' : ''}`} title="Centrer" onClick={() => editor.chain().focus().setTextAlign('center').run()}>≡</button>
+            <button type="button" className={`doc-tb-btn${editor.isActive({ textAlign: 'right' }) ? ' is-on' : ''}`} title="Aligner à droite" onClick={() => editor.chain().focus().setTextAlign('right').run()}>▶</button>
+            <button type="button" className={`doc-tb-btn${editor.isActive({ textAlign: 'justify' }) ? ' is-on' : ''}`} title="Justifier" onClick={() => editor.chain().focus().setTextAlign('justify').run()}>▤</button>
+          </div>
+          <span className="doc-tb-sep" />
+
+          <div className="doc-tb-group">
+            <button type="button" className="doc-tb-btn is-wide" onClick={() => setTableModal({ rows: 3, cols: 4, withHeaderRow: true })}>+ Tableau</button>
+            <button type="button" className="doc-tb-btn is-wide" onClick={() => setImageModal({ url: '', alt: '' })}>Image</button>
+            <button type="button" className="doc-tb-btn is-wide" onClick={() => setLinkModal({ url: editor.getAttributes('link').href ?? 'https://' })}>Lien</button>
+            <button type="button" className="doc-tb-btn" title="Ligne horizontale" onClick={() => editor.chain().focus().setHorizontalRule().run()}>―</button>
+            <button type="button" className="doc-tb-btn is-wide" title="Saut de page pour PDF / Word" onClick={() => editor.chain().focus().insertContent({ type: 'pageBreak' }).run()}>Saut page</button>
+            <button type="button" className="doc-tb-btn" title="Effacer le formatage" onClick={() => editor.chain().focus().clearNodes().unsetAllMarks().run()}>⌫</button>
+            <button type="button" className={`doc-tb-btn is-wide${findOpen ? ' is-on' : ''}`} onClick={() => setFindOpen((v) => !v)}>Rechercher</button>
+            <button type="button" className="doc-tb-btn is-wide" onClick={() => setTemplatesModal(true)}>Modèles ({DOCUMENT_TEMPLATE_CATALOG.length})</button>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Ruban contextuel TABLEAU (style Word : ajout/suppression colonnes, lignes, fusion, couleur cellule) */}
+      {editor && inTable ? (
+        <div className="doc-table-ribbon" role="toolbar" aria-label="Outils de tableau">
+          <span className="doc-table-ribbon-label">Tableau</span>
+          <button type="button" className="doc-tb-btn is-wide" onClick={() => editor.chain().focus().addRowBefore().run()}>+ Ligne haut</button>
+          <button type="button" className="doc-tb-btn is-wide" onClick={() => editor.chain().focus().addRowAfter().run()}>+ Ligne bas</button>
+          <button type="button" className="doc-tb-btn is-wide" onClick={() => editor.chain().focus().deleteRow().run()}>− Ligne</button>
+          <span className="doc-tb-sep" />
+          <button type="button" className="doc-tb-btn is-wide" onClick={() => editor.chain().focus().addColumnBefore().run()}>+ Col. gauche</button>
+          <button type="button" className="doc-tb-btn is-wide" onClick={() => editor.chain().focus().addColumnAfter().run()}>+ Col. droite</button>
+          <button type="button" className="doc-tb-btn is-wide" onClick={() => editor.chain().focus().deleteColumn().run()}>− Colonne</button>
+          <span className="doc-tb-sep" />
+          <button type="button" className="doc-tb-btn is-wide" disabled={!editor.can().mergeCells()} onClick={() => editor.chain().focus().mergeCells().run()}>Fusionner</button>
+          <button type="button" className="doc-tb-btn is-wide" disabled={!editor.can().splitCell()} onClick={() => editor.chain().focus().splitCell().run()}>Scinder</button>
+          <button type="button" className="doc-tb-btn is-wide" onClick={() => editor.chain().focus().toggleHeaderRow().run()}>Ligne d’en-tête</button>
+          <span className="doc-tb-sep" />
+          <span className="doc-tb-label">Fond</span>
+          {CELL_BG_COLORS.map((c) => (
+            <button
+              key={c.label}
+              type="button"
+              className={`doc-swatch${c.value === '' ? ' is-clear' : ''}`}
+              style={c.value ? { background: c.value } : undefined}
+              title={`Fond cellule : ${c.label}`}
+              onClick={() => editor.chain().focus().setCellAttribute('backgroundColor', c.value || null).run()}
+            />
+          ))}
+          <span className="spacer" />
+          <button type="button" className="btn btn-danger-ghost btn-sm" onClick={() => editor.chain().focus().deleteTable().run()}>Suppr. tableau</button>
+        </div>
+      ) : null}
+
+      {/* Barre Rechercher & Remplacer */}
+      {findOpen ? (
+        <div className="doc-find-bar">
+          <input value={findTerm} onChange={(e) => setFindTerm(e.target.value)} placeholder="Rechercher dans le document…" />
+          <input value={replaceTerm} onChange={(e) => setReplaceTerm(e.target.value)} placeholder="Remplacer par…" />
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => applyFindReplace(false)}>Remplacer 1</button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => applyFindReplace(true)}>Tout remplacer</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFindOpen(false)}>Fermer</button>
+        </div>
+      ) : null}
+
+      <div className="doc-studio-grid">
+        {!focusMode ? (
+          <aside className="doc-rail" aria-label="Panneaux du Studio documentaire">
+            {/* Sélecteur d'onglets du rail */}
+            <div className="doc-rail-tabs" role="tablist">
+              <button type="button" role="tab" aria-selected={railTab === 'plan'} className={railTab === 'plan' ? 'is-active' : ''} onClick={() => setRailTab('plan')}>
+                Plan &amp; blocs
+              </button>
+              <button type="button" role="tab" aria-selected={railTab === 'style'} className={railTab === 'style' ? 'is-active' : ''} onClick={() => setRailTab('style')}>
+                Style
+              </button>
+              <button type="button" role="tab" aria-selected={railTab === 'historique'} className={railTab === 'historique' ? 'is-active' : ''} onClick={() => setRailTab('historique')}>
+                Versions ({versions.length})
+              </button>
+            </div>
+
+            {railTab === 'plan' ? (
+              <>
+                <div className="doc-rail-card">
+                  <p className="doc-rail-title">Plan du document ({outline.length})</p>
+                  {outline.length === 0 ? (
+                    <p className="ds-muted" style={{ margin: 0, fontSize: 12 }}>Ajoutez des titres (H1, H2, H3) pour générer le plan interactif.</p>
+                  ) : (
+                    <nav className="doc-outline-list" aria-label="Plan">
+                      {outline.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={`doc-outline-item is-l${item.level}`}
+                          onClick={() => document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                        >
+                          {item.text}
+                        </button>
+                      ))}
+                    </nav>
+                  )}
+                </div>
+
+                <div className="doc-rail-card">
+                  <p className="doc-rail-title">Blocs intelligents ISO</p>
+                  <div className="doc-block-grid">
+                    <button type="button" className="doc-block-btn" onClick={() => insertBlock('cartouche')}>+ Cartouche ISO</button>
+                    <button type="button" className="doc-block-btn" onClick={() => setTableModal({ rows: 3, cols: 4, withHeaderRow: true })}>+ Tableau</button>
+                    <button type="button" className="doc-block-btn" onClick={() => insertBlock('raci')}>+ Matrice RACI</button>
+                    <button type="button" className="doc-block-btn" onClick={() => insertBlock('revisions')}>+ Historique</button>
+                    <button type="button" className="doc-block-btn" onClick={() => insertBlock('callout-info')}>+ Encadré Exigence</button>
+                    <button type="button" className="doc-block-btn" onClick={() => insertBlock('callout-warn')}>+ Encadré Vigilance</button>
+                    <button type="button" className="doc-block-btn" onClick={() => insertBlock('checklist')}>+ Checklist</button>
+                    <button type="button" className="doc-block-btn" onClick={() => insertBlock('toc')}>+ Sommaire</button>
+                  </div>
+                </div>
+
+                <div className="doc-rail-card">
+                  <p className="doc-rail-title">Métadonnées maîtrisées</p>
+                  <dl className="doc-rail-kv">
+                    <dt>Code</dt><dd className="ds-mono">{docCode}</dd>
+                    <dt>Type</dt><dd>{docTypeLabel}</dd>
+                    <dt>Accès</dt><dd>{classificationLabel}</dd>
+                    <dt>Propriétaire</dt><dd>{ownerName ?? '—'}</dd>
+                    <dt>Processus</dt><dd>{processName ?? '—'}</dd>
+                    <dt>Revue</dt><dd>{reviewDue ? new Date(reviewDue).toLocaleDateString('fr-FR') : '—'}</dd>
+                    <dt>Dernier état</dt><dd>{latestStatus === 'publie' ? 'Publié' : latestStatus === 'en_revue' ? 'En approbation' : latestStatus === 'brouillon' ? 'Brouillon' : 'Initial'}</dd>
+                  </dl>
+                </div>
+              </>
+            ) : null}
+
+            {railTab === 'style' ? (
+              <div className="doc-rail-card" style={{ display: 'grid', gap: 12 }}>
+                <p className="doc-rail-title" style={{ marginBottom: 0 }}>Personnalisation du document</p>
+
+                {/* Logo entreprise */}
+                <div className="doc-style-section">
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <span className="doc-style-lbl">Logo d’entreprise</span>
+                    <a className="link-btn" style={{ fontSize: 11 }} href={`/t/${slug}/parametres`}>
+                      {tenantLogo ? 'Changer' : 'Importer'}
+                    </a>
+                  </div>
+                  <label className="ent-inline-check" style={{ minHeight: 28, fontSize: 12 }}>
+                    <input type="checkbox" checked={style.showLogo} onChange={(e) => updateStyle('showLogo', e.target.checked)} />
+                    <span>Afficher le logo {tenantName}</span>
+                  </label>
+                  {style.showLogo ? (
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                      <label className="field" style={{ marginBottom: 0 }}>
+                        Position
+                        <select value={style.logoPosition} onChange={(e) => updateStyle('logoPosition', e.target.value as DocumentLogoPosition)}>
+                          <option value="gauche">Gauche</option>
+                          <option value="centre">Centré</option>
+                          <option value="droite">Droite</option>
+                        </select>
+                      </label>
+                      <label className="field" style={{ marginBottom: 0 }}>
+                        Hauteur ({style.logoHeightPx}px)
+                        <input type="range" min={24} max={72} value={style.logoHeightPx} onChange={(e) => updateStyle('logoHeightPx', Number(e.target.value))} />
+                      </label>
+                    </div>
+                  ) : null}
+                </div>
+
+                {/* Couleur d'accent */}
+                <div className="doc-style-section">
+                  <span className="doc-style-lbl">Couleur d’accent</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <input
+                      type="color"
+                      value={style.accentColor}
+                      onChange={(e) => updateStyle('accentColor', e.target.value)}
+                      style={{ width: 32, height: 28, padding: 1, borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface-2)' }}
+                    />
+                    {DOCUMENT_ACCENT_PRESETS.map((p) => (
+                      <button
+                        key={p.hex}
+                        type="button"
+                        className="doc-swatch"
+                        style={{ background: p.hex, outline: style.accentColor.toLowerCase() === p.hex ? '2px solid var(--accent)' : undefined }}
+                        title={p.label}
+                        onClick={() => updateStyle('accentColor', p.hex)}
+                      />
+                    ))}
+                    {tenantBrandColor ? (
+                      <button type="button" className="link-btn" style={{ fontSize: 11 }} onClick={() => updateStyle('accentColor', tenantBrandColor)}>
+                        Marque
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+
+                {/* Mise en page, typo, marges */}
+                <label className="field" style={{ marginBottom: 0 }}>
+                  Mise en page
+                  <select value={style.layout} onChange={(e) => updateStyle('layout', e.target.value as DocumentLayoutPreset)}>
+                    {(Object.keys(DOCUMENT_LAYOUT_LABELS) as DocumentLayoutPreset[]).map((k) => (
+                      <option key={k} value={k}>{DOCUMENT_LAYOUT_LABELS[k]}</option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="field" style={{ marginBottom: 0 }}>
+                  Typographie
+                  <select value={style.fontFamily} onChange={(e) => updateStyle('fontFamily', e.target.value as DocumentFontPreset)}>
+                    {(Object.keys(DOCUMENT_FONT_LABELS) as DocumentFontPreset[]).map((k) => (
+                      <option key={k} value={k}>{DOCUMENT_FONT_LABELS[k]}</option>
+                    ))}
+                  </select>
+                </label>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <label className="field" style={{ marginBottom: 0 }}>
+                    Taille ({style.fontSizePt} pt)
+                    <select value={String(style.fontSizePt)} onChange={(e) => updateStyle('fontSizePt', Number(e.target.value))}>
+                      {[9.5, 10, 10.5, 11, 11.5, 12, 13].map((pt) => <option key={pt} value={pt}>{pt} pt</option>)}
+                    </select>
+                  </label>
+                  <label className="field" style={{ marginBottom: 0 }}>
+                    Interligne
+                    <select value={String(style.lineHeight)} onChange={(e) => updateStyle('lineHeight', Number(e.target.value))}>
+                      {[1.35, 1.5, 1.6, 1.75, 1.9].map((lh) => <option key={lh} value={lh}>{lh}</option>)}
+                    </select>
+                  </label>
+                  <label className="field" style={{ marginBottom: 0 }}>
+                    Marges
+                    <select value={style.margins} onChange={(e) => updateStyle('margins', e.target.value as DocumentMarginPreset)}>
+                      {(Object.keys(DOCUMENT_MARGIN_LABELS) as DocumentMarginPreset[]).map((k) => (
+                        <option key={k} value={k}>{DOCUMENT_MARGIN_LABELS[k]}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field" style={{ marginBottom: 0 }}>
+                    Orientation
+                    <select value={style.orientation} onChange={(e) => updateStyle('orientation', e.target.value as DocumentOrientation)}>
+                      <option value="portrait">Portrait A4</option>
+                      <option value="paysage">Paysage A4</option>
+                    </select>
+                  </label>
+                </div>
+
+                {/* Options d'en-tête, pied & filigrane */}
+                <div className="doc-style-section">
+                  <label className="ent-inline-check" style={{ minHeight: 26, fontSize: 12 }}>
+                    <input type="checkbox" checked={style.showCartouche} onChange={(e) => updateStyle('showCartouche', e.target.checked)} />
+                    <span>Cartouche maîtrisé en tête</span>
+                  </label>
+                  <label className="ent-inline-check" style={{ minHeight: 26, fontSize: 12 }}>
+                    <input type="checkbox" checked={style.showClassificationBanner} onChange={(e) => updateStyle('showClassificationBanner', e.target.checked)} />
+                    <span>Badge de classification</span>
+                  </label>
+                  <label className="ent-inline-check" style={{ minHeight: 26, fontSize: 12 }}>
+                    <input type="checkbox" checked={style.showPageNumbers} onChange={(e) => updateStyle('showPageNumbers', e.target.checked)} />
+                    <span>Numérotation de pages</span>
+                  </label>
+                </div>
+
+                <label className="field" style={{ marginBottom: 0 }}>
+                  Filigrane diagonal (PDF &amp; aperçu)
+                  <input
+                    value={style.watermarkText}
+                    onChange={(e) => updateStyle('watermarkText', e.target.value)}
+                    placeholder="Ex. CONFIDENTIEL, BROUILLON"
+                    maxLength={60}
+                  />
+                </label>
+
+                <label className="field" style={{ marginBottom: 0 }}>
+                  Note d’en-tête (facultatif)
+                  <input
+                    value={style.headerNote}
+                    onChange={(e) => updateStyle('headerNote', e.target.value)}
+                    placeholder="Ex. Direction Qualité & Sécurité"
+                    maxLength={140}
+                  />
+                </label>
+
+                <label className="field" style={{ marginBottom: 0 }}>
+                  Pied de page personnalisé
+                  <input
+                    value={style.footerText}
+                    onChange={(e) => updateStyle('footerText', e.target.value)}
+                    placeholder={tenantFooterText || `${tenantName} — Reproduction interdite`}
+                    maxLength={200}
+                  />
+                </label>
+
+                <button type="button" className="btn btn-primary btn-sm" disabled={pending} onClick={saveStyleOnly}>
+                  Appliquer &amp; mémoriser le style
+                </button>
+              </div>
+            ) : null}
+
+            {railTab === 'historique' ? (
+              <div className="doc-rail-card" style={{ display: 'grid', gap: 10 }}>
+                <p className="doc-rail-title" style={{ marginBottom: 0 }}>Historique traçable ({versions.length})</p>
+                {versions.length === 0 ? (
+                  <p className="ds-muted" style={{ margin: 0, fontSize: 12 }}>Enregistrez votre première version pour démarrer la piste d’audit.</p>
+                ) : (
+                  <div className="doc-hist-list">
+                    {versions.map((v) => (
+                      <div className={`doc-hist-item${v.id === latestVersionId ? ' is-current' : ''}`} key={v.id}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <strong className="ds-mono" style={{ fontSize: 12 }}>v{v.semver}</strong>
+                          <span className={`doc-status doc-status--${v.status}`}>
+                            {v.status === 'publie' ? 'Publié' : v.status === 'en_revue' ? 'Approbation' : 'Brouillon'}
+                          </span>
+                          {v.bodySha256 ? <span className="ds-mono" style={{ marginLeft: 'auto', fontSize: 10 }} title={`SHA-256 : ${v.bodySha256}`}>{v.bodySha256.slice(0, 8)}</span> : null}
+                        </div>
+                        <div className="ds-muted" style={{ fontSize: 11 }}>
+                          {v.createdByName ?? '—'} · {new Date(v.createdAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                        </div>
+                        {v.changeNote ? <div style={{ fontSize: 11.5, color: 'var(--text)' }}>{v.changeNote}</div> : null}
+                        {v.hasBody ? (
+                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 2 }}>
+                            <button type="button" className="link-btn" style={{ fontSize: 11 }} disabled={pending} onClick={() => openVersionPreview(v)}>Aperçu</button>
+                            <button type="button" className="link-btn" style={{ fontSize: 11 }} disabled={pending} onClick={() => openVersionDiff(v)}>Comparer</button>
+                            <button type="button" className="link-btn" style={{ fontSize: 11 }} disabled={pending} onClick={() => restoreVersion(v)}>Restaurer</button>
+                            <a className="link-btn" style={{ fontSize: 11 }} href={`/t/${slug}/documents/${v.id}/export?format=pdf`}>PDF</a>
+                            <a className="link-btn" style={{ fontSize: 11 }} href={`/t/${slug}/documents/${v.id}/export?format=docx`}>DOCX</a>
+                          </div>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </aside>
+        ) : null}
+
+        {/* Feuille A4 interactive (avec style personnalisé + logo entreprise) */}
+        <div className="doc-paper-wrap">
+          <div
+            ref={paperRef}
+            className={`doc-a4-frame doc-layout--${style.layout}`}
+            style={{
+              maxWidth: paperMaxWidth,
+              '--doc-accent': style.accentColor,
+              '--doc-font': FONT_CSS[style.fontFamily],
+              '--doc-size': `${style.fontSizePt}pt`,
+              '--doc-lh': String(style.lineHeight),
+              '--doc-pad': MARGIN_PX[style.margins],
+            } as React.CSSProperties}
+          >
+            {style.watermarkText.trim() ? (
+              <div className="doc-watermark" aria-hidden="true">{style.watermarkText.trim()}</div>
+            ) : null}
+
+            {/* En-tête de feuille maîtrisée avec logo ENTREPRISE */}
+            {style.showCartouche ? (
+              <header className={`doc-sheet-cartouche is-logo-${style.logoPosition}`}>
+                <div className="doc-sheet-brand">
+                  {style.showLogo && tenantLogo ? (
+                    <img
+                      src={tenantLogo}
+                      alt={`Logo ${tenantName}`}
+                      className="doc-sheet-logo"
+                      style={{ height: style.logoHeightPx }}
+                    />
+                  ) : style.showLogo ? (
+                    <span className="doc-sheet-org-badge" style={{ background: style.accentColor }}>
+                      {tenantName}
+                    </span>
+                  ) : null}
+                  <div>
+                    <span className="doc-sheet-kicker">
+                      {style.headerNote.trim() || `${tenantName.toUpperCase()} · DOCUMENT MAÎTRISÉ`}
+                    </span>
+                    <strong>{docCode} · {docTypeLabel}</strong>
+                  </div>
+                </div>
+                <div className="doc-sheet-badges">
+                  {style.showClassificationBanner ? (
+                    <span
+                      className="doc-sheet-class"
+                      style={{ background: classColors.bg, color: classColors.fg, borderColor: classColors.border }}
+                    >
+                      {classificationLabel.toUpperCase()}
+                    </span>
+                  ) : null}
+                  <span className="doc-sheet-ver">v{semver}</span>
+                </div>
+              </header>
+            ) : null}
+
+            <div className="doc-editable">
+              <EditorContent editor={editor} />
+            </div>
+
+            <footer className="doc-sheet-footer">
+              <span>{effectiveFooter}</span>
+              {tenantLegalMention ? <span className="doc-sheet-legal">{tenantLegalMention}</span> : null}
+              {style.showPageNumbers ? <span className="doc-sheet-page">Page 1 / 1</span> : null}
+            </footer>
+          </div>
+        </div>
+      </div>
+
+      {/* Barre d'état */}
+      <div className="doc-statusbar">
+        <span>{words} mot{words > 1 ? 's' : ''} · {chars} caractères · ~{readMin} min de lecture</span>
+        <span>{inTable ? 'Curseur dans un tableau (ruban Tableau actif)' : 'Ctrl+S enregistrer · Ctrl+H rechercher'}</span>
+        <span>{dirty ? 'Modifications non enregistrées (brouillon local actif)' : 'Synchronisé'}</span>
+      </div>
+
+      {/* Modale Lien */}
+      {linkModal && editor ? (
+        <Dialog title="Insérer un lien hypertexte" onClose={() => setLinkModal(null)}>
+          <label className="field">
+            Adresse URL (https:// ou mailto:)
+            <input
+              value={linkModal.url}
+              onChange={(e) => setLinkModal({ url: e.target.value })}
+              placeholder="https://exemple.fr/procedure"
+              autoFocus
+            />
+          </label>
+          <div className="dialog-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { editor.chain().focus().unsetLink().run(); setLinkModal(null); }}>Retirer le lien</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setLinkModal(null)}>Annuler</button>
             <button
               type="button"
               className="btn btn-primary btn-sm"
               onClick={() => {
-                if (editorRef.current) {
-                  editorRef.current.innerHTML = sanitizeDocumentHtml(recoveredDraft);
-                  setRecoveredDraft(null);
-                  syncMeta();
-                  setDirty(true);
-                  setStatus('Brouillon local restauré.');
+                const u = linkModal.url.trim();
+                if (/^(https?:|mailto:|#)/i.test(u)) {
+                  editor.chain().focus().extendMarkRange('link').setLink({ href: u }).run();
                 }
+                setLinkModal(null);
               }}
             >
-              Restaurer
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => {
-                try { localStorage.removeItem(storageKey); } catch { /* ignore */ }
-                setRecoveredDraft(null);
-              }}
-            >
-              Ignorer
+              Appliquer
             </button>
           </div>
-        </div>
-      ) : null}
-
-      {/* Barre d'outils riche */}
-      <div className="doc-toolbar" role="toolbar" aria-label="Mise en forme">
-        <button type="button" className="tb-btn" title="Annuler (Ctrl+Z)" aria-label="Annuler" {...keep(() => cmd('undo'))}>↶</button>
-        <button type="button" className="tb-btn" title="Rétablir (Ctrl+Y)" aria-label="Rétablir" {...keep(() => cmd('redo'))}>↷</button>
-        <span className="tb-sep" />
-        <select className="tb-select" title="Style de paragraphe" value={block} onChange={(e) => { cmd('formatBlock', e.target.value); refreshState(); }} onMouseDown={(e) => e.stopPropagation()}>
-          {BLOCKS.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
-        </select>
-        <select className="tb-select" title="Police" defaultValue="" onChange={(e) => { if (e.target.value) cmd('fontName', e.target.value); e.currentTarget.selectedIndex = 0; }}>
-          {FONTS.map((f) => <option key={f.label} value={f.value}>{f.label}</option>)}
-        </select>
-        <select className="tb-select" title="Taille" defaultValue="" onChange={(e) => { if (e.target.value) cmd('fontSize', e.target.value); e.currentTarget.selectedIndex = 0; }}>
-          {SIZES.map((s) => <option key={s.label} value={s.value}>{s.label}</option>)}
-        </select>
-        <span className="tb-sep" />
-        <button type="button" className={`tb-btn${active.bold ? ' on' : ''}`} title="Gras (Ctrl+B)" aria-label="Gras" aria-pressed={active.bold} {...keep(() => cmd('bold'))}><b>G</b></button>
-        <button type="button" className={`tb-btn${active.italic ? ' on' : ''}`} title="Italique (Ctrl+I)" aria-label="Italique" aria-pressed={active.italic} {...keep(() => cmd('italic'))}><i>I</i></button>
-        <button type="button" className={`tb-btn${active.underline ? ' on' : ''}`} title="Souligné (Ctrl+U)" aria-label="Souligné" aria-pressed={active.underline} {...keep(() => cmd('underline'))}><u>S</u></button>
-        <button type="button" className="tb-btn" title="Barré" aria-label="Barré" {...keep(() => cmd('strikeThrough'))}><s>B</s></button>
-        <span className="tb-swatches" title="Couleur du texte">
-          <span className="tb-swatch-label">A</span>
-          {TEXT_COLORS.map((c) => <button type="button" key={c.value} className="tb-swatch" style={{ background: c.value }} title={`Couleur : ${c.label}`} aria-label={`Couleur : ${c.label}`} {...keep(() => cmd('foreColor', c.value))} />)}
-        </span>
-        <span className="tb-swatches" title="Surlignage">
-          <span className="tb-swatch-label">◐</span>
-          {HILITE_COLORS.map((c) => {
-            const name = c.value === 'transparent' ? 'Sans surlignage' : `Surlignage ${c.label.toLowerCase()}`;
-            return <button type="button" key={c.value} className="tb-swatch" style={{ background: c.value === 'transparent' ? 'repeating-linear-gradient(45deg,#ccc,#ccc 3px,#fff 3px,#fff 6px)' : c.value }} title={name} aria-label={name} {...keep(() => cmd('hiliteColor', c.value))} />;
-          })}
-        </span>
-        <span className="tb-sep" />
-        <button type="button" className="tb-btn" title="Liste à puces" aria-label="Liste à puces" {...keep(() => cmd('insertUnorderedList'))}>• —</button>
-        <button type="button" className="tb-btn" title="Liste numérotée" aria-label="Liste numérotée" {...keep(() => cmd('insertOrderedList'))}>1.</button>
-        <button type="button" className="tb-btn" title="Diminuer le retrait" aria-label="Diminuer le retrait" {...keep(() => cmd('outdent'))}>⇤</button>
-        <button type="button" className="tb-btn" title="Augmenter le retrait" aria-label="Augmenter le retrait" {...keep(() => cmd('indent'))}>⇥</button>
-        <span className="tb-sep" />
-        <button type="button" className="tb-btn" title="Aligner à gauche" aria-label="Aligner à gauche" {...keep(() => cmd('justifyLeft'))}>⯇</button>
-        <button type="button" className="tb-btn" title="Centrer" aria-label="Centrer" {...keep(() => cmd('justifyCenter'))}>≡</button>
-        <button type="button" className="tb-btn" title="Aligner à droite" aria-label="Aligner à droite" {...keep(() => cmd('justifyRight'))}>⯈</button>
-        <button type="button" className="tb-btn" title="Justifier" aria-label="Justifier" {...keep(() => cmd('justifyFull'))}>▤</button>
-        <span className="tb-sep" />
-        <button type="button" className="tb-btn tb-text" title="Insérer un tableau" onMouseDown={(e) => e.preventDefault()} onClick={() => setTableDialog(true)}>Tableau</button>
-        <button type="button" className="tb-btn tb-text" title="Insérer un lien" onMouseDown={(e) => e.preventDefault()} onClick={() => setLinkDialog(true)}>Lien</button>
-        <button type="button" className="tb-btn" title="Trait horizontal" aria-label="Trait horizontal" {...keep(() => cmd('insertHorizontalRule'))}>―</button>
-        <button type="button" className="tb-btn" title="Effacer la mise en forme" aria-label="Effacer la mise en forme" {...keep(() => cmd('removeFormat'))}>⌫</button>
-        <span className="spacer" />
-        <button type="button" className="tb-btn tb-text" title="Insérer un sommaire cliquable" {...keep(insertToc)}>Sommaire</button>
-        <button type="button" className="tb-btn tb-text" title="Choisir dans la bibliothèque de 12 modèles ISO" onMouseDown={(e) => e.preventDefault()} onClick={() => { setPendingTemplate(null); setTplDialog(true); }}>
-          Bibliothèque (12)
-        </button>
-      </div>
-
-      {/* Espace de travail Studio : Rail Plan & Blocs + Feuille A4 */}
-      <div className={`doc-studio-grid${focusMode ? ' is-focus' : ''}`}>
-        {!focusMode ? (
-          <aside className="doc-rail" aria-label="Plan et blocs documentaires">
-            <section className="card doc-rail-card">
-              <p className="drawer-section-label">Plan du document ({outline.length})</p>
-              {outline.length === 0 ? (
-                <p className="ds-muted" style={{ fontSize: 12, margin: 0 }}>Ajoutez des titres H1/H2/H3 pour structurer le sommaire.</p>
-              ) : (
-                <nav className="doc-outline-list" aria-label="Sections du document">
-                  {outline.map((item) => (
-                    <button
-                      type="button"
-                      key={item.id}
-                      className={`doc-outline-item lvl-${item.level}`}
-                      onClick={() => scrollToHeading(item.id)}
-                    >
-                      {item.text}
-                    </button>
-                  ))}
-                </nav>
-              )}
-            </section>
-
-            <section className="card doc-rail-card">
-              <p className="drawer-section-label">Blocs intelligents ISO</p>
-              <div className="doc-block-grid">
-                <button type="button" className="doc-block-btn" onMouseDown={(e) => e.preventDefault()} onClick={insertCartouche}>+ Cartouche ISO</button>
-                <button type="button" className="doc-block-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => setTableDialog(true)}>+ Tableau</button>
-                <button type="button" className="doc-block-btn" onMouseDown={(e) => e.preventDefault()} onClick={insertRaci}>+ Matrice RACI</button>
-                <button type="button" className="doc-block-btn" onMouseDown={(e) => e.preventDefault()} onClick={insertRevisionLog}>+ Historique</button>
-                <button type="button" className="doc-block-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => insertCallout('info')}>+ Encadré Exigence</button>
-                <button type="button" className="doc-block-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => insertCallout('warn')}>+ Encadré Vigilance</button>
-                <button type="button" className="doc-block-btn" onMouseDown={(e) => e.preventDefault()} onClick={insertChecklist}>+ Checklist</button>
-                <button type="button" className="doc-block-btn" onMouseDown={(e) => e.preventDefault()} onClick={insertToc}>+ Sommaire</button>
-              </div>
-            </section>
-
-            <section className="card doc-rail-card">
-              <p className="drawer-section-label">Métadonnées maîtrisées</p>
-              <dl className="doc-rail-kv">
-                <dt>Code</dt><dd className="ds-mono">{docCode}</dd>
-                <dt>Type</dt><dd>{docTypeLabel}</dd>
-                <dt>Propriétaire</dt><dd>{ownerName ?? 'Non attribué'}</dd>
-                <dt>Processus</dt><dd>{processName ?? '—'}</dd>
-                <dt>Revue</dt><dd className="ds-mono">{fmtDateFr(reviewDue)}</dd>
-                <dt>Dernier état</dt><dd>{latestStatus === 'publie' ? 'Publié' : latestStatus === 'en_revue' ? 'En approbation' : latestStatus === 'brouillon' ? 'Brouillon' : 'Initial'}</dd>
-              </dl>
-            </section>
-          </aside>
-        ) : null}
-
-        <div className="doc-page-sheet">
-          <div className="doc-a4-frame">
-            <div className="doc-sheet-cartouche">
-              <div>
-                <span className="doc-sheet-kicker">{tenantName} · DOCUMENT MAÎTRISÉ</span>
-                <strong>{docCode} · {docTypeLabel}{processName ? ` · ${processName}` : ''}</strong>
-              </div>
-              <span className="doc-sheet-ver">Prochaine version : v{semver}</span>
-            </div>
-            <div
-              ref={editorRef}
-              className="doc-editable"
-              contentEditable
-              suppressContentEditableWarning
-              aria-label="Contenu du document"
-              onInput={onEdit}
-              onKeyUp={refreshState}
-              onMouseUp={refreshState}
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Barre de statut enrichie */}
-      <div className="doc-editor-statusbar">
-        <span>{stats.words} mot{stats.words > 1 ? 's' : ''}</span>
-        <span className="ds-muted">· {stats.chars} car.</span>
-        <span className="ds-muted">· ~{stats.minutes} min de lecture</span>
-        <span className="ds-muted">· Ctrl+S pour enregistrer</span>
-        <span className="spacer" />
-        {status ? <span className="doc-editor-ok" role="status">{status}</span> : null}
-        {error ? <span className="form-error" role="alert" style={{ margin: 0 }}>{error}</span> : null}
-        {dirty && !error ? <span className="risk-mut-hint" style={{ margin: 0 }}>Modifications non enregistrées (sauvegarde locale active)</span> : null}
-        {!dirty && !status && !error && !draft ? <span className="risk-mut-hint" style={{ margin: 0 }}>Prêt à enregistrer la v{semver}.</span> : null}
-        {!dirty && !error && draft ? <a className="link-btn" href={ficheHref}>Gérer les versions &amp; accusés de lecture →</a> : null}
-      </div>
-
-      {/* Modale Lien */}
-      {linkDialog ? (
-        <Dialog title="Insérer un lien hypertexte" onClose={() => setLinkDialog(false)}>
-          <form onSubmit={submitLink}>
-            <label className="field">
-              Adresse (URL) *
-              <input value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} required autoFocus placeholder="https://…" />
-            </label>
-            <label className="field">
-              Libellé affiché (facultatif)
-              <input value={linkLabel} onChange={(e) => setLinkLabel(e.target.value)} placeholder="Utilise le texte sélectionné si vide" />
-            </label>
-            <div className="dialog-actions">
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setLinkDialog(false)}>Annuler</button>
-              <button type="submit" className="btn btn-primary btn-sm">Insérer le lien</button>
-            </div>
-          </form>
         </Dialog>
       ) : null}
 
       {/* Modale Tableau */}
-      {tableDialog ? (
-        <Dialog title="Insérer un tableau" onClose={() => setTableDialog(false)}>
-          <form onSubmit={submitTable}>
-            <div className="risk-form-grid">
-              <label className="field">
-                Lignes (en-tête inclus)
-                <input type="number" min={2} max={8} value={tableRows} onChange={(e) => setTableRows(Number(e.target.value))} />
-              </label>
-              <label className="field">
-                Colonnes
-                <input type="number" min={2} max={6} value={tableCols} onChange={(e) => setTableCols(Number(e.target.value))} />
-              </label>
-            </div>
-            <div className="dialog-actions">
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTableDialog(false)}>Annuler</button>
-              <button type="submit" className="btn btn-primary btn-sm">Insérer le tableau</button>
-            </div>
-          </form>
+      {tableModal && editor ? (
+        <Dialog title="Insérer un tableau" onClose={() => setTableModal(null)}>
+          <div className="risk-form-grid">
+            <label className="field">
+              Lignes
+              <input type="number" min={1} max={30} value={tableModal.rows} onChange={(e) => setTableModal({ ...tableModal, rows: Number(e.target.value) })} />
+            </label>
+            <label className="field">
+              Colonnes
+              <input type="number" min={1} max={12} value={tableModal.cols} onChange={(e) => setTableModal({ ...tableModal, cols: Number(e.target.value) })} />
+            </label>
+          </div>
+          <label className="ent-inline-check" style={{ marginTop: 8 }}>
+            <input type="checkbox" checked={tableModal.withHeaderRow} onChange={(e) => setTableModal({ ...tableModal, withHeaderRow: e.target.checked })} />
+            <span>Inclure une ligne d’en-tête</span>
+          </label>
+          <p className="risk-mut-hint">Cliquez ensuite dans une cellule pour afficher le ruban Tableau (ajouter/supprimer lignes &amp; colonnes, fusionner, colorer, redimensionner).</p>
+          <div className="dialog-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTableModal(null)}>Annuler</button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                editor.chain().focus().insertTable({
+                  rows: Math.max(1, Math.min(30, tableModal.rows)),
+                  cols: Math.max(1, Math.min(12, tableModal.cols)),
+                  withHeaderRow: tableModal.withHeaderRow,
+                }).run();
+                setTableModal(null);
+              }}
+            >
+              Insérer
+            </button>
+          </div>
         </Dialog>
       ) : null}
 
-      {/* Modale Bibliothèque de 12 modèles */}
-      {tplDialog ? (
-        <Dialog title="Bibliothèque de modèles ISO / SMSI / QMS" onClose={() => { setTplDialog(false); setPendingTemplate(null); }}>
-          {pendingTemplate ? (
-            <div style={{ display: 'grid', gap: 10 }}>
-              <p className="hint" style={{ margin: 0 }}>
-                Remplacer le contenu actuel par le modèle <b>{pendingTemplate.title}</b> ({pendingTemplate.normRef}) ?
-                Les modifications non enregistrées dans l’éditeur seront remplacées.
-              </p>
-              <div className="dialog-actions">
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPendingTemplate(null)}>Retour</button>
-                <button type="button" className="btn btn-primary btn-sm" onClick={() => applyTemplate(pendingTemplate)}>Appliquer ce modèle</button>
-              </div>
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gap: 12 }}>
-              <div className="ds-tabs" style={{ marginBottom: 0 }}>
-                <button type="button" className={`ds-tab${tplCategory === 'tous' ? ' is-active' : ''}`} onClick={() => setTplCategory('tous')}>Tous ({DOCUMENT_TEMPLATE_CATALOG.length})</button>
-                {(Object.keys(TEMPLATE_CATEGORY_LABEL) as TemplateCategory[]).map((cat) => (
-                  <button key={cat} type="button" className={`ds-tab${tplCategory === cat ? ' is-active' : ''}`} onClick={() => setTplCategory(cat)}>
-                    {TEMPLATE_CATEGORY_LABEL[cat]}
-                  </button>
-                ))}
-              </div>
-              <div className="tpl-list">
-                {filteredTemplates.map((t) => (
-                  <div key={t.key} className={`tpl-card${t.docType === docType ? ' is-match' : ''}`}>
-                    <div>
-                      <div className="tpl-card-head">
-                        <strong>{t.title}</strong>
-                        <span className="ds-chip">{t.normRef}</span>
-                      </div>
-                      <p className="ds-muted" style={{ fontSize: 12, margin: '3px 0 0' }}>{t.description}</p>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => (stats.words > 0 ? setPendingTemplate(t) : applyTemplate(t))}
-                    >
-                      Appliquer
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+      {/* Modale Image */}
+      {imageModal && editor ? (
+        <Dialog title="Insérer une image ou un schéma" onClose={() => setImageModal(null)}>
+          <div style={{ display: 'grid', gap: 12 }}>
+            <label className="btn btn-ghost btn-sm" style={{ cursor: 'pointer', justifyContent: 'center' }}>
+              Importer depuis votre ordinateur (PNG, JPG, WebP · 1,5 Mo max)
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={onImageUpload} style={{ display: 'none' }} />
+            </label>
+            <div style={{ textAlign: 'center', fontSize: 11.5, color: 'var(--text-3)' }}>ou par URL HTTPS</div>
+            <label className="field" style={{ marginBottom: 0 }}>
+              URL de l’image
+              <input value={imageModal.url} onChange={(e) => setImageModal({ ...imageModal, url: e.target.value })} placeholder="https://…" />
+            </label>
+            <label className="field" style={{ marginBottom: 0 }}>
+              Texte alternatif (accessibilité)
+              <input value={imageModal.alt} onChange={(e) => setImageModal({ ...imageModal, alt: e.target.value })} placeholder="Ex. Schéma réseau DMZ" />
+            </label>
+          </div>
+          <div className="dialog-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setImageModal(null)}>Annuler</button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={!/^https?:\/\//i.test(imageModal.url.trim())}
+              onClick={() => {
+                editor.chain().focus().setImage({ src: imageModal.url.trim(), alt: imageModal.alt.trim() }).run();
+                setImageModal(null);
+              }}
+            >
+              Insérer l’image
+            </button>
+          </div>
         </Dialog>
       ) : null}
-    </main>
+
+      {/* Modale Bibliothèque 12 modèles */}
+      {templatesModal && editor ? (
+        <Dialog title="Bibliothèque de modèles ISO / SMSI / QMS" onClose={() => setTemplatesModal(false)}>
+          <div className="ds-tabs" style={{ marginBottom: 10 }}>
+            <button type="button" className={`ds-tab${tplCat === 'tous' ? ' is-active' : ''}`} onClick={() => setTplCat('tous')}>Tous ({DOCUMENT_TEMPLATE_CATALOG.length})</button>
+            {(Object.keys(TEMPLATE_CATEGORY_LABEL) as TemplateCategory[]).map((c) => (
+              <button key={c} type="button" className={`ds-tab${tplCat === c ? ' is-active' : ''}`} onClick={() => setTplCat(c)}>
+                {TEMPLATE_CATEGORY_LABEL[c]}
+              </button>
+            ))}
+          </div>
+          <div className="tpl-list">
+            {filteredTemplates.map((t: RichDocumentTemplate) => (
+              <div className={`tpl-card${t.docType === docType ? ' is-match' : ''}`} key={t.key}>
+                <div>
+                  <div className="tpl-card-head">
+                    <strong>{t.title}</strong>
+                    <span className="ds-chip">{t.normRef}</span>
+                  </div>
+                  <p className="ds-muted" style={{ fontSize: 12, margin: '4px 0 0' }}>{t.description}</p>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => {
+                    editor.commands.setContent(t.html);
+                    setDirty(true);
+                    setTemplatesModal(false);
+                  }}
+                >
+                  Charger
+                </button>
+              </div>
+            ))}
+          </div>
+          <div className="dialog-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTemplatesModal(false)}>Fermer</button>
+          </div>
+        </Dialog>
+      ) : null}
+
+      {/* Modale Aperçu historique */}
+      {previewSnapshot ? (
+        <Dialog title={`Aperçu historique — v${previewSnapshot.semver}`} onClose={() => setPreviewSnapshot(null)}>
+          <div className="ds-muted" style={{ fontSize: 12, marginBottom: 10 }}>
+            Par {previewSnapshot.createdByName ?? '—'} · {previewSnapshot.createdAt}
+            {previewSnapshot.bodySha256 ? ` · SHA-256 ${previewSnapshot.bodySha256.slice(0, 14)}…` : ''}
+            {previewSnapshot.changeNote ? ` · ${previewSnapshot.changeNote}` : ''}
+          </div>
+          <div className="doc-body-view" style={{ maxHeight: '55vh' }} dangerouslySetInnerHTML={{ __html: sanitizeDocumentHtml(previewSnapshot.body) }} />
+          <div className="dialog-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPreviewSnapshot(null)}>Fermer</button>
+          </div>
+        </Dialog>
+      ) : null}
+
+      {/* Modale Comparaison visuelle (Diff) */}
+      {diffModal ? (
+        <Dialog title={`Comparaison : ${diffModal.fromSemver} → ${diffModal.toLabel}`} onClose={() => setDiffModal(null)}>
+          <div style={{ display: 'flex', gap: 12, marginBottom: 10, fontSize: 12 }}>
+            <span className="pill pill--ok">+{diffStats.added} mots ajoutés</span>
+            <span className="pill pill--danger">−{diffStats.removed} mots supprimés</span>
+          </div>
+          <div className="doc-diff-view">
+            {diffParts.map((part, i) => (
+              <span
+                key={i}
+                className={part.added ? 'doc-diff-add' : part.removed ? 'doc-diff-del' : undefined}
+              >
+                {part.value}
+              </span>
+            ))}
+          </div>
+          <div className="dialog-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDiffModal(null)}>Fermer</button>
+          </div>
+        </Dialog>
+      ) : null}
+    </div>
   );
 }

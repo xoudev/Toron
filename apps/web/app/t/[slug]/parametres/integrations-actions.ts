@@ -2,21 +2,29 @@
 
 import {
   API_KEY_SCOPES,
+  MEMBERSHIP_ROLES,
+  SSO_PROVIDER_PRESETS,
   WEBHOOK_EVENTS,
   canConfigureOrganisation,
   generateApiKey,
   generateWebhookSecret,
   validateWebhookUrl,
   type ApiKeyScope,
+  type MembershipRole,
+  type SsoProviderPreset,
   type WebhookEvent,
 } from '@toron/core';
 import {
   createApiKeyRecord,
   createWebhookRecord,
+  deleteTenantSsoConfig,
   deleteWebhookRecord,
+  getTenantSsoConfig,
   listWebhooks,
+  recordTenantSsoTest,
   revokeApiKeyRecord,
   setWebhookActive,
+  upsertTenantSsoConfig,
   withTenant,
   writeAuditEntry,
 } from '@toron/db';
@@ -24,6 +32,7 @@ import { revalidatePath } from 'next/cache';
 
 import { appDb } from '@/lib/db';
 import { env } from '@/lib/env';
+import { encryptSsoSecret, testOidcConnection, validateOidcIssuerUrl } from '@/lib/oidc';
 import { getTenantContext } from '@/lib/tenant-context-cache';
 import { sendTestWebhook } from '@/lib/webhooks';
 
@@ -175,4 +184,121 @@ export async function testWebhookAction(slug: string, id: string) {
   return res.ok
     ? { ok: true as const, message: `Test réussi (HTTP ${res.statusCode}).` }
     : { ok: false as const, message: `Échec du test (${res.error ?? `HTTP ${res.statusCode ?? '?'}`}).` };
+}
+
+export async function saveTenantSsoAction(
+  slug: string,
+  formData: FormData,
+): Promise<{ ok: true; message: string } | { ok: false; message: string }> {
+  const ctx = await getTenantContext(slug);
+  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) {
+    return { ok: false, message: 'Droits insuffisants pour configurer le SSO.' };
+  }
+
+  const enabled = formData.get('enabled') === 'on';
+  const presetRaw = String(formData.get('providerPreset') ?? 'oidc');
+  const providerPreset: SsoProviderPreset = (SSO_PROVIDER_PRESETS as readonly string[]).includes(presetRaw)
+    ? (presetRaw as SsoProviderPreset)
+    : 'oidc';
+  const providerName = String(formData.get('providerName') ?? '').trim();
+  const rawIssuer = String(formData.get('issuerUrl') ?? '').trim();
+  const clientId = String(formData.get('clientId') ?? '').trim();
+  const rawSecret = String(formData.get('clientSecret') ?? '').trim();
+  const scopes = String(formData.get('scopes') ?? 'openid email profile').trim() || 'openid email profile';
+  const rawDomains = String(formData.get('emailDomains') ?? '');
+  const emailDomains = Array.from(
+    new Set(
+      rawDomains
+        .split(/[\s,;]+/)
+        .map((d) => d.trim().toLowerCase().replace(/^@/, ''))
+        .filter((d) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d)),
+    ),
+  );
+  const jitProvisioning = formData.get('jitProvisioning') === 'on';
+  const rawRole = String(formData.get('defaultRole') ?? 'lecteur');
+  const defaultRole: MembershipRole = (MEMBERSHIP_ROLES as readonly string[]).includes(rawRole) && rawRole !== 'owner'
+    ? (rawRole as MembershipRole)
+    : 'lecteur';
+  const enforceSso = formData.get('enforceSso') === 'on';
+
+  if (providerName.length < 2 || providerName.length > 120) {
+    return { ok: false, message: 'Nom du fournisseur SSO requis (2 à 120 caractères).' };
+  }
+  const issuerCheck = validateOidcIssuerUrl(rawIssuer, env().TORON_ENV !== 'production');
+  if (!issuerCheck.ok) {
+    return { ok: false, message: issuerCheck.reason };
+  }
+  if (!clientId) {
+    return { ok: false, message: 'Identifiant client (Client ID) requis.' };
+  }
+
+  try {
+    const secretEnc = rawSecret ? encryptSsoSecret(rawSecret, env().BETTER_AUTH_SECRET) : null;
+    await withTenant(appDb().db, ctx.tenantId, async (tx) => {
+      await upsertTenantSsoConfig(tx, {
+        tenantId: ctx.tenantId,
+        enabled,
+        providerPreset,
+        providerName,
+        issuerUrl: issuerCheck.url,
+        clientId,
+        clientSecretEnc: secretEnc,
+        scopes,
+        emailDomains,
+        jitProvisioning,
+        defaultRole,
+        enforceSso,
+      });
+      await writeAuditEntry(tx, {
+        tenantId: ctx.tenantId,
+        actorUserId: ctx.userId,
+        action: 'sso.config_updated',
+        objectType: 'tenant_sso',
+        objectId: ctx.tenantId,
+        after: { enabled, providerPreset, providerName, issuerUrl: issuerCheck.url, emailDomains, jitProvisioning, defaultRole },
+      });
+    });
+    revalidatePath(`/t/${slug}/parametres`);
+    return { ok: true, message: enabled ? 'Configuration SSO OIDC enregistrée et activée.' : 'Configuration SSO enregistrée (inactive).' };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : 'Erreur lors de l’enregistrement SSO.' };
+  }
+}
+
+export async function testTenantSsoAction(
+  slug: string,
+  issuerOverride?: string,
+): Promise<{ ok: true; message: string } | { ok: false; message: string }> {
+  const ctx = await getTenantContext(slug);
+  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) {
+    return { ok: false, message: 'Droits insuffisants.' };
+  }
+  const saved = await withTenant(appDb().db, ctx.tenantId, (tx) => getTenantSsoConfig(tx));
+  const issuer = (issuerOverride?.trim() || saved?.issuerUrl || '').trim();
+  if (!issuer) return { ok: false, message: 'Renseignez d’abord l’URL d’émetteur OIDC.' };
+  const result = await testOidcConnection(issuer);
+  if (saved) {
+    await withTenant(appDb().db, ctx.tenantId, (tx) => recordTenantSsoTest(tx, result.ok));
+    revalidatePath(`/t/${slug}/parametres`);
+  }
+  return result.ok ? { ok: true, message: result.message } : { ok: false, message: result.message };
+}
+
+export async function deleteTenantSsoAction(slug: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  const ctx = await getTenantContext(slug);
+  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) {
+    return { ok: false, message: 'Droits insuffisants.' };
+  }
+  await withTenant(appDb().db, ctx.tenantId, async (tx) => {
+    await deleteTenantSsoConfig(tx);
+    await writeAuditEntry(tx, {
+      tenantId: ctx.tenantId,
+      actorUserId: ctx.userId,
+      action: 'sso.config_deleted',
+      objectType: 'tenant_sso',
+      objectId: ctx.tenantId,
+    });
+  });
+  revalidatePath(`/t/${slug}/parametres`);
+  return { ok: true };
 }

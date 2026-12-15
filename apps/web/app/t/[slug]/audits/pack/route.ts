@@ -1,4 +1,4 @@
-import { buildSealedAuditPack, toCsv, type ZipEntryInput } from '@toron/core';
+import { buildSealedAuditPack, canReadDocument, toCsv, type ZipEntryInput } from '@toron/core';
 import {
   getAuditChainHead,
   getVersionBody,
@@ -153,9 +153,10 @@ export async function GET(
       ),
     });
 
-    // Politiques publiées (snapshots HTML)
+    // Politiques publiées autorisées pour le demandeur (contrôle classification RBAC)
     for (const doc of docs) {
       if (!doc.publishedVersionId) continue;
+      if (!canReadDocument(ctx.role, ctx.userId, doc)) continue;
       const body = await getVersionBody(tx, doc.publishedVersionId, { publishedOnly: true });
       if (body) {
         files.push({

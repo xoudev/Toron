@@ -31,7 +31,7 @@ export async function listCalendarEvents(tx: TenantTx, slug: string, todayIso: s
     tx.execute(sql`
       SELECT id, title, valid_until::text AS d
         FROM evidences
-       WHERE valid_until IS NOT NULL
+       WHERE valid_until IS NOT NULL AND superseded_by IS NULL
     `),
     tx.execute(sql`
       SELECT id, title, review_due::text AS d
@@ -39,9 +39,9 @@ export async function listCalendarEvents(tx: TenantTx, slug: string, todayIso: s
        WHERE review_due IS NOT NULL
     `),
     tx.execute(sql`
-      SELECT id, title, planned_date::text AS d, status
+      SELECT id, title, planned_at::text AS d, status
         FROM audits
-       WHERE planned_date IS NOT NULL AND status <> 'cloture'
+       WHERE planned_at IS NOT NULL AND status <> 'clos'
     `),
     tx.execute(sql`
       SELECT id, title, scheduled_on::text AS d
@@ -51,12 +51,12 @@ export async function listCalendarEvents(tx: TenantTx, slug: string, todayIso: s
     tx.execute(sql`
       SELECT id, title, held_at::date::text AS d
         FROM management_reviews
-       WHERE status <> 'cloturee' AND held_at IS NOT NULL
+       WHERE status <> 'close' AND held_at IS NOT NULL
     `),
     tx.execute(sql`
-      SELECT id, title, expires_at::text AS d
-        FROM exceptions
-       WHERE status = 'approuvee' AND expires_at IS NOT NULL
+      SELECT id, title, expires_on::text AS d
+        FROM policy_exceptions
+       WHERE status = 'approuvee' AND expires_on IS NOT NULL
     `),
     tx.execute(sql`
       SELECT id, title, due_date::text AS d, severity

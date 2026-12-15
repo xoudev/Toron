@@ -60,8 +60,15 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px 18px;
   flex-wrap: wrap;
+}
+.settings-card-head > div:first-child {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.settings-card-head > :last-child:not(:first-child) {
+  flex: none;
 }
 .settings-card h2 {
   font-size: 15px;
@@ -207,16 +214,16 @@
 }
 .perm-matrix th,
 .perm-matrix td {
-  padding: 6px 8px;
+  padding: 7px 5px;
   border-bottom: 1px solid var(--border);
   text-align: center;
   white-space: nowrap;
 }
 .perm-matrix th {
   font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--text-3);
 }
@@ -225,15 +232,17 @@
   text-align: left;
   color: var(--text);
   white-space: normal;
+  padding-left: 0;
+  padding-right: 10px;
 }
 .perm-cell {
   display: inline-block;
-  min-width: 64px;
-  padding: 1px 6px;
+  min-width: 54px;
+  padding: 2px 5px;
   border-radius: var(--radius-s);
   font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
+  font-size: 9.5px;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
 }
 .perm--gestion {

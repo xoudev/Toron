@@ -1280,6 +1280,52 @@ input[type='file']::file-selector-button:hover {
   }
 }
 
+/* Cartes KPI transverses (Vulnérabilités, Calendrier, synthèses) */
+.kpi {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kpi-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.kpi-value {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.kpi-sub {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.kpi--danger {
+  border-color: color-mix(in srgb, var(--danger) 42%, var(--border));
+}
+.kpi--danger .kpi-value {
+  color: var(--danger);
+}
+.kpi--warn {
+  border-color: color-mix(in srgb, var(--warn) 42%, var(--border));
+}
+.kpi--warn .kpi-value {
+  color: var(--warn);
+}
+.kpi--ok {
+  border-color: color-mix(in srgb, var(--ok) 36%, var(--border));
+}
+.kpi--ok .kpi-value {
+  color: var(--ok);
+}
+
 /* Cartes de formulaires & barres d'outils enterprise */
 .ent-bar {
   padding: 14px 18px;

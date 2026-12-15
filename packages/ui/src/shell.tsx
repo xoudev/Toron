@@ -2,7 +2,9 @@ import {
   Alert02Icon,
   Analytics01Icon,
   Audit01Icon,
+  Bug01Icon,
   Building03Icon,
+  Calendar03Icon,
   ClipboardIcon,
   CubeIcon,
   DangerIcon,
@@ -160,6 +162,7 @@ function NavigationIcon({ label }: { label: string }) {
   const icon =
     label === 'Tableau de bord' ? DashboardSquare01Icon :
     label === 'Mon travail' ? Task01Icon :
+    label === 'Calendrier SMSI' ? Calendar03Icon :
     label === 'Référentiels' ? BookOpen01Icon :
     label === 'Contrôles internes' ? CheckmarkSquare02Icon :
     label === 'Obligations' ? ClipboardIcon :
@@ -168,6 +171,7 @@ function NavigationIcon({ label }: { label: string }) {
     label === 'Plan d’action' ? TaskEdit01Icon :
     label === 'Registre des risques' ? DangerIcon :
     label === 'Ateliers EBIOS RM' ? WorkflowCircle06Icon :
+    label === 'Vulnérabilités' ? Bug01Icon :
     label === 'Incidents' ? Alert02Icon :
     label === 'Continuité d’activité' ? RefreshIcon :
     label === 'Cartographie des actifs' ? CubeIcon :

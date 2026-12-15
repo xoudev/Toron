@@ -35,7 +35,10 @@
   gap: 4px;
 }
 .drg-scope .ds-chip {
-  max-width: 200px;
+  display: inline-block;
+  max-width: 210px;
+  line-height: 18px;
+  vertical-align: middle;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -93,10 +93,14 @@ button.ds-legend-item[aria-pressed='true'] {
   border: 1px solid var(--border);
   border-radius: 12px;
   overflow: hidden;
+  max-width: 100%;
+  min-width: 0;
   box-shadow: var(--shadow);
 }
 .ds-scroll {
+  width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .ds-table {
   width: 100%;
@@ -282,19 +286,20 @@ button.ds-legend-item[aria-pressed='true'] {
   color: var(--accent);
 }
 
-/* Chip mono d'exigence/référentiel + fil orange de mutualisation. */
+/* Chip mono d'exigence/référentiel + témoin d'accentuation de mutualisation. */
 .ds-refchips {
   display: inline-flex;
   align-items: center;
-  gap: 0;
+  gap: 4px;
   flex-wrap: wrap;
 }
 .ds-refchip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 20px;
-  padding: 0 8px;
+  min-height: 22px;
+  padding: 2px 8px;
+  line-height: 1.3;
   border: 1px solid var(--border);
   border-radius: 5px;
   background: var(--surface);
@@ -1156,6 +1161,7 @@ input[type='file']::file-selector-button:hover {
   flex-wrap: wrap;
   gap: 4px;
   padding: 4px;
+  max-width: 100%;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;

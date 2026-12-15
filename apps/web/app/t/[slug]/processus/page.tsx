@@ -44,7 +44,7 @@ export default async function ProcessusPage({ params }: { params: Promise<{ slug
             <h1>Processus</h1>
             <p className="sub">
               Cartographie des processus par famille (Management, Réalisation, Support). Chaque
-              fiche porte sa cartouche SIPOC, ses indicateurs et ses exigences — le fil orange
+              fiche porte sa cartouche SIPOC, ses indicateurs et ses exigences — le témoin d’accentuation
               marque un contrôle ISO 27001 adossé au QMS : sécurité et qualité mutualisées.
             </p>
           </div>

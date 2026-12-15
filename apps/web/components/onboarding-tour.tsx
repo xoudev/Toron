@@ -28,7 +28,7 @@ const STEPS: TourStep[] = [
     title: 'Prenez en main Toron en 60 secondes',
     body: 'Cette visite interactive vous guide à travers le cockpit de conformité, la matrice des risques, les ateliers EBIOS RM et la chronologie NIS 2.',
     bullets: [
-      'Un seul contrôle couvre ISO 27001, NIS 2, RGPD et ISO 9001',
+      'Un seul contrôle couvre ISO 27001, NIS 2, DORA, SecNumCloud, SOC 2, HDS et RGPD',
       'Navigation guidée entre les modules réels de votre organisation',
       'Interruptible à tout moment avec Échap ou le bouton Passer',
     ],

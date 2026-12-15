@@ -142,7 +142,7 @@ function SidebarItem({ item }: { item: NavItem }) {
 
   if (item.disabled) {
     return (
-      <span className="nav-item" aria-disabled="true" title="Disponible dans une phase ultérieure">
+      <span className="nav-item" aria-disabled="true" title="Module désactivé">
         {icon}
         <span className="nav-item-label">{item.label}</span>
         {badge}

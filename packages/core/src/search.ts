@@ -3,13 +3,14 @@
 // dérivation sert à l'affichage et à la recherche par code.
 
 export const SEARCH_KINDS = [
-  'risque', 'action', 'incident', 'nc', 'document', 'preuve', 'exigence', 'controle',
-  'audit', 'fournisseur', 'obligation', 'traitement', 'actif', 'processus', 'revue', 'derogation', 'formation', 'continuite', 'satisfaction',
+  'risque', 'vulnerabilite', 'action', 'incident', 'nc', 'document', 'preuve', 'exigence', 'controle',
+  'audit', 'fournisseur', 'obligation', 'traitement', 'aipd', 'dsar', 'actif', 'processus', 'revue', 'derogation', 'formation', 'continuite', 'satisfaction',
 ] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
 
 export const SEARCH_KIND_META: Record<SearchKind, { label: string; prefix: string | null; path: string }> = {
   risque: { label: 'Risque', prefix: 'RSK', path: '/risques' },
+  vulnerabilite: { label: 'Vulnérabilité', prefix: 'VUL', path: '/vulnerabilites' },
   action: { label: 'Action', prefix: 'ACT', path: '/plan-action' },
   incident: { label: 'Incident', prefix: 'INC', path: '/incidents' },
   nc: { label: 'Non-conformité', prefix: 'NC', path: '/non-conformites' },
@@ -21,6 +22,8 @@ export const SEARCH_KIND_META: Record<SearchKind, { label: string; prefix: strin
   fournisseur: { label: 'Fournisseur', prefix: 'FRN', path: '/fournisseurs' },
   obligation: { label: 'Obligation', prefix: 'OBL', path: '/obligations' },
   traitement: { label: 'Traitement', prefix: 'TRT', path: '/traitements' },
+  aipd: { label: 'Analyse d’impact (AIPD)', prefix: null, path: '/traitements?onglet=aipd' },
+  dsar: { label: 'Demande RGPD (DSAR)', prefix: null, path: '/traitements?onglet=dsar' },
   actif: { label: 'Actif', prefix: 'AST', path: '/actifs' },
   processus: { label: 'Processus', prefix: 'PRC', path: '/processus' },
   revue: { label: 'Revue de direction', prefix: 'REV', path: '/revue-direction' },

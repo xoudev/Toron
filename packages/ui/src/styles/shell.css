@@ -15,14 +15,13 @@ body {
   height: 100%;
 }
 
-/* Barres de défilement discrètes, alignées sur les tokens du thème. */
+/* Barres de défilement alignées sur les tokens du thème (contraste ≥ 3:1). */
 * {
-  scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
 }
 *::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 *::-webkit-scrollbar-track {
   background: transparent;
@@ -41,6 +40,7 @@ body {
   line-height: 1.5;
   background: var(--bg);
   color: var(--text);
+  overflow-x: clip;
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -109,6 +109,7 @@ button {
   padding: 28px 34px 48px;
   max-width: 1360px;
   width: 100%;
+  min-width: 0;
   margin: 0 auto;
 }
 

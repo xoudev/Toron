@@ -104,6 +104,13 @@ export const DEMO = {
   complaintInversion: 'd0000000-0000-4000-8000-0000000001d5',
   supplierRequestTransporteur: 'd0000000-0000-4000-8000-0000000001e1',
   supplierRequestInfogerance: 'd0000000-0000-4000-8000-0000000001e2',
+  vulnWmsIdor: 'd0000000-0000-4000-8000-0000000001f1',
+  vulnOpenSsh: 'd0000000-0000-4000-8000-0000000001f2',
+  vulnHsts: 'd0000000-0000-4000-8000-0000000001f3',
+  dpiaVideo: 'd0000000-0000-4000-8000-000000000201',
+  dpiaGeoloc: 'd0000000-0000-4000-8000-000000000202',
+  dsarAcces: 'd0000000-0000-4000-8000-000000000211',
+  dsarEffacement: 'd0000000-0000-4000-8000-000000000212',
   slug: 'meridiane-logistics',
   // Identifiants de démonstration locaux — communiqués par la sortie du CLI.
   password: 'Meridiane#Demo2026',
@@ -1579,6 +1586,99 @@ export async function seedDemoTenant(connectionString: string): Promise<void> {
                 ${`${openedOn}T09:00:00+02:00`}, ${DEMO.userCamille}, ${DEMO.userCamille})
         ON CONFLICT (id) DO NOTHING`;
     }
+
+    // ── Vulnérabilités & tests d'intrusion (AppSec / SecOps) ────────────
+    const demoVulns = [
+      {
+        id: DEMO.vulnWmsIdor,
+        title: 'Contrôle d’accès défaillant (IDOR) sur l’export des bons de livraison WMS',
+        source: 'pentest',
+        campaign: 'Pentest Applicatif WMS — S2 2026',
+        cve: null,
+        cvss: '8.8',
+        severity: 'critique',
+        status: 'ouverte',
+        detectedAt: '2026-12-10',
+        dueDate: '2026-12-17',
+        remediatedAt: null,
+        assetId: DEMO.assetWms,
+        riskId: DEMO.riskCompteDistant,
+        ownerId: DEMO.userClaire,
+        description: 'Un compte prestataire peut consulter un bon de livraison d’un autre client en incrémentant l’identifiant numérique dans /api/shipments/:id. Vérifier l’appartenance organisationnelle côté serveur.',
+      },
+      {
+        id: DEMO.vulnOpenSsh,
+        title: 'CVE-2026-2145 — OpenSSH obsolète sur les passerelles EDI',
+        source: 'scan',
+        campaign: 'Scan Trivy / Infrastructure Q4 2026',
+        cve: 'CVE-2026-2145',
+        cvss: '7.5',
+        severity: 'elevee',
+        status: 'en_cours',
+        detectedAt: '2026-12-01',
+        dueDate: '2026-12-31',
+        remediatedAt: null,
+        assetId: DEMO.assetServeurs,
+        riskId: DEMO.riskObsolescence,
+        ownerId: DEMO.userClaire,
+        description: 'Paquet OpenSSH < 9.9p2 exposé sur le bastion SFTP des flux EDI. Mise à jour planifiée lors de la fenêtre de maintenance hebdomadaire.',
+      },
+      {
+        id: DEMO.vulnHsts,
+        title: 'Absence d’en-tête HSTS preload sur le portail suivi colis',
+        source: 'audit_code',
+        campaign: 'Revue durcissement Nginx — T3 2026',
+        cve: null,
+        cvss: '4.3',
+        severity: 'moyenne',
+        status: 'corrigee',
+        detectedAt: '2026-09-12',
+        dueDate: '2026-12-11',
+        remediatedAt: '2026-10-04',
+        assetId: DEMO.assetServeurs,
+        riskId: null,
+        ownerId: DEMO.userAntoine,
+        description: 'Directive Strict-Transport-Security ajoutée sur le reverse proxy avec max-age=31536000 et includeSubDomains.',
+      },
+    ] as const;
+
+    for (const v of demoVulns) {
+      await sql`
+        INSERT INTO vulnerabilities
+          (id, tenant_id, title, source, campaign_name, cve_id, cvss_score, severity, status, detected_at, due_date, remediated_at,
+           affected_asset_id, linked_risk_id, owner_user_id, description, created_by)
+        VALUES
+          (${v.id}, ${DEMO.tenantId}, ${v.title}, ${v.source}, ${v.campaign}, ${v.cve}, ${v.cvss}, ${v.severity}, ${v.status},
+           ${v.detectedAt}, ${v.dueDate}, ${v.remediatedAt}, ${v.assetId}, ${v.riskId}, ${v.ownerId}, ${v.description}, ${DEMO.userClaire})
+        ON CONFLICT (id) DO NOTHING`;
+    }
+
+    // ── RGPD opérationnel : AIPD (Art. 35) et demandes DSAR (Art. 15-22) ─
+    await sql`
+      INSERT INTO dpia_assessments
+        (id, tenant_id, processing_id, title, status, necessity_summary, risks_summary, mitigation_measures, residual_risk, reviewer_user_id, validated_at, next_review_at, created_by)
+      VALUES
+        (${DEMO.dpiaVideo}, ${DEMO.tenantId}, ${DEMO.processingVideo}, 'AIPD — Vidéoprotection des quais et entrepôts (Corbas, Meyzieu, Vitrolles)', 'validee',
+         'Sécurisation des marchandises à forte valeur et prévention des intrusions ; conservation strictement bornée à 30 jours avec purge automatique.',
+         'Risque de détournement de finalité vers la surveillance permanente des salariés ou accès non autorisé aux flux.',
+         'Caméras orientées hors postes fixes, affichage réglementaire aux entrées, accès restreint MFA et journalisé aux responsables de site.',
+         'faible', ${DEMO.userClaire}, '2026-06-18', '2027-06-18', ${DEMO.userCamille}),
+        (${DEMO.dpiaGeoloc}, ${DEMO.tenantId}, ${DEMO.processingGeoloc}, 'AIPD — Géolocalisation temps réel des tournées de livraison', 'en_revue_dpo',
+         'Optimisation des tournées, preuve horodatée de remise et sécurité des conducteurs ; bouton vie privée actif hors heures de travail.',
+         'Suivi permanent des déplacements des conducteurs et croisement avec des données de performance individuelle.',
+         'Désactivation automatique hors plage horaire, purge des traces GPS à 60 jours, information CSE et notice individuelle signée.',
+         'modere', ${DEMO.userClaire}, NULL, '2027-01-15', ${DEMO.userCamille})
+      ON CONFLICT (id) DO NOTHING`;
+
+    await sql`
+      INSERT INTO dsar_requests
+        (id, tenant_id, reference, requester_label, right_type, received_at, due_at, extended_due_at, status, identity_verified, owner_user_id, response_summary, closed_at, created_by)
+      VALUES
+        (${DEMO.dsarAcces}, ${DEMO.tenantId}, 'DSAR-2026-01', 'Destinataire e-commerce #8492 — Mme L. Bernard', 'acces',
+         '2026-12-02', '2027-01-01', NULL, 'en_cours', true, ${DEMO.userCamille}, NULL, NULL, ${DEMO.userCamille}),
+        (${DEMO.dsarEffacement}, ${DEMO.tenantId}, 'DSAR-2026-02', 'Ancien candidat — M. K. Diallo', 'effacement',
+         '2026-10-14', '2026-11-13', NULL, 'cloturee', true, ${DEMO.userCamille}, 'Dossier de candidature purgé de l’ATS et de la messagerie RH ; attestation transmise le 28/10/2026.', '2026-10-28', ${DEMO.userCamille})
+      ON CONFLICT (id) DO NOTHING`;
   } finally {
     await sql.end();
   }

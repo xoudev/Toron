@@ -28,6 +28,7 @@ interface Source {
 // Ordre d'affichage des groupes de résultats.
 const SOURCES: Source[] = [
   { kind: 'risque', table: 'risks', title: 'title' },
+  { kind: 'vulnerabilite', table: 'vulnerabilities', title: 'title' },
   { kind: 'action', table: 'actions', title: 'title' },
   { kind: 'incident', table: 'incidents', title: 'title' },
   { kind: 'nc', table: 'nonconformities', title: 'title' },
@@ -38,6 +39,8 @@ const SOURCES: Source[] = [
   { kind: 'fournisseur', table: 'suppliers', title: 'name' },
   { kind: 'obligation', table: 'obligations', title: 'title' },
   { kind: 'traitement', table: 'processing_activities', title: 'name' },
+  { kind: 'aipd', table: 'dpia_assessments', title: 'title' },
+  { kind: 'dsar', table: 'dsar_requests', title: 'requester_label' },
   { kind: 'actif', table: 'assets', title: 'name' },
   { kind: 'processus', table: 'processes', title: 'name' },
   { kind: 'revue', table: 'management_reviews', title: 'title' },

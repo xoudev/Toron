@@ -34,7 +34,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     // Une exigence s'ouvre dans son référentiel, désignée par `exigence`.
     const href = h.kind === 'exigence' && h.parentId
       ? `${base}/referentiels/${h.parentId}?exigence=${h.id}`
-      : `${base}${meta.path}?ouvrir=${h.id}`;
+      : meta.path.includes('?')
+        ? `${base}${meta.path}`
+        : `${base}${meta.path}?ouvrir=${h.id}`;
     return { kind: h.kind, label: meta.label, code: refCodeFor(h.kind, h.id), title: h.title, detail: h.detail, href };
   });
 

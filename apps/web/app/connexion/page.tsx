@@ -86,8 +86,8 @@ function ConnexionForm() {
             </p>
             <h2>Prouvez une fois. Couvrez chaque référentiel.</h2>
             <p>
-              Pilotez ISO/IEC 27001:2022, NIS 2 (ReCyF), RGPD et ISO 9001 depuis un registre
-              unifié de contrôles, risques EBIOS RM et preuves scellées.
+              Pilotez ISO/IEC 27001:2022, NIS 2 (ReCyF), DORA, SecNumCloud, SOC 2, HDS et RGPD depuis un registre
+              unifié de contrôles, risques EBIOS RM, vulnérabilités et preuves scellées.
             </p>
           </div>
           <ul className="auth-pillars">
@@ -110,7 +110,7 @@ function ConnexionForm() {
           <div>
             <span className="org-brand" style={{ marginBottom: 14 }}>
               <BrandMark size={22} />
-              <b>toron</b>
+              <b>TORON</b>
             </span>
             <h1>Connexion</h1>
             <p style={{ marginTop: 4 }}>Accédez à votre espace organisationnel.</p>

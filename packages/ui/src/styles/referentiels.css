@@ -859,7 +859,10 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-m);
   min-height: 32px;
-  max-width: 260px;
+  max-width: 320px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .campaign-bar-label {
   font-family: var(--font-mono);

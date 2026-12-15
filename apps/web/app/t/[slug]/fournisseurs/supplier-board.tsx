@@ -104,12 +104,12 @@ export function SupplierBoard({ slug, canManage, suppliers, members, today }: { 
         <div className="empty-state"><h2>Aucun fournisseur</h2><p>Recensez vos tiers pour piloter l’effet cascade sur votre conformité.</p></div>
       ) : (
         <div className="ds-table-card"><div className="ds-scroll">
-          <table className="ds-table" style={{ minWidth: 1080 }}>
+          <table className="ds-table" style={{ minWidth: 940 }}>
             <thead><tr>
-              <th style={{ width: 74 }}>ID</th><th style={{ minWidth: 220 }}>Fournisseur</th><th style={{ width: 96 }}>Niveau</th>
-              <th style={{ minWidth: 180 }}>Données confiées</th><th style={{ width: 100 }}>Contrat</th>
-              <th style={{ width: 150 }}>Évaluation</th><th style={{ width: 150 }}>Attestations</th>
-              <th style={{ width: 140 }}>Propriétaire</th><th style={{ width: 92 }}>Revue</th>
+              <th style={{ width: 72 }}>ID</th><th style={{ minWidth: 190 }}>Fournisseur</th><th style={{ width: 92 }}>Niveau</th>
+              <th style={{ minWidth: 165 }}>Données confiées</th><th style={{ width: 90 }}>Contrat</th>
+              <th style={{ width: 145 }}>Évaluation</th><th style={{ width: 112 }}>Attestations</th>
+              <th style={{ width: 132 }}>Propriétaire</th><th style={{ width: 92 }}>Revue</th>
             </tr></thead>
             <tbody>
               {suppliers.map((s) => (

@@ -83,7 +83,7 @@ export function ProcessingBoard({ slug, today, canManage, items, suppliers, memb
                     <td className="ds-id">{refCode('TRT', p.id)}</td>
                     <td><div className="ds-primary">{p.name}<small>{p.purpose}</small></div></td>
                     <td><span className="ds-chip">{SHORT_BASIS[p.legalBasis]}</span></td>
-                    <td className="ds-refchips">{p.dataSubjects.length ? p.dataSubjects.map((x, i) => <span className="ds-refchip" key={i}><span className="dot" />{x}</span>) : <span className="ds-muted">—</span>}</td>
+                    <td><div className="ds-refchips">{p.dataSubjects.length ? p.dataSubjects.map((x, i) => <span className="ds-refchip" key={i}><span className="dot" />{x}</span>) : <span className="ds-muted">—</span>}</div></td>
                     <td>
                       {p.processors.length === 0 ? <span className="ds-muted">—</span> : (
                         <ul className="trt-processors">

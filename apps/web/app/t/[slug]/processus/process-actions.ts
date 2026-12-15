@@ -1,9 +1,12 @@
 'use server';
 
-import { appError } from '@toron/core';
+import { appError, buildProcessDocumentHtml, hardenDocumentHtml } from '@toron/core';
 import {
   addProcessRisk,
+  addVersion,
+  createDocument,
   createProcess,
+  getOrganisationProfile,
   getProcess,
   removeProcessRisk,
   setProcessWorkflow,
@@ -67,6 +70,7 @@ const StrList = z.array(z.string().trim().max(200)).max(20);
 const Tone = z.enum(['ok', 'warn', 'danger', 'muted']);
 const UpdateSchema = z.object({
   processId: z.uuid(),
+  family: Family.optional(),
   name: z.string().trim().min(2).max(200).optional(),
   version: z.string().trim().max(20).optional(),
   pilotUserId: z.uuid().optional().nullable(),
@@ -130,5 +134,58 @@ export async function getProcessAction(slug: string, processId: string): Promise
     return { ok: true, data: d };
   } catch (err) {
     return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture a échoué.')) };
+  }
+}
+
+/**
+ * Génère en un clic une Fiche d'identité processus (document maîtrisé) pré-remplie
+ * avec la cartouche SIPOC, les KPI, exigences, risques et interactions du processus,
+ * et renvoie son identifiant pour ouverture immédiate dans le Studio documentaire.
+ */
+export async function generateProcessDocumentAction(slug: string, processId: string): Promise<ActionResult<{ documentId: string }>> {
+  const auth = await authorizeManager(slug);
+  if (isActionError(auth)) return { ok: false, error: auth };
+  const parsed = z.uuid().safeParse(processId);
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Processus invalide.') };
+  try {
+    const documentId = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const proc = await getProcess(tx, parsed.data);
+      if (!proc) return null;
+      const profile = await getOrganisationProfile(tx);
+      const html = hardenDocumentHtml(buildProcessDocumentHtml(proc, profile.name));
+      const docId = await createDocument(tx, {
+        tenantId: auth.tenantId,
+        type: 'fiche_processus',
+        title: `Fiche processus — ${proc.name}`.slice(0, 200),
+        scopeId: null,
+        processId: proc.id,
+        ownerUserId: proc.pilotUserId ?? auth.userId,
+        reviewDue: null,
+      });
+      await addVersion(tx, {
+        tenantId: auth.tenantId,
+        documentId: docId,
+        semver: '1.0',
+        fileName: 'document.html',
+        body: html,
+        createdBy: auth.userId,
+      });
+      await writeAuditEntry(tx, {
+        tenantId: auth.tenantId,
+        actorUserId: auth.userId,
+        action: 'document.create',
+        objectType: 'document',
+        objectId: docId,
+        after: { source: 'process_fiche', processId: proc.id, title: proc.name },
+        ip: auth.ip,
+        userAgent: auth.userAgent,
+      });
+      return docId;
+    });
+    if (!documentId) return { ok: false, error: appError('INTROUVABLE', 'Processus introuvable.') };
+    revalidatePath(`/t/${slug}/documents`);
+    return { ok: true, data: { documentId } };
+  } catch (err) {
+    return { ok: false, error: logFailure(err, appError('ECHEC_GENERATION', 'La génération de la fiche processus a échoué.')) };
   }
 }

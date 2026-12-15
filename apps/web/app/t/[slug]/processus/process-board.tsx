@@ -1,21 +1,49 @@
 'use client';
 
-import { PROCESS_FAMILIES, PROCESS_FAMILY_LABEL, PROCESS_HEALTH_LABEL, SIPOC_COLUMNS, WORKFLOW_LABEL, WORKFLOW_STATUSES, type ProcessFamily, type ProcessInteraction, type ProcessKpi, type ProcessRequirement, type Sipoc, type Tone } from '@toron/core';
+import {
+  PROCESS_FAMILIES,
+  PROCESS_FAMILY_LABEL,
+  PROCESS_HEALTH_LABEL,
+  SIPOC_COLUMNS,
+  WORKFLOW_LABEL,
+  WORKFLOW_STATUSES,
+  type ProcessFamily,
+  type ProcessHealth,
+  type ProcessInteraction,
+  type ProcessKpi,
+  type ProcessRequirement,
+  type Sipoc,
+  type Tone,
+} from '@toron/core';
 import type { ProcessDetail, ProcessSummary, TenantMember } from '@toron/db';
 import { Dialog, Drawer } from '@toron/ui';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 
 import { initials, refCode } from '@/lib/format';
 import { useOpenItem } from '@/lib/use-open-item';
 
-import { addProcessRiskAction, createProcessAction, getProcessAction, removeProcessRiskAction, setProcessWorkflowAction, updateProcessAction } from './process-actions';
+import {
+  addProcessRiskAction,
+  createProcessAction,
+  generateProcessDocumentAction,
+  getProcessAction,
+  removeProcessRiskAction,
+  setProcessWorkflowAction,
+  updateProcessAction,
+} from './process-actions';
 
 const SIPOC_KEYS = ['suppliers', 'inputs', 'activities', 'outputs', 'clients'] as const;
 
 const WF_CLASS: Record<string, string> = { brouillon: 'ouverte', relecture: 'cloturee_a_verifier', approuve: 'en_traitement', publie: 'efficace' };
 const TONE_TEXT: Record<Tone, string> = { ok: 'var(--ok)', warn: 'var(--warn)', danger: 'var(--danger)', muted: 'var(--text-2)' };
 const BAND_CLASS: Record<string, string> = { faible: 'efficace', moyen: 'cloturee_a_verifier', eleve: 'en_traitement', critique: 'ouverte' };
+
+const FAMILY_META: Record<ProcessFamily, { subtitle: string; flow: string }> = {
+  management: { subtitle: 'Orientation, politique, audits et revue de direction', flow: 'Pilote et oriente ↓' },
+  realisation: { subtitle: 'Chaîne de valeur opérationnelle de la demande client à la livraison', flow: 'Exigence client → Valeur livrée' },
+  support: { subtitle: 'Ressources, compétences, infrastructure SI et maîtrise fournisseurs', flow: '↑ Soutient la réalisation' },
+};
 
 export function ProcessBoard({
   slug,
@@ -31,51 +59,177 @@ export function ProcessBoard({
   members: TenantMember[];
 }) {
   const [creating, setCreating] = useState(false);
+  const [query, setQuery] = useState('');
+  const [healthFilter, setHealthFilter] = useState<'tous' | ProcessHealth>('tous');
+  const [view, setView] = useState<'map' | 'table'>('map');
   const [openId, setOpenId] = useOpenItem(processes.map((x) => x.id));
+
+  const kpis = useMemo(() => {
+    const total = processes.length;
+    const published = processes.filter((p) => p.workflow === 'publie' || p.workflow === 'approuve').length;
+    const alert = processes.filter((p) => p.health === 'en_alerte').length;
+    const watch = processes.filter((p) => p.health === 'a_surveiller').length;
+    const mutualized = processes.reduce((s, p) => s + p.mutualizedCount, 0);
+    const byFam = {
+      management: processes.filter((p) => p.family === 'management').length,
+      realisation: processes.filter((p) => p.family === 'realisation').length,
+      support: processes.filter((p) => p.family === 'support').length,
+    };
+    return { total, published, alert, watch, mutualized, byFam, maturityPct: total > 0 ? Math.round((published / total) * 100) : 0 };
+  }, [processes]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return processes.filter((p) => {
+      if (healthFilter !== 'tous' && p.health !== healthFilter) return false;
+      if (q && !(p.name.toLowerCase().includes(q) || (p.pilotName ?? '').toLowerCase().includes(q) || refCode('PRC', p.id).toLowerCase().includes(q))) {
+        return false;
+      }
+      return true;
+    });
+  }, [processes, query, healthFilter]);
 
   return (
     <>
+      {/* Bandeau KPI QMS (ISO 9001 §4.4) */}
+      <div className="bcp-kpis" style={{ marginBottom: 16 }}>
+        <div className="card kpi">
+          <span className="kpi-label">Processus cartographiés</span>
+          <span className="kpi-value">{kpis.total}</span>
+          <span className="kpi-sub">{kpis.byFam.management} management · {kpis.byFam.realisation} réalisation · {kpis.byFam.support} support</span>
+        </div>
+        <div className={`card kpi ${kpis.maturityPct >= 80 ? 'kpi--ok' : ''}`}>
+          <span className="kpi-label">Maturité documentaire</span>
+          <span className="kpi-value">{kpis.maturityPct}%</span>
+          <span className="kpi-sub">{kpis.published} sur {kpis.total} approuvé{kpis.published > 1 ? 's' : ''} / publié{kpis.published > 1 ? 's' : ''}</span>
+        </div>
+        <div className={`card kpi ${kpis.alert > 0 ? 'kpi--danger' : kpis.watch > 0 ? 'kpi--warn' : 'kpi--ok'}`}>
+          <span className="kpi-label">Santé du système QMS</span>
+          <span className="kpi-value">{kpis.alert} alerte{kpis.alert > 1 ? 's' : ''}</span>
+          <span className="kpi-sub">{kpis.watch} à surveiller · {kpis.total - kpis.alert - kpis.watch} sain{kpis.total - kpis.alert - kpis.watch > 1 ? 's' : ''}</span>
+        </div>
+        <div className="card kpi">
+          <span className="kpi-label">Mutualisation ISO 27001</span>
+          <span className="kpi-value">{kpis.mutualized}</span>
+          <span className="kpi-sub">contrôles sécurité adossés au QMS</span>
+        </div>
+      </div>
+
+      {/* Barre de recherche, filtres et sélecteur de vue */}
       <div className="ds-toolbar">
-        <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
-          <span className="pr-legend-item"><span className="pr-health h--sain" style={{ display: 'inline-block', marginRight: 5 }} />Sain</span>
-          <span className="pr-legend-item"><span className="pr-health h--a_surveiller" style={{ display: 'inline-block', marginRight: 5 }} />À surveiller</span>
-          <span className="pr-legend-item"><span className="pr-health h--en_alerte" style={{ display: 'inline-block', marginRight: 5 }} />En alerte</span>
+        <div className="ds-search">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M16.5 16.5 20.5 20.5" /></svg>
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher processus, pilote, PRC…" />
+        </div>
+        <div className="ds-legend" role="group" aria-label="Filtrer par santé">
+          {([
+            ['tous', 'Tous', null],
+            ['en_alerte', 'En alerte', 'var(--danger)'],
+            ['a_surveiller', 'À surveiller', 'var(--warn)'],
+            ['sain', 'Sains', 'var(--ok)'],
+          ] as const).map(([key, label, color]) => (
+            <button
+              key={key}
+              type="button"
+              className="ds-legend-item"
+              aria-pressed={healthFilter === key}
+              onClick={() => setHealthFilter(key)}
+            >
+              {color ? <span className="ds-legend-swatch" style={{ '--sw': color } as React.CSSProperties} /> : null}
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="ds-legend" role="group" aria-label="Mode d’affichage">
+          <button type="button" className="ds-legend-item" aria-pressed={view === 'map'} onClick={() => setView('map')}>Cartographie</button>
+          <button type="button" className="ds-legend-item" aria-pressed={view === 'table'} onClick={() => setView('table')}>Tableau</button>
         </div>
         <span className="spacer" />
         {canManage ? <button className="btn btn-primary btn-sm" onClick={() => setCreating(true)}>+ Nouveau processus</button> : null}
       </div>
 
-      {processes.length === 0 ? (
-        <div className="empty-state"><h2>Aucun processus</h2><p>Cartographiez vos processus QMS par famille.</p></div>
-      ) : (
-        PROCESS_FAMILIES.map((fam) => {
-          const inFam = processes.filter((p) => p.family === fam);
-          if (inFam.length === 0) return null;
-          return (
-            <div className="pr-family" key={fam}>
-              <p className="pr-family-label">{PROCESS_FAMILY_LABEL[fam]} · {inFam.length}</p>
-              <div className="pr-grid">
-                {inFam.map((p) => (
-                  <div className="pr-card" key={p.id} onClick={() => setOpenId(p.id)}>
-                    <div className="pr-card-top">
-                      <span className={`pr-health h--${p.health}`} title={PROCESS_HEALTH_LABEL[p.health]} />
-                      <span className="pr-name">{p.name}</span>
-                    </div>
-                    <div className="pr-card-meta">
-                      <span className="ds-avatar">{initials(p.pilotName)}</span>
-                      <span>{p.pilotName ?? '—'}</span>
-                      {p.mutualizedCount > 0 ? <span className="pr-mut" title="Contrôles 27001 mutualisés">⟡ {p.mutualizedCount}</span> : null}
-                    </div>
+      {filtered.length === 0 ? (
+        <div className="empty-state">
+          <h2>Aucun processus dans cette vue</h2>
+          <p>{processes.length === 0 ? 'Cartographiez vos processus QMS par famille (Management, Réalisation, Support).' : 'Modifiez vos filtres pour afficher les autres processus.'}</p>
+        </div>
+      ) : view === 'map' ? (
+        <div className="pr-tiers">
+          {PROCESS_FAMILIES.map((fam) => {
+            const inFam = filtered.filter((p) => p.family === fam);
+            if (inFam.length === 0) return null;
+            return (
+              <section className={`card pr-tier pr-tier--${fam}`} key={fam}>
+                <header className="pr-tier-head">
+                  <div>
+                    <p className="pr-family-label" style={{ margin: 0 }}>{PROCESS_FAMILY_LABEL[fam]} · {inFam.length}</p>
+                    <span className="ds-muted" style={{ fontSize: 12 }}>{FAMILY_META[fam].subtitle}</span>
                   </div>
+                  <span className="ds-chip">{FAMILY_META[fam].flow}</span>
+                </header>
+                <div className="pr-grid">
+                  {inFam.map((p) => (
+                    <div className="pr-card" key={p.id} onClick={() => setOpenId(p.id)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenId(p.id); } }}>
+                      <div className="pr-card-top">
+                        <span className={`pr-health h--${p.health}`} title={PROCESS_HEALTH_LABEL[p.health]} />
+                        <span className="pr-name">{p.name}</span>
+                      </div>
+                      <div className="pr-card-badges">
+                        <span className={`nc-status ncs--${WF_CLASS[p.workflow]}`}>{WORKFLOW_LABEL[p.workflow]}</span>
+                        <span className="ds-mono" style={{ fontSize: 10.5, color: 'var(--text-3)' }}>{p.version}</span>
+                        {p.riskCount > 0 ? <span className="ds-chip" title="Risques liés">{p.riskCount} risque{p.riskCount > 1 ? 's' : ''}</span> : null}
+                      </div>
+                      <div className="pr-card-meta">
+                        <span className="ds-avatar">{initials(p.pilotName)}</span>
+                        <span>{p.pilotName ?? 'Non attribué'}</span>
+                        {p.mutualizedCount > 0 ? <span className="pr-mut" title="Contrôles 27001 mutualisés">⟡ {p.mutualizedCount}</span> : null}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="ds-table-card">
+          <div className="ds-scroll">
+            <table className="ds-table" style={{ minWidth: 880 }}>
+              <thead>
+                <tr>
+                  <th style={{ width: 82 }}>ID</th>
+                  <th>Processus</th>
+                  <th style={{ width: 120 }}>Famille</th>
+                  <th style={{ width: 160 }}>Pilote</th>
+                  <th style={{ width: 80 }}>Version</th>
+                  <th style={{ width: 115 }}>Statut</th>
+                  <th style={{ width: 115 }}>Santé</th>
+                  <th style={{ width: 90 }}>Risques</th>
+                  <th style={{ width: 105 }}>ISO 27001</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((p) => (
+                  <tr key={p.id} onClick={() => setOpenId(p.id)}>
+                    <td className="ds-id">{refCode('PRC', p.id)}</td>
+                    <td><span className="ds-primary">{p.name}</span></td>
+                    <td><span className="ds-chip">{PROCESS_FAMILY_LABEL[p.family]}</span></td>
+                    <td><div className="ds-owner"><span className="ds-avatar">{initials(p.pilotName)}</span><span>{p.pilotName ?? '—'}</span></div></td>
+                    <td className="ds-mono">{p.version}</td>
+                    <td><span className={`nc-status ncs--${WF_CLASS[p.workflow]}`}>{WORKFLOW_LABEL[p.workflow]}</span></td>
+                    <td><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }}><span className={`pr-health h--${p.health}`} />{PROCESS_HEALTH_LABEL[p.health]}</span></td>
+                    <td className="ds-mono">{p.riskCount}</td>
+                    <td className="ds-mono" style={{ color: p.mutualizedCount > 0 ? 'var(--accent)' : 'var(--text-3)' }}>{p.mutualizedCount > 0 ? `⟡ ${p.mutualizedCount}` : '—'}</td>
+                  </tr>
                 ))}
-              </div>
-            </div>
-          );
-        })
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
 
       {creating ? <CreateDialog slug={slug} members={members} onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); setOpenId(id); }} /> : null}
-      {openId ? <ProcessDrawer slug={slug} processId={openId} canManage={canManage} risks={risks} onClose={() => setOpenId(null)} /> : null}
+      {openId ? <ProcessDrawer slug={slug} processId={openId} canManage={canManage} risks={risks} members={members} onClose={() => setOpenId(null)} /> : null}
     </>
   );
 }
@@ -93,7 +247,21 @@ function Cartouche({ sipoc }: { sipoc: Sipoc }) {
   );
 }
 
-function ProcessDrawer({ slug, processId, canManage, risks, onClose }: { slug: string; processId: string; canManage: boolean; risks: { id: string; title: string; netBand: string | null }[]; onClose: () => void }) {
+function ProcessDrawer({
+  slug,
+  processId,
+  canManage,
+  risks,
+  members,
+  onClose,
+}: {
+  slug: string;
+  processId: string;
+  canManage: boolean;
+  risks: { id: string; title: string; netBand: string | null }[];
+  members: TenantMember[];
+  onClose: () => void;
+}) {
   const router = useRouter();
   const [d, setD] = useState<ProcessDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -107,6 +275,19 @@ function ProcessDrawer({ slug, processId, canManage, risks, onClose }: { slug: s
     setError(null);
     start(async () => { const res = await fn(); if (res.ok) { await reload(); router.refresh(); } else setError(res.error?.message ?? 'Refusé.'); });
   }
+
+  function generateFiche() {
+    setError(null);
+    start(async () => {
+      const res = await generateProcessDocumentAction(slug, processId);
+      if (res.ok) {
+        window.location.assign(`/t/${slug}/documents/editer/${res.data.documentId}`);
+      } else {
+        setError(res.error.message);
+      }
+    });
+  }
+
   if (!d) return null;
 
   const linkedIds = new Set(d.risks.map((r) => r.id));
@@ -122,12 +303,19 @@ function ProcessDrawer({ slug, processId, canManage, risks, onClose }: { slug: s
 
   return (
     <Drawer header={header} labelId="pr-title" onClose={onClose}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-        <div style={{ flex: 1 }}>
+      <div style={{ display: 'grid', gap: 10, marginBottom: 14 }}>
+        <div>
           <h2 style={{ margin: '0 0 4px', fontSize: 16 }}>{d.name}</h2>
-          <div className="ds-muted" style={{ marginBottom: 12 }}>{PROCESS_FAMILY_LABEL[d.family as ProcessFamily]} · pilote {d.pilotName ?? '—'} · {PROCESS_HEALTH_LABEL[d.health]}</div>
+          <div className="ds-muted">{PROCESS_FAMILY_LABEL[d.family as ProcessFamily]} · pilote {d.pilotName ?? '—'} · {PROCESS_HEALTH_LABEL[d.health]}</div>
         </div>
-        {canManage && !editing ? <button className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>Éditer la fiche</button> : null}
+        {canManage && !editing ? (
+          <div className="row-actions" style={{ justifyContent: 'flex-start' }}>
+            <button type="button" className="btn btn-primary btn-sm" disabled={pending} onClick={generateFiche}>
+              {pending ? 'Génération…' : '✎ Générer la fiche dans le Studio'}
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>Éditer la fiche</button>
+          </div>
+        ) : null}
       </div>
 
       {canManage ? (
@@ -140,7 +328,7 @@ function ProcessDrawer({ slug, processId, canManage, risks, onClose }: { slug: s
       ) : null}
 
       {editing ? (
-        <EditForm slug={slug} process={d} pending={pending} onCancel={() => setEditing(false)} onRun={(fn) => run(async () => { const r = await fn(); if (r.ok) setEditing(false); return r; })} />
+        <EditForm slug={slug} process={d} members={members} pending={pending} onCancel={() => setEditing(false)} onRun={(fn) => run(async () => { const r = await fn(); if (r.ok) setEditing(false); return r; })} />
       ) : (
         <>
           <div className="drawer-section">
@@ -168,7 +356,7 @@ function ProcessDrawer({ slug, processId, canManage, risks, onClose }: { slug: s
                   <span className={`exig ${e.mutualized ? 'mut' : ''}`} key={i}>{e.mutualized ? <span className="fil" /> : null}{e.framework} {e.code}</span>
                 ))}
               </div>
-              {d.mutualizedCount > 0 ? <p className="risk-mut-hint" style={{ marginTop: 6 }}>Le fil orange indique qu’un contrôle ISO 27001 s’adosse à ce processus — sécurité et qualité mutualisées.</p> : null}
+              {d.mutualizedCount > 0 ? <p className="risk-mut-hint" style={{ marginTop: 6 }}>Le témoin d’accentuation indique qu’un contrôle ISO 27001 s’adosse à ce processus — sécurité et qualité mutualisées.</p> : null}
             </div>
           ) : null}
         </>
@@ -179,13 +367,13 @@ function ProcessDrawer({ slug, processId, canManage, risks, onClose }: { slug: s
         {d.risks.length === 0 ? <p className="risk-mut-hint">Aucun risque rattaché.</p> : d.risks.map((r) => (
           <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0', fontSize: 12.5 }}>
             <span className="ds-id">{refCode('RSK', r.id)}</span>
-            <span style={{ flex: 1 }}>{r.title}</span>
+            <a href={`/t/${slug}/risques?ouvrir=${r.id}`} style={{ flex: 1 }}>{r.title}</a>
             {r.netBand ? <span className={`nc-status ncs--${BAND_CLASS[r.netBand] ?? 'ouverte'}`}>{r.netBand}</span> : null}
             {canManage ? <button aria-label="Retirer" className="link-btn" disabled={pending} onClick={() => run(() => removeProcessRiskAction(slug, { processId: d.id, riskId: r.id }))}>×</button> : null}
           </div>
         ))}
         {canManage && addable.length > 0 ? (
-          <select defaultValue="" style={{ marginTop: 8 }} disabled={pending} onChange={(e) => { const v = e.target.value; if (v) run(() => addProcessRiskAction(slug, { processId: d.id, riskId: v })); e.target.value = ''; }}>
+          <select defaultValue="" style={{ marginTop: 8, width: '100%' }} disabled={pending} onChange={(e) => { const v = e.target.value; if (v) run(() => addProcessRiskAction(slug, { processId: d.id, riskId: v })); e.target.value = ''; }}>
             <option value="">+ Rattacher un risque du registre…</option>
             {addable.map((r) => <option key={r.id} value={r.id}>{refCode('RSK', r.id)} · {r.title}</option>)}
           </select>
@@ -206,7 +394,25 @@ function ProcessDrawer({ slug, processId, canManage, risks, onClose }: { slug: s
   );
 }
 
-function EditForm({ slug, process, pending, onCancel, onRun }: { slug: string; process: ProcessDetail; pending: boolean; onCancel: () => void; onRun: (fn: () => Promise<{ ok: boolean; error?: { message: string } }>) => void }) {
+function EditForm({
+  slug,
+  process,
+  members,
+  pending,
+  onCancel,
+  onRun,
+}: {
+  slug: string;
+  process: ProcessDetail;
+  members: TenantMember[];
+  pending: boolean;
+  onCancel: () => void;
+  onRun: (fn: () => Promise<{ ok: boolean; error?: { message: string } }>) => void;
+}) {
+  const [name, setName] = useState(process.name);
+  const [family, setFamily] = useState<ProcessFamily>(process.family);
+  const [pilotUserId, setPilotUserId] = useState(process.pilotUserId ?? '');
+  const [version, setVersion] = useState(process.version);
   const [sipoc, setSipoc] = useState<Record<string, string>>(() => Object.fromEntries(SIPOC_KEYS.map((k) => [k, (process.sipoc[k] ?? []).join('\n')])));
   const [kpis, setKpis] = useState<ProcessKpi[]>(process.kpis);
   const [reqs, setReqs] = useState<ProcessRequirement[]>(process.coveredRequirements);
@@ -216,6 +422,10 @@ function EditForm({ slug, process, pending, onCancel, onRun }: { slug: string; p
     const sipocPayload = Object.fromEntries(SIPOC_KEYS.map((k) => [k, (sipoc[k] ?? '').split('\n').map((s) => s.trim()).filter(Boolean)])) as unknown as Sipoc;
     onRun(() => updateProcessAction(slug, {
       processId: process.id,
+      name: name.trim() || process.name,
+      family,
+      pilotUserId: pilotUserId || null,
+      version: version.trim() || process.version,
       sipoc: sipocPayload,
       kpis: kpis.filter((k) => k.label.trim()),
       coveredRequirements: reqs.filter((r) => r.framework.trim() && r.code.trim()),
@@ -225,6 +435,16 @@ function EditForm({ slug, process, pending, onCancel, onRun }: { slug: string; p
 
   return (
     <>
+      <div className="drawer-section">
+        <p className="drawer-section-label">Identité du processus</p>
+        <label className="field">Intitulé<input value={name} onChange={(e) => setName(e.target.value)} minLength={2} required /></label>
+        <div className="risk-form-grid">
+          <label className="field">Famille<select value={family} onChange={(e) => setFamily(e.target.value as ProcessFamily)}>{PROCESS_FAMILIES.map((f) => <option key={f} value={f}>{PROCESS_FAMILY_LABEL[f]}</option>)}</select></label>
+          <label className="field">Pilote<select value={pilotUserId} onChange={(e) => setPilotUserId(e.target.value)}><option value="">— Non attribué —</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>
+          <label className="field">Version<input value={version} onChange={(e) => setVersion(e.target.value)} placeholder="v1.0" /></label>
+        </div>
+      </div>
+
       <div className="drawer-section">
         <p className="drawer-section-label">Cartouche SIPOC <span style={{ fontWeight: 400, color: 'var(--text-3)' }}>· un élément par ligne</span></p>
         <div className="sipoc">
@@ -240,56 +460,54 @@ function EditForm({ slug, process, pending, onCancel, onRun }: { slug: string; p
       <div className="drawer-section">
         <p className="drawer-section-label">Indicateurs</p>
         {kpis.map((k, i) => (
-          <div key={i} style={{ display: 'flex', gap: 4, marginBottom: 5, alignItems: 'center' }}>
-            <input placeholder="Libellé" value={k.label} onChange={(e) => setKpis((xs) => xs.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} style={{ flex: 2, minWidth: 0, fontSize: 11 }} />
-            <input placeholder="Réel" value={k.actual} onChange={(e) => setKpis((xs) => xs.map((x, j) => j === i ? { ...x, actual: e.target.value } : x))} style={{ width: 60, fontSize: 11 }} />
-            <input placeholder="Cible" value={k.target} onChange={(e) => setKpis((xs) => xs.map((x, j) => j === i ? { ...x, target: e.target.value } : x))} style={{ width: 60, fontSize: 11 }} />
-            <select value={k.tone} onChange={(e) => setKpis((xs) => xs.map((x, j) => j === i ? { ...x, tone: e.target.value as Tone } : x))} style={{ fontSize: 11 }}>
-              <option value="ok">vert</option><option value="warn">orange</option><option value="danger">rouge</option><option value="muted">neutre</option>
+          <div key={i} style={{ display: 'flex', gap: 6, marginBottom: 6, alignItems: 'center' }}>
+            <input placeholder="Libellé" value={k.label} onChange={(e) => setKpis((xs) => xs.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} style={{ flex: 2, minWidth: 0, fontSize: 12 }} />
+            <input placeholder="Réel" value={k.actual} onChange={(e) => setKpis((xs) => xs.map((x, j) => j === i ? { ...x, actual: e.target.value } : x))} style={{ width: 68, fontSize: 12 }} />
+            <input placeholder="Cible" value={k.target} onChange={(e) => setKpis((xs) => xs.map((x, j) => j === i ? { ...x, target: e.target.value } : x))} style={{ width: 68, fontSize: 12 }} />
+            <select value={k.tone} onChange={(e) => setKpis((xs) => xs.map((x, j) => j === i ? { ...x, tone: e.target.value as Tone } : x))} style={{ fontSize: 12 }}>
+              <option value="ok">Conforme</option><option value="warn">Vigilance</option><option value="danger">Alerte</option><option value="muted">Suivi</option>
             </select>
-            <button className="link-btn" aria-label="Retirer" onClick={() => setKpis((xs) => xs.filter((_, j) => j !== i))}>×</button>
+            <button type="button" className="link-btn" aria-label="Retirer" onClick={() => setKpis((xs) => xs.filter((_, j) => j !== i))}>×</button>
           </div>
         ))}
-        <button className="btn btn-ghost btn-sm" onClick={() => setKpis((xs) => [...xs, { label: '', actual: '', target: '', tone: 'ok' }])}>+ Indicateur</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setKpis((xs) => [...xs, { label: '', actual: '', target: '', tone: 'ok' }])}>+ Indicateur</button>
       </div>
 
       <div className="drawer-section">
         <p className="drawer-section-label">Exigences couvertes <span style={{ fontWeight: 400, color: 'var(--text-3)' }}>· cochez « 27001 » pour la mutualisation</span></p>
         {reqs.map((r, i) => (
-          <div key={i} style={{ display: 'flex', gap: 4, marginBottom: 5, alignItems: 'center' }}>
-            <input placeholder="Réf. (9001)" value={r.framework} onChange={(e) => setReqs((xs) => xs.map((x, j) => j === i ? { ...x, framework: e.target.value } : x))} style={{ width: 80, fontSize: 11 }} />
-            <input placeholder="Code (§8.5)" value={r.code} onChange={(e) => setReqs((xs) => xs.map((x, j) => j === i ? { ...x, code: e.target.value } : x))} style={{ flex: 1, minWidth: 0, fontSize: 11 }} />
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11 }}><input type="checkbox" checked={r.mutualized} onChange={(e) => setReqs((xs) => xs.map((x, j) => j === i ? { ...x, mutualized: e.target.checked } : x))} />27001</label>
-            <button className="link-btn" aria-label="Retirer" onClick={() => setReqs((xs) => xs.filter((_, j) => j !== i))}>×</button>
+          <div key={i} style={{ display: 'flex', gap: 6, marginBottom: 6, alignItems: 'center' }}>
+            <input placeholder="Réf. (9001)" value={r.framework} onChange={(e) => setReqs((xs) => xs.map((x, j) => j === i ? { ...x, framework: e.target.value } : x))} style={{ width: 84, fontSize: 12 }} />
+            <input placeholder="Code (§8.5)" value={r.code} onChange={(e) => setReqs((xs) => xs.map((x, j) => j === i ? { ...x, code: e.target.value } : x))} style={{ flex: 1, minWidth: 0, fontSize: 12 }} />
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer' }}><input type="checkbox" checked={r.mutualized} onChange={(e) => setReqs((xs) => xs.map((x, j) => j === i ? { ...x, mutualized: e.target.checked } : x))} />27001</label>
+            <button type="button" className="link-btn" aria-label="Retirer" onClick={() => setReqs((xs) => xs.filter((_, j) => j !== i))}>×</button>
           </div>
         ))}
-        <button className="btn btn-ghost btn-sm" onClick={() => setReqs((xs) => [...xs, { framework: '9001', code: '', mutualized: false }])}>+ Exigence</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setReqs((xs) => [...xs, { framework: '9001', code: '', mutualized: false }])}>+ Exigence</button>
       </div>
 
       <div className="drawer-section">
         <p className="drawer-section-label">Interactions</p>
         {inter.map((it, i) => (
-          <div key={i} style={{ display: 'flex', gap: 4, marginBottom: 5, alignItems: 'center' }}>
+          <div key={i} style={{ display: 'flex', gap: 6, marginBottom: 6, alignItems: 'center' }}>
             <select value={it.dir} onChange={(e) => setInter((xs) => xs.map((x, j) => j === i ? { ...x, dir: e.target.value as ProcessInteraction['dir'] } : x))} style={{ fontSize: 12 }}>
               <option value="←">←</option><option value="→">→</option><option value="↔">↔</option>
             </select>
-            <input placeholder="Processus" value={it.name} onChange={(e) => setInter((xs) => xs.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} style={{ flex: 1, minWidth: 0, fontSize: 11 }} />
-            <button className="link-btn" aria-label="Retirer" onClick={() => setInter((xs) => xs.filter((_, j) => j !== i))}>×</button>
+            <input placeholder="Processus" value={it.name} onChange={(e) => setInter((xs) => xs.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} style={{ flex: 1, minWidth: 0, fontSize: 12 }} />
+            <button type="button" className="link-btn" aria-label="Retirer" onClick={() => setInter((xs) => xs.filter((_, j) => j !== i))}>×</button>
           </div>
         ))}
-        <button className="btn btn-ghost btn-sm" onClick={() => setInter((xs) => [...xs, { dir: '↔', name: '' }])}>+ Interaction</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setInter((xs) => [...xs, { dir: '↔', name: '' }])}>+ Interaction</button>
       </div>
 
-      <div className="dialog-actions" style={{ marginTop: 6 }}>
-        <button className="btn btn-ghost btn-sm" disabled={pending} onClick={onCancel}>Annuler</button>
-        <button className="btn btn-primary btn-sm" disabled={pending} onClick={save}>{pending ? 'Enregistrement…' : 'Enregistrer la fiche'}</button>
+      <div className="dialog-actions">
+        <button type="button" className="btn btn-ghost btn-sm" disabled={pending} onClick={onCancel}>Annuler</button>
+        <button type="button" className="btn btn-primary btn-sm" disabled={pending} onClick={save}>{pending ? 'Enregistrement…' : 'Enregistrer la fiche'}</button>
       </div>
     </>
   );
 }
 
-// Processus « métier » courants — création en un clic. La famille suit la
-// cartographie de processus (management / réalisation / support).
 const METIER_TEMPLATES: { name: string; family: ProcessFamily }[] = [
   { name: 'Direction & pilotage', family: 'management' },
   { name: 'Qualité & amélioration continue', family: 'management' },

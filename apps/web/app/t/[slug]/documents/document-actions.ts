@@ -172,7 +172,7 @@ export async function addVersionAction(slug: string, formData: FormData): Promis
  * Rédige une version DANS Toron (éditeur intégré) : crée un brouillon dont le
  * contenu est du texte, sans téléversement de fichier.
  */
-export async function writeVersionAction(slug: string, input: unknown): Promise<ActionResult> {
+export async function writeVersionAction(slug: string, input: unknown): Promise<ActionResult<{ versionId: string }>> {
   const auth = await authorizeManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z
@@ -183,12 +183,13 @@ export async function writeVersionAction(slug: string, input: unknown): Promise<
   // Durcissement anti-XSS avant stockage (le contenu est du HTML riche).
   const body = hardenDocumentHtml(d.body);
   try {
-    await withTenant(appDb().db, auth.tenantId, async (tx) => {
-      const versionId = await addVersion(tx, { tenantId: auth.tenantId, documentId: d.documentId, semver: d.semver, fileName: 'document.html', body, createdBy: auth.userId });
-      await writeAuditEntry(tx, { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'document.version_write', objectType: 'document_version', objectId: versionId, after: { documentId: d.documentId, semver: d.semver }, ip: auth.ip, userAgent: auth.userAgent });
+    const versionId = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const vid = await addVersion(tx, { tenantId: auth.tenantId, documentId: d.documentId, semver: d.semver, fileName: 'document.html', body, createdBy: auth.userId });
+      await writeAuditEntry(tx, { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'document.version_write', objectType: 'document_version', objectId: vid, after: { documentId: d.documentId, semver: d.semver }, ip: auth.ip, userAgent: auth.userAgent });
+      return vid;
     });
     revalidatePath(`/t/${slug}/documents`);
-    return { ok: true, data: undefined };
+    return { ok: true, data: { versionId } };
   } catch (err) {
     return { ok: false, error: logFailure(err, appError('ECHEC_VERSION', 'L’enregistrement a échoué — ce numéro de version existe peut-être déjà : changez-le (champ « v » en haut à droite), puis réessayez.')) };
   }

@@ -33,11 +33,57 @@
   font-size: 12px;
 }
 
+.nc-progress {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.nc-progress-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--text-3);
+  text-align: center;
+}
+.nc-progress-item.is-done {
+  color: var(--text);
+  font-weight: 500;
+}
+.nc-progress-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-2);
+}
+.nc-progress-item.is-done .nc-progress-dot {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: var(--on-accent);
+}
+
 .nc-step {
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 12px;
+  padding: 12px 14px;
   margin-bottom: 12px;
+}
+.nc-step.is-done {
+  border-color: color-mix(in srgb, var(--ok) 30%, var(--border));
 }
 .nc-step-head {
   display: flex;
@@ -56,6 +102,10 @@
   font-size: 10px;
   font-weight: 700;
   background: var(--accent);
+  color: var(--on-accent);
+}
+.nc-step-num.is-done {
+  background: var(--ok);
   color: var(--on-accent);
 }
 .nc-step-title {

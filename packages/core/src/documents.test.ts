@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
-import { DOCUMENT_TEMPLATES, DOCUMENT_TYPES, DOCUMENT_TYPE_LABEL, canEditVersion, documentTemplate, hardenDocumentHtml, nextSemver, reviewOverdue } from './documents.ts';
+import {
+  DOCUMENT_TEMPLATES,
+  DOCUMENT_TEMPLATE_CATALOG,
+  DOCUMENT_TYPES,
+  DOCUMENT_TYPE_LABEL,
+  buildProcessDocumentHtml,
+  canEditVersion,
+  documentTemplate,
+  hardenDocumentHtml,
+  htmlToMarkdown,
+  nextSemver,
+  reviewOverdue,
+} from './documents.ts';
 
 describe('libellés des types de document', () => {
   it('chaque type a un libellé lisible, jamais le code brut', () => {
@@ -71,5 +83,46 @@ describe('durcissement HTML (anti-XSS stocké)', () => {
     expect(clean.toLowerCase()).not.toContain('<svg');
     expect(clean.toLowerCase()).not.toContain('onload');
     expect(clean.toLowerCase()).not.toContain('javascript:');
+  });
+});
+
+describe('catalogue de modèles riches, fiche processus et export Markdown', () => {
+  it('fournit 12 modèles structurés avec titres et tables', () => {
+    expect(DOCUMENT_TEMPLATE_CATALOG.length).toBeGreaterThanOrEqual(12);
+    for (const tpl of DOCUMENT_TEMPLATE_CATALOG) {
+      expect(tpl.html).toContain('<h1');
+      expect(documentTemplate(tpl.key)).toBe(tpl.html);
+    }
+  });
+
+  it('génère une fiche processus HTML échappée avec SIPOC, KPI et risques', () => {
+    const html = buildProcessDocumentHtml(
+      {
+        name: 'Préparation <script>logistique',
+        family: 'realisation',
+        workflow: 'publie',
+        version: 'v1.2',
+        pilotName: 'Camille Poirier',
+        sipoc: { suppliers: ['Client'], inputs: ['Commande'], activities: ['Préparer'], outputs: ['Colis'], clients: ['Destinataire'] },
+        kpis: [{ label: 'Taux OTIF', actual: '98%', target: '97%', tone: 'ok' }],
+        coveredRequirements: [{ framework: '9001', code: '§8.5', mutualized: false }],
+        interactions: [{ dir: '→', name: 'Transport' }],
+        risks: [{ title: 'Rupture étiquetage', netBand: 'moyen' }],
+      },
+      'Meridiane Logistics',
+    );
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('Taux OTIF');
+    expect(html).toContain('<table>');
+    expect(html).toContain('Rupture étiquetage');
+  });
+
+  it('convertit un document HTML avec titres et tableau en Markdown lisible', () => {
+    const md = htmlToMarkdown('<h1>Politique</h1><h2>1. Objet</h2><p>Texte <strong>important</strong>.</p><table><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody></table>');
+    expect(md).toContain('# Politique');
+    expect(md).toContain('## 1. Objet');
+    expect(md).toContain('**important**');
+    expect(md).toContain('| A | B |');
+    expect(md).toContain('| 1 | 2 |');
   });
 });

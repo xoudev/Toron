@@ -25,10 +25,10 @@
 .sat-complaints-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 4px 12px;
-  margin-bottom: 10px;
+  gap: 8px 14px;
+  margin-bottom: 12px;
 }
 .sat-complaints-head h2 {
   margin: 0;
@@ -36,10 +36,24 @@
   font-weight: 650;
 }
 .sat-complaints-head p {
-  margin: 0;
+  margin: 2px 0 0;
   font-size: 12px;
   color: var(--text-3);
 }
+.sat-nps-bar {
+  display: flex;
+  width: 100%;
+  max-width: 150px;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-3);
+  margin-top: 5px;
+  gap: 1px;
+}
+.sat-nps-seg.is-prom { background: var(--ok); }
+.sat-nps-seg.is-pass { background: var(--warn); }
+.sat-nps-seg.is-det { background: var(--danger); }
 .sat-bars {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));

@@ -40,21 +40,43 @@ function onEnter(e: KeyboardEvent<HTMLTableRowElement>, open: () => void) {
   }
 }
 
+function NpsBar({ promoters, passives, detractors, total }: { promoters: number; passives: number; detractors: number; total: number }) {
+  const pPct = Math.round((promoters / total) * 100);
+  const paPct = Math.round((passives / total) * 100);
+  const dPct = Math.max(0, 100 - pPct - paPct);
+  return (
+    <div className="sat-nps-bar" title={`Promoteurs ${pPct} % · Passifs ${paPct} % · Détracteurs ${dPct} %`}>
+      {pPct > 0 ? <span className="sat-nps-seg is-prom" style={{ width: `${pPct}%` }} /> : null}
+      {paPct > 0 ? <span className="sat-nps-seg is-pass" style={{ width: `${paPct}%` }} /> : null}
+      {dPct > 0 ? <span className="sat-nps-seg is-det" style={{ width: `${dPct}%` }} /> : null}
+    </div>
+  );
+}
+
 export function SatisfactionBoard({ slug, today, userId, canManage, surveys, complaints, months, ncEnabled, members, evidences }: {
   slug: string; today: string; userId: string; canManage: boolean; surveys: CustomerSurveyRow[]; complaints: ComplaintRow[];
   months: { month: string; count: number }[]; ncEnabled: boolean; members: TenantMember[]; evidences: Lite[];
 }) {
   const [openId, setOpenId] = useOpenItem(surveys.map((s) => s.id));
   const [creating, setCreating] = useState(false);
+  const [methodFilter, setMethodFilter] = useState<'toutes' | SurveyMethod>('toutes');
   const open = surveys.find((s) => s.id === openId) ?? null;
   const max = Math.max(1, ...months.map((m) => m.count));
+  const shownSurveys = methodFilter === 'toutes' ? surveys : surveys.filter((s) => s.method === methodFilter);
 
   return (
     <>
       <section className="card sat-complaints" aria-labelledby="sat-complaints-title">
         <div className="sat-complaints-head">
-          <h2 id="sat-complaints-title">Réclamations sur douze mois</h2>
-          <p>Les non-conformités de source « réclamation client », par mois d’ouverture.</p>
+          <div>
+            <h2 id="sat-complaints-title">Réclamations sur douze mois</h2>
+            <p>Les non-conformités de source « réclamation client », par mois d’ouverture.</p>
+          </div>
+          {ncEnabled && canManage ? (
+            <a className="btn btn-ghost btn-sm" href={`/t/${slug}/non-conformites?nouveau=reclamation`}>
+              + Déclarer une réclamation
+            </a>
+          ) : null}
         </div>
         <div className="sat-bars" role="img" aria-label={`Réclamations par mois : ${months.map((m) => `${m.count}`).join(', ')}`}>
           {months.map((m) => (
@@ -80,11 +102,16 @@ export function SatisfactionBoard({ slug, today, userId, canManage, surveys, com
 
       <div className="ds-toolbar">
         <h2 className="sat-section-title">Enquêtes de satisfaction</h2>
+        <div className="ds-legend" role="group" aria-label="Filtrer par méthode">
+          <button type="button" className="ds-legend-item" aria-pressed={methodFilter === 'toutes'} onClick={() => setMethodFilter('toutes')}>Toutes · {surveys.length}</button>
+          <button type="button" className="ds-legend-item" aria-pressed={methodFilter === 'nps'} onClick={() => setMethodFilter('nps')}>NPS</button>
+          <button type="button" className="ds-legend-item" aria-pressed={methodFilter === 'csat'} onClick={() => setMethodFilter('csat')}>CSAT</button>
+        </div>
         <span className="spacer" />
         {canManage ? <button className="btn btn-primary btn-sm" onClick={() => setCreating(true)}>+ Consigner une enquête</button> : null}
       </div>
 
-      {surveys.length === 0 ? (
+      {shownSurveys.length === 0 ? (
         <div className="empty-state">
           <h2>Aucune enquête consignée</h2>
           <p>
@@ -96,11 +123,11 @@ export function SatisfactionBoard({ slug, today, userId, canManage, surveys, com
         <div className="ds-table-card"><div className="ds-scroll">
           <table className="ds-table sat-table" style={{ minWidth: 860 }}>
             <thead><tr>
-              <th style={{ width: 104 }}>Clôture</th><th style={{ minWidth: 300 }}>Enquête</th><th style={{ width: 120 }}>Répondants</th>
-              <th style={{ width: 150 }}>Score</th><th style={{ width: 160 }}>Objectif</th>
+              <th style={{ width: 104 }}>Clôture</th><th style={{ minWidth: 280 }}>Enquête</th><th style={{ width: 120 }}>Répondants</th>
+              <th style={{ width: 195 }}>Score &amp; répartition</th><th style={{ width: 160 }}>Objectif</th>
             </tr></thead>
             <tbody>
-              {surveys.map((s) => (
+              {shownSurveys.map((s) => (
                 <tr key={s.id} tabIndex={0} onClick={() => setOpenId(s.id)} onKeyDown={(e) => onEnter(e, () => setOpenId(s.id))}>
                   <td className="sat-num">{frDate(s.closedOn)}</td>
                   <td><div className="ds-primary">{s.title}<small>{[SURVEY_METHOD_LABEL[s.method], s.segment].filter(Boolean).join(' · ')}</small></div></td>
@@ -108,6 +135,9 @@ export function SatisfactionBoard({ slug, today, userId, canManage, surveys, com
                   <td>
                     <span className="sat-score">{formatScore(s.method, s.score)}</span>
                     {s.trend ? <small className={`sat-sub sat-trend--${s.trend}`}>{TREND_LABEL[s.trend]} ({formatScore(s.method, s.previousScore!)} avant)</small> : null}
+                    {s.method === 'nps' && s.respondents > 0 ? (
+                      <NpsBar promoters={s.promoters ?? 0} passives={s.passives ?? 0} detractors={s.detractors ?? 0} total={s.respondents} />
+                    ) : null}
                   </td>
                   <td>
                     <span className={`sat-pill sat-pill--${s.verdict}`}>{SURVEY_VERDICT_LABEL[s.verdict]}</span>
@@ -176,7 +206,13 @@ function SurveyDrawer({ slug, today, userId, canManage, survey: s, members, evid
           {s.segment ? <div><dt>Segment</dt><dd>{s.segment}</dd></div> : null}
           <div><dt>Répondants</dt><dd>{s.respondents}{s.invitedCount ? ` sur ${s.invitedCount} sollicités (${Math.round((100 * s.respondents) / s.invitedCount)}\u202f%)` : ''}</dd></div>
           {s.method === 'nps' ? (
-            <div><dt>Répartition</dt><dd>{s.promoters} promoteurs · {s.passives} passifs · {s.detractors} détracteurs</dd></div>
+            <div>
+              <dt>Répartition</dt>
+              <dd>
+                {s.promoters} promoteurs · {s.passives} passifs · {s.detractors} détracteurs
+                {s.respondents > 0 ? <NpsBar promoters={s.promoters ?? 0} passives={s.passives ?? 0} detractors={s.detractors ?? 0} total={s.respondents} /> : null}
+              </dd>
+            </div>
           ) : (
             <div><dt>Satisfaits</dt><dd>{s.satisfied} sur {s.respondents}</dd></div>
           )}
@@ -214,7 +250,7 @@ function SurveyDrawer({ slug, today, userId, canManage, survey: s, members, evid
                 })}>{pending ? 'Suppression…' : 'Supprimer l’enquête'}</button>
               </div>
             </div>
-          ) : <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirming(true)}>Supprimer</button>}
+          ) : <button type="button" className="btn btn-danger-ghost btn-sm" onClick={() => setConfirming(true)}>Supprimer</button>}
         </div>
       ) : null}
     </Drawer>

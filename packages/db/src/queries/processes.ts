@@ -76,6 +76,7 @@ export async function setProcessWorkflow(tx: TenantTx, processId: string, workfl
 }
 
 export interface UpdateProcessInput {
+  family?: ProcessFamily;
   name?: string;
   version?: string;
   pilotUserId?: string | null;
@@ -88,6 +89,7 @@ export interface UpdateProcessInput {
 /** Met à jour les blocs de la fiche processus (SIPOC, indicateurs, exigences, interactions). */
 export async function updateProcess(tx: TenantTx, processId: string, input: UpdateProcessInput): Promise<number> {
   const set: Record<string, unknown> = {};
+  if (input.family !== undefined) set['family'] = input.family;
   if (input.name !== undefined) set['name'] = input.name;
   if (input.version !== undefined) set['version'] = input.version;
   if (input.pilotUserId !== undefined) set['pilotUserId'] = input.pilotUserId;

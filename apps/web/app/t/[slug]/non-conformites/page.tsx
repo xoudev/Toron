@@ -1,12 +1,12 @@
-import { canManageControls } from '@toron/core';
-import { listNc, withTenant } from '@toron/db';
+import { PROCESS_FAMILY_LABEL, canManageControls } from '@toron/core';
+import { listNc, listProcesses, withTenant } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
 import { ExportCsvLink } from '@/components/export-csv-link';
-import { appDb } from '@/lib/db';
 import { ModuleDisabled } from '@/components/module-disabled';
+import { appDb } from '@/lib/db';
 import { getOrganisationOverview } from '@/lib/organisation-overview';
 import { getTenantContext } from '@/lib/tenant-context-cache';
 
@@ -14,32 +14,45 @@ import { NcBoard } from './nc-board';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Non-conformités — Toron' };
+export const metadata: Metadata = { title: 'Non-conformités & CAPA — Toron' };
 
-export default async function NonConformitesPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function NonConformitesPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { slug } = await params;
+  const sp = await searchParams;
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
-  if (!(await getOrganisationOverview(ctx.tenantId)).enabled('non_conformites')) return <ModuleDisabled slug={slug} module="non_conformites" role={ctx.role} />;
+  const overview = await getOrganisationOverview(ctx.tenantId);
+  if (!overview.enabled('non_conformites')) return <ModuleDisabled slug={slug} module="non_conformites" role={ctx.role} />;
   const canManage = canManageControls(ctx.role);
 
-  const ncs = await withTenant(appDb().db, ctx.tenantId, (tx) => listNc(tx));
+  const { ncs, processes } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
+    ncs: await listNc(tx),
+    processes: overview.enabled('processus') ? await listProcesses(tx) : [],
+  }));
   const toVerify = ncs.filter((n) => n.effectivenessDue).length;
+  const initialCreateSource = sp['nouveau'] === 'reclamation' ? 'reclamation_client' : null;
+  const processOptions = processes.map((p) => `${PROCESS_FAMILY_LABEL[p.family]} · ${p.name}`);
 
   return (
     <>
       <Topbar
         crumbRoot="Qualité"
-        crumbCurrent="Non-conformités"
-        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>PACK QMS</span><ExportCsvLink slug={slug} registre="non-conformites" />
+        crumbCurrent="Non-conformités & CAPA"
+        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>PACK QMS · ISO 9001</span><ExportCsvLink slug={slug} registre="non-conformites" />
             <ThemeToggle /></>}
       />
       <main className="app-page">
         <div className="page-head">
           <div>
-            <h1>Non-conformités</h1>
+            <h1>Non-conformités &amp; CAPA</h1>
             <p className="sub">
-              Analyse de cause racine (5 pourquoi), actions correctives dans le plan d’action commun,
+              Analyse de cause racine (5 pourquoi), coût de non-qualité, actions correctives dans le plan d’action commun
               et vérification d’efficacité planifiée à J+90 après la clôture.
             </p>
           </div>
@@ -49,7 +62,13 @@ export default async function NonConformitesPage({ params }: { params: Promise<{
             <p><b>{toVerify} vérification{toVerify > 1 ? 's' : ''} d’efficacité échue{toVerify > 1 ? 's' : ''}</b> — confirmez l’efficacité ou rouvrez la NC.</p>
           </div>
         ) : null}
-        <NcBoard slug={slug} canManage={canManage} ncs={ncs} />
+        <NcBoard
+          slug={slug}
+          canManage={canManage}
+          ncs={ncs}
+          processOptions={processOptions}
+          initialCreateSource={initialCreateSource}
+        />
       </main>
     </>
   );

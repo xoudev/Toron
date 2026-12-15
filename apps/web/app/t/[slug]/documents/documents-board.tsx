@@ -1,6 +1,14 @@
 'use client';
 
-import { DOCUMENT_TEMPLATES, DOCUMENT_TYPES, DOCUMENT_TYPE_LABEL, acknowledgementProgress } from '@toron/core';
+import {
+  DOCUMENT_TEMPLATE_CATALOG,
+  DOCUMENT_TYPES,
+  DOCUMENT_TYPE_LABEL,
+  TEMPLATE_CATEGORY_LABEL,
+  acknowledgementProgress,
+  type RichDocumentTemplate,
+  type TemplateCategory,
+} from '@toron/core';
 import type { DocumentSummary, DocumentVersionRow, ScopeSummary, TenantMember } from '@toron/db';
 import { Dialog, Drawer } from '@toron/ui';
 import { useRouter } from 'next/navigation';
@@ -110,7 +118,7 @@ export function DocumentsBoard({ slug, canManage, currentUserId, documents, scop
                     <td><span className="ds-chip">{DOCUMENT_TYPE_LABEL[d.type]}</span></td>
                     <td className="ds-muted">{d.processName ?? '—'}</td>
                     <td className="ds-mono">{d.latestSemver ? `v${d.latestSemver}` : '—'}</td>
-                    <td>{d.latestStatus ? <span className={`doc-status doc-status--${d.latestStatus}`}>{d.latestStatus === 'publie' ? 'Publié' : 'Brouillon'}</span> : <span className="ds-mono">—</span>}</td>
+                    <td>{d.latestStatus ? <span className={`doc-status doc-status--${d.latestStatus}`}>{d.latestStatus === 'publie' ? 'Publié' : d.latestStatus === 'en_revue' ? 'En approbation' : 'Brouillon'}</span> : <span className="ds-mono">—</span>}</td>
                     <td><div className="ds-owner"><span className="ds-avatar" title={d.ownerName ?? undefined}>{initials(d.ownerName)}</span><span>{d.ownerName ?? '—'}</span></div></td>
                     <td className={`ds-mono${d.reviewOverdue ? '' : ''}`} style={{ color: d.reviewOverdue ? 'var(--danger)' : undefined, fontWeight: d.reviewOverdue ? 600 : undefined }}>{fmtDate(d.reviewDue)}{d.reviewOverdue ? ' · échue' : ''}</td>
                     <td>{d.acknowledgementRequired && d.publishedVersionId ? (
@@ -126,22 +134,83 @@ export function DocumentsBoard({ slug, canManage, currentUserId, documents, scop
         </div>
       )}
 
-      {templatesOpen ? <TemplatesDialog onClose={() => setTemplatesOpen(false)} /> : null}
+      {templatesOpen ? <TemplatesDialog slug={slug} canManage={canManage} currentUserId={currentUserId} scopes={scopes} onClose={() => setTemplatesOpen(false)} /> : null}
       {creating ? <CreateDialog slug={slug} currentUserId={currentUserId} scopes={scopes} members={members} processes={processes} onClose={() => setCreating(false)} /> : null}
       {open ? <VersionsDrawer key={open.id} slug={slug} doc={open} canManage={canManage} members={members} processes={processes} requirements={requirements} onClose={() => setOpenId(null)} /> : null}
     </>
   );
 }
 
-function TemplatesDialog({ onClose }: { onClose: () => void }) {
+function TemplatesDialog({
+  slug,
+  canManage,
+  currentUserId,
+  scopes,
+  onClose,
+}: {
+  slug: string;
+  canManage: boolean;
+  currentUserId: string;
+  scopes: ScopeSummary[];
+  onClose: () => void;
+}) {
+  const [cat, setCat] = useState<'tous' | TemplateCategory>('tous');
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const shown = cat === 'tous' ? DOCUMENT_TEMPLATE_CATALOG : DOCUMENT_TEMPLATE_CATALOG.filter((t) => t.category === cat);
+
+  function createFromTemplate(tpl: RichDocumentTemplate) {
+    setError(null);
+    start(async () => {
+      const res = await createDocumentAction(slug, {
+        type: tpl.docType,
+        title: tpl.defaultTitle,
+        scopeId: scopes[0]?.id ?? null,
+        processId: null,
+        ownerUserId: currentUserId,
+        reviewDue: null,
+      });
+      if (res.ok) {
+        onClose();
+        window.location.assign(`/t/${slug}/documents/editer/${res.data.documentId}?modele=${encodeURIComponent(tpl.key)}`);
+      } else {
+        setError(res.error.message);
+      }
+    });
+  }
+
   return (
-    <Dialog title="Modèles de documents" onClose={onClose}>
-      <p className="risk-mut-hint" style={{ marginTop: 0 }}>Téléchargez un modèle prêt à remplir (Word), ou créez un document du type voulu pour l’éditer directement dans Toron.</p>
-      <div className="version-list">
-        {DOCUMENT_TYPES.map((t) => (
-          <div className="version-row" key={t}>
-            <span className="grow" style={{ fontSize: 13 }}>{DOCUMENT_TYPE_LABEL[t]}</span>
-            <button className="btn btn-ghost btn-sm" onClick={() => exportDocx(`Modèle — ${DOCUMENT_TYPE_LABEL[t]}`, `Modèle de document Toron`, DOCUMENT_TEMPLATES[t].html)}>↓ Word (.doc)</button>
+    <Dialog title="Bibliothèque de modèles ISO / SMSI / QMS" onClose={onClose}>
+      <p className="risk-mut-hint" style={{ marginTop: 0 }}>
+        12 modèles auditables (ISO 27001, ISO 9001, NIS 2, RGPD). Créez un document pré-rempli dans le Studio ou téléchargez le modèle Word.
+      </p>
+      <div className="ds-tabs" style={{ marginBottom: 4 }}>
+        <button type="button" className={`ds-tab${cat === 'tous' ? ' is-active' : ''}`} onClick={() => setCat('tous')}>Tous ({DOCUMENT_TEMPLATE_CATALOG.length})</button>
+        {(Object.keys(TEMPLATE_CATEGORY_LABEL) as TemplateCategory[]).map((c) => (
+          <button key={c} type="button" className={`ds-tab${cat === c ? ' is-active' : ''}`} onClick={() => setCat(c)}>
+            {TEMPLATE_CATEGORY_LABEL[c]}
+          </button>
+        ))}
+      </div>
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      <div className="tpl-list">
+        {shown.map((t) => (
+          <div className="tpl-card" key={t.key}>
+            <div>
+              <div className="tpl-card-head">
+                <strong>{t.title}</strong>
+                <span className="ds-chip">{t.normRef}</span>
+              </div>
+              <p className="ds-muted" style={{ fontSize: 12, margin: '3px 0 0' }}>{t.description}</p>
+            </div>
+            <div className="row-actions">
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => exportDocx(t.defaultTitle, `${t.normRef} · Modèle Toron`, t.html)}>Word</button>
+              {canManage ? (
+                <button type="button" className="btn btn-primary btn-sm" disabled={pending} onClick={() => createFromTemplate(t)}>
+                  Créer &amp; éditer
+                </button>
+              ) : null}
+            </div>
           </div>
         ))}
       </div>
@@ -153,41 +222,47 @@ function TemplatesDialog({ onClose }: { onClose: () => void }) {
 function CreateDialog({ slug, currentUserId, scopes, members, processes, onClose }: { slug: string; currentUserId: string; scopes: ScopeSummary[]; members: TenantMember[]; processes: ProcessOption[]; onClose: () => void }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  const [templateKey, setTemplateKey] = useState<string>('');
   const [pending, start] = useTransition();
-  // Le FormData ne porte pas le bouton qui a soumis le formulaire : le choix
-  // « Créer » / « Créer et éditer » est retenu au clic.
   const toEditor = useRef(false);
   function submit(fd: FormData) {
     setError(null);
     const openEditor = toEditor.current;
+    const chosenTpl = String(fd.get('templateKey') ?? '');
     start(async () => {
       const res = await createDocumentAction(slug, { type: String(fd.get('type') ?? 'autre'), title: String(fd.get('title') ?? ''), scopeId: String(fd.get('scopeId') ?? '') || null, processId: String(fd.get('processId') ?? '') || null, ownerUserId: String(fd.get('ownerUserId') ?? '') || null, reviewDue: String(fd.get('reviewDue') ?? '') || null });
       if (res.ok) {
         onClose();
-        // Navigation complète : un retour arrière depuis l'éditeur quitte la page
-        // et déclenche l'avertissement sur le texte non enregistré.
-        if (openEditor) window.location.assign(`/t/${slug}/documents/editer/${res.data.documentId}`);
-        else router.refresh();
+        if (openEditor) {
+          const qs = chosenTpl ? `?modele=${encodeURIComponent(chosenTpl)}` : '';
+          window.location.assign(`/t/${slug}/documents/editer/${res.data.documentId}${qs}`);
+        } else router.refresh();
       } else setError(res.error.message);
     });
   }
   return (
     <Dialog title="Nouveau document" onClose={onClose}>
       <form onSubmit={keepValues(submit)}>
-        <label className="field">Intitulé<input name="title" minLength={2} required placeholder="Politique de sécurité…" /></label>
+        <label className="field">Intitulé<input name="title" minLength={2} required placeholder="Politique Qualité, PSSI, Procédure CAPA…" /></label>
         <div className="risk-form-grid">
           <label className="field">Type<select name="type" defaultValue="politique">{DOCUMENT_TYPES.map((t) => <option key={t} value={t}>{DOCUMENT_TYPE_LABEL[t]}</option>)}</select></label>
+          <label className="field">Modèle de départ (Studio)
+            <select name="templateKey" value={templateKey} onChange={(e) => setTemplateKey(e.target.value)}>
+              <option value="">Automatique selon le type</option>
+              {DOCUMENT_TEMPLATE_CATALOG.map((t) => <option key={t.key} value={t.key}>{t.title} ({t.normRef})</option>)}
+            </select>
+          </label>
           <label className="field">Périmètre<select name="scopeId" defaultValue={scopes[0]?.id ?? ''}><option value="">—</option>{scopes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
           {processes.length > 0 ? <label className="field">Processus<select name="processId" defaultValue=""><option value="">— Aucun —</option>{processes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : null}
           <label className="field">Propriétaire<select name="ownerUserId" defaultValue={currentUserId}><option value="">— Non attribué —</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>
           <label className="field">Date de revue<input type="date" name="reviewDue" /></label>
         </div>
-        <p className="risk-mut-hint" style={{ marginTop: 0 }}>La date de revue apparaît dans « Mon travail » du propriétaire et signale le document une fois dépassée. Elle reste modifiable depuis la fiche.</p>
+        <p className="risk-mut-hint" style={{ marginTop: 0 }}>La date de revue apparaît dans « Mon travail » et le « Calendrier SMSI ». Elle reste modifiable depuis la fiche.</p>
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <div className="dialog-actions">
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Annuler</button>
           <button type="submit" className="btn btn-ghost btn-sm" disabled={pending} onClick={() => { toEditor.current = false; }}>Créer</button>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={pending} onClick={() => { toEditor.current = true; }}>{pending ? 'Création…' : 'Créer et éditer'}</button>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={pending} onClick={() => { toEditor.current = true; }}>{pending ? 'Création…' : 'Créer & ouvrir le Studio'}</button>
         </div>
       </form>
     </Dialog>

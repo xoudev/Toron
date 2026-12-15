@@ -127,6 +127,11 @@ export {
   DOCUMENT_VERSION_STATUSES,
   DOCUMENT_VERSION_STATUS_LABEL,
   DOCUMENT_TEMPLATES,
+  DOCUMENT_TEMPLATE_CATALOG,
+  TEMPLATE_CATEGORY_LABEL,
+  templateCatalogByKey,
+  buildProcessDocumentHtml,
+  htmlToMarkdown,
   canEditVersion,
   canSubmitForReview,
   canApproveVersionRole,
@@ -137,6 +142,9 @@ export {
   type DocumentType,
   type DocumentVersionStatus,
   type DocumentTemplate,
+  type TemplateCategory,
+  type RichDocumentTemplate,
+  type ProcessDocumentSource,
 } from './documents.ts';
 export {
   EVIDENCE_TYPES,

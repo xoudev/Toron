@@ -16,14 +16,19 @@ const DROP_SUBTREE_TAGS = new Set([
 const ATTRS_BY_TAG: Record<string, Set<string>> = {
   a: new Set(['href', 'title', 'name']),
   font: new Set(['color', 'size', 'face']),
+  td: new Set(['colspan', 'rowspan']),
+  th: new Set(['colspan', 'rowspan']),
 };
 // Balises pouvant porter un id (ancres du sommaire cliquable).
 const ID_ALLOWED_TAGS = new Set(['h1', 'h2', 'h3', 'h4']);
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const ALLOWED_STYLE_PROPS = new Set([
   'color', 'background-color', 'text-align', 'font-weight', 'font-style',
-  'text-decoration', 'font-size', 'margin', 'margin-left', 'padding',
-  'padding-left', 'border-left', 'list-style-type',
+  'text-decoration', 'font-size', 'font-family', 'line-height',
+  'margin', 'margin-left', 'margin-top', 'margin-bottom',
+  'padding', 'padding-left', 'padding-right', 'padding-top', 'padding-bottom',
+  'border', 'border-left', 'border-top', 'border-bottom', 'border-collapse', 'border-radius',
+  'width', 'vertical-align', 'list-style-type',
 ]);
 
 function filterStyle(style: string): string {

@@ -1,14 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <title>Toron — marque « strates »</title>
-  <!--
-    LA MARQUE. Usage : logo produit, interface, favicon, avatars.
-    Encre : currentColor (hérite de la couleur de texte du contexte).
-    Fil : #CB4E0A sur fond clair — remplacer par #EF7A32 sur fond sombre.
-    Trois strates (les référentiels) cousues par un fil : sur / sous / sur.
-  -->
-  <rect x="4" y="4.4" width="16" height="3.2" rx="1.6" fill="currentColor"/>
-  <rect x="4" y="10.4" width="16" height="3.2" rx="1.6" fill="currentColor"/>
-  <rect x="4" y="16.4" width="16" height="3.2" rx="1.6" fill="currentColor"/>
-  <rect x="7.6" y="1.4" width="2.8" height="21.2" rx="1.4" fill="#CB4E0A"/>
-  <rect x="7.6" y="10.4" width="2.8" height="3.2" fill="currentColor"/>
+<svg version="1.2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+	<style>
+		.s0 { fill: #000000 } 
+		.s1 { fill: #cb4e0a } 
+	</style>
+	<path fill-rule="evenodd" class="s0" d="m5.6 16.4h12.8c0.88 0 1.6 0.72 1.6 1.6 0 0.88-0.72 1.6-1.6 1.6h-12.8c-0.88 0-1.6-0.72-1.6-1.6 0-0.88 0.72-1.6 1.6-1.6z"/>
+	<path fill-rule="evenodd" class="s0" d="m5.6 4.4h12.8c0.88 0 1.6 0.72 1.6 1.6 0 0.88-0.72 1.6-1.6 1.6h-12.8c-0.88 0-1.6-0.72-1.6-1.6 0-0.88 0.72-1.6 1.6-1.6z"/>
+	<path fill-rule="evenodd" class="s1" d="m9 1.4c0.77 0 1.4 0.63 1.4 1.4v18.4c0 0.77-0.63 1.4-1.4 1.4-0.77 0-1.4-0.63-1.4-1.4v-18.4c0-0.77 0.63-1.4 1.4-1.4z"/>
+	<path fill-rule="evenodd" class="s0" d="m5.6 10.4h12.8c0.88 0 1.6 0.72 1.6 1.6 0 0.88-0.72 1.6-1.6 1.6h-12.8c-0.88 0-1.6-0.72-1.6-1.6 0-0.88 0.72-1.6 1.6-1.6z"/>
+	<path fill-rule="evenodd" class="s0" d="m7.6 10.4h2.8v3.2h-2.8z"/>
 </svg>

@@ -18,6 +18,7 @@ import { Dialog, Drawer } from '@toron/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition, type KeyboardEvent } from 'react';
 
+import { CommentsThread } from '@/components/comments-thread';
 import { RequirementPicker } from '@/components/requirement-picker';
 import { exportDocx } from '@/lib/document-export';
 import { initials, refCode } from '@/lib/format';
@@ -577,6 +578,7 @@ function VersionsDrawer({ slug, doc, canManage, members, processes, requirements
           </div>
         </div>
       ) : null}
+      <CommentsThread slug={slug} objectType="document" objectId={doc.id} objectTitle={doc.title} />
       {error ? <p className="form-error" role="alert">{error}</p> : null}
 
       {confirmDelete ? (

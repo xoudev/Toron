@@ -6,6 +6,7 @@ import { Dialog, Drawer } from '@toron/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, useTransition, type KeyboardEvent } from 'react';
 
+import { CommentsThread } from '@/components/comments-thread';
 import { initials, refCode, todayParis } from '@/lib/format';
 import { keepValues } from '@/lib/forms';
 import { useOpenItem } from '@/lib/use-open-item';
@@ -122,8 +123,41 @@ export function RiskRegister({
   const [filter, setFilter] = useState<{ g: number; v: number } | null>(null);
   const [facet, setFacet] = useState<Facet | null>(null);
   const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useOpenItem(risks.map((x) => x.id));
+
+  function toggleRiskSel(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function exportSelectedRisksCsv() {
+    const picked = risks.filter((r) => selected.has(r.id));
+    if (picked.length === 0) return;
+    const esc = (v: string | null | undefined) => {
+      const s = (v ?? '').replace(/\r?\n/g, ' ');
+      const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const head = ['Ref', 'Risque', 'Valeur métier', 'Brut', 'Traitement', 'Net', 'Propriétaire', 'Prochaine revue'].map(esc).join(';');
+    const lines = picked.map((r) =>
+      [refCode('RSK', r.id), r.title, r.businessValue, `${r.grossG}x${r.grossV}`, TREATMENT_LABEL[r.treatment] ?? r.treatment, `${r.netG}x${r.netV}`, r.ownerName, r.nextReview]
+        .map(esc)
+        .join(';'),
+    );
+    const blob = new Blob(['\ufeff' + [head, ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `risques-selection-${todayParis()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   const bandOf = (g: number, v: number): RiskBand | null =>
     g >= 1 && v >= 1 && g <= scale.size && v <= scale.size ? scale.bands[g - 1]?.[v - 1] ?? null : null;
@@ -278,6 +312,14 @@ export function RiskRegister({
           <table className="ds-table" style={{ minWidth: 1080 }}>
             <thead>
               <tr>
+                <th style={{ width: 38 }} aria-label="Sélection">
+                  <input
+                    type="checkbox"
+                    aria-label="Tout sélectionner"
+                    checked={shown.length > 0 && shown.every((r) => selected.has(r.id))}
+                    onChange={(e) => setSelected(e.target.checked ? new Set(shown.map((r) => r.id)) : new Set())}
+                  />
+                </th>
                 <th style={{ width: 74 }}>ID</th>
                 <th style={{ minWidth: 240 }}>Risque</th>
                 <th style={{ width: 160 }}>Valeur métier</th>
@@ -291,10 +333,18 @@ export function RiskRegister({
             </thead>
             <tbody>
               {shown.length === 0 ? (
-                <tr><td colSpan={9} className="ds-empty">{filter || facet || query ? 'Aucun risque ne correspond.' : 'Aucun risque enregistré.'}</td></tr>
+                <tr><td colSpan={10} className="ds-empty">{filter || facet || query ? 'Aucun risque ne correspond.' : 'Aucun risque enregistré.'}</td></tr>
               ) : (
                 shown.map((r) => (
                   <tr key={r.id} tabIndex={0} onClick={() => setOpenId(r.id)} onKeyDown={(e) => onEnter(e, () => setOpenId(r.id))}>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        aria-label={`Sélectionner ${r.title}`}
+                        checked={selected.has(r.id)}
+                        onChange={() => toggleRiskSel(r.id)}
+                      />
+                    </td>
                     <td className="ds-id">{refCode('RSK', r.id)}</td>
                     <td>
                       <div className="ds-primary">{r.title}</div>
@@ -328,6 +378,35 @@ export function RiskRegister({
           </table>
         </div>
       </div>
+
+      {selected.size > 0 ? (
+        <div
+          className="card"
+          style={{
+            position: 'sticky',
+            bottom: 16,
+            marginTop: 14,
+            padding: '12px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
+            borderColor: 'var(--accent)',
+            zIndex: 20,
+          }}
+        >
+          <strong>{selected.size} risque{selected.size > 1 ? 's' : ''} sélectionné{selected.size > 1 ? 's' : ''}</strong>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" className="btn btn-primary btn-sm" onClick={exportSelectedRisksCsv}>
+              Exporter la sélection (CSV)
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelected(new Set())}>
+              Effacer la sélection
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {canManage && creating ? (
         <RiskCreateDialog slug={slug} scale={scale} scopes={scopes} members={members} bandOf={bandOf} onClose={() => setCreating(false)} />
@@ -471,6 +550,7 @@ function RiskDrawer({
       <TreatmentPlan slug={slug} risk={risk} members={members} canManage={canManage} />
       <AcceptanceSection slug={slug} risk={risk} canManage={canManage} onDone={() => router.refresh()} />
       <ControlLinks slug={slug} riskId={risk.id} controls={controls} canManage={canManage} />
+      <CommentsThread slug={slug} objectType="risk" objectId={risk.id} objectTitle={risk.title} />
       {error ? <p className="form-error" role="alert">{error}</p> : null}
     </Drawer>
   );

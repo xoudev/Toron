@@ -8,10 +8,12 @@ import { processSoaExport } from './soa-export.ts';
 import { processPvExport } from './pv-export.ts';
 import { processEbiosExport } from './ebios-export.ts';
 import { processBoardExport } from './board-export.ts';
+import { runScheduledHousekeeping } from './scheduler.ts';
 
 const DATABASE_URL_APP = process.env['DATABASE_URL_APP'];
 const PUBLIC_BASE_URL = process.env['PUBLIC_BASE_URL'] ?? 'http://localhost:3000';
 const POLL_INTERVAL_MS = Number(process.env['WORKER_POLL_MS'] ?? 2000);
+const SCHEDULER_INTERVAL_MS = Number(process.env['SCHEDULER_INTERVAL_MS'] ?? 6 * 3600 * 1000);
 
 if (!DATABASE_URL_APP) {
   console.error('DATABASE_URL_APP manquante — chaîne de connexion du rôle applicatif (toron_app).');
@@ -23,8 +25,13 @@ let running = true;
 
 async function loop(): Promise<void> {
   console.warn(`[worker] démarré · base de vérification ${PUBLIC_BASE_URL}`);
+  let lastHousekeeping = 0;
   while (running) {
     let processedSomething = false;
+    if (Date.now() - lastHousekeeping >= SCHEDULER_INTERVAL_MS) {
+      lastHousekeeping = Date.now();
+      await runScheduledHousekeeping(db).catch(() => {});
+    }
     try {
       const job = await claimNextExport(db);
       if (job) {

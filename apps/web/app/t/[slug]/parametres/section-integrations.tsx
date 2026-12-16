@@ -14,17 +14,19 @@ import {
   type SsoProviderPreset,
   type WebhookEvent,
 } from '@toron/core';
-import type { ApiKeyRow, TenantSsoConfigRow, WebhookRow } from '@toron/db';
+import type { ApiKeyRow, ScimTokenRow, TenantSsoConfigRow, WebhookRow } from '@toron/db';
 import { useState, useTransition } from 'react';
 
 import { copyToClipboard } from '@/lib/clipboard';
 
 import {
   createApiKeyAction,
+  createScimTokenAction,
   createWebhookAction,
   deleteTenantSsoAction,
   deleteWebhookAction,
   revokeApiKeyAction,
+  revokeScimTokenAction,
   saveTenantSsoAction,
   testTenantSsoAction,
   testWebhookAction,
@@ -44,6 +46,7 @@ export function SectionIntegrations({
   slug,
   viewer,
   apiKeys,
+  scimTokens,
   webhooks,
   ssoConfig,
   infra,
@@ -51,11 +54,13 @@ export function SectionIntegrations({
   slug: string;
   viewer: Viewer;
   apiKeys: ApiKeyRow[];
+  scimTokens: ScimTokenRow[];
   webhooks: WebhookRow[];
   ssoConfig: TenantSsoConfigRow | null;
   infra: InfraIntegrationsStatus;
 }) {
   const [newKey, setNewKey] = useState<{ plaintext: string; name: string } | null>(null);
+  const [newScim, setNewScim] = useState<{ plaintext: string; name: string } | null>(null);
   const [newHookSecret, setNewHookSecret] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -127,7 +132,12 @@ export function SectionIntegrations({
               la création d’incidents (SIEM/SOAR) ou la synchronisation Jira/GitLab. Les clés sont hachées SHA-256 en base.
             </p>
           </div>
-          <span className="pill pill--muted">{apiKeys.filter((k) => !k.revokedAt).length} active{apiKeys.filter((k) => !k.revokedAt).length > 1 ? 's' : ''}</span>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <a className="btn btn-ghost btn-sm" href="/api/docs" target="_blank" rel="noreferrer">
+              Docs API (OpenAPI 3.1)
+            </a>
+            <span className="pill pill--muted">{apiKeys.filter((k) => !k.revokedAt).length} active{apiKeys.filter((k) => !k.revokedAt).length > 1 ? 's' : ''}</span>
+          </div>
         </div>
 
         {newKey ? (
@@ -578,7 +588,123 @@ curl -X POST -H "Authorization: Bearer trn_live_VOTRE_CLE" -H "Content-Type: app
         </form>
       </article>
 
-      {/* 4. Stockage objet S3 / MinIO */}
+      {/* 4. Provisionnement SCIM 2.0 (Okta / Entra ID / JumpCloud) */}
+      <article className="card settings-card">
+        <div className="settings-card-head">
+          <div>
+            <h2>Provisionnement SCIM 2.0 (<code className="ds-mono">/api/scim/v2/*</code>)</h2>
+            <p className="hint">
+              Synchronisez automatiquement l’arrivée et le départ (offboarding instantané) de vos collaborateurs
+              depuis Microsoft Entra ID, Okta ou JumpCloud.
+            </p>
+          </div>
+          <span className="pill pill--muted">
+            {scimTokens.filter((t) => !t.revokedAt).length} jeton{scimTokens.filter((t) => !t.revokedAt).length > 1 ? 's' : ''} actif{scimTokens.filter((t) => !t.revokedAt).length > 1 ? 's' : ''}
+          </span>
+        </div>
+
+        <div className="secret-reveal" style={{ background: 'var(--surface-2)', borderColor: 'var(--border)' }}>
+          <strong style={{ color: 'var(--text)' }}>URL de base SCIM 2.0 (Tenant URL) :</strong>
+          <div className="secret-reveal-row">
+            <code>{`${infra.baseUrl}/api/scim/v2`}</code>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => copy('scim-url', `${infra.baseUrl}/api/scim/v2`)}>
+              {copiedId === 'scim-url' ? 'Copié' : 'Copier'}
+            </button>
+          </div>
+        </div>
+
+        {newScim ? (
+          <div className="secret-reveal" role="status">
+            <strong>Jeton SCIM généré pour « {newScim.name} » (affiché une seule fois) :</strong>
+            <div className="secret-reveal-row">
+              <code>{newScim.plaintext}</code>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => copy('scim-tok', newScim.plaintext)}>
+                {copiedId === 'scim-tok' ? 'Copié' : 'Copier'}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {viewer.canConfigure ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const form = e.currentTarget;
+              const fd = new FormData(form);
+              setError(null);
+              setFeedback(null);
+              startTransition(async () => {
+                const res = await createScimTokenAction(slug, fd);
+                if (!res.ok) setError(res.message);
+                else {
+                  setNewScim({ plaintext: res.plaintext, name: res.name });
+                  form.reset();
+                }
+              });
+            }}
+            style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}
+          >
+            <label className="field" style={{ flex: '1 1 260px', marginBottom: 0 }}>
+              Nom du connecteur IdP *
+              <input name="name" required placeholder="Ex. Microsoft Entra ID Prod, Okta Corporate..." />
+            </label>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={pending}>
+              {pending ? 'Génération…' : '+ Générer un jeton SCIM'}
+            </button>
+          </form>
+        ) : null}
+
+        {scimTokens.length > 0 ? (
+          <div className="ds-table-card">
+            <div className="ds-scroll">
+              <table className="ds-table" style={{ minWidth: 560 }}>
+                <thead>
+                  <tr>
+                    <th>Jeton</th>
+                    <th style={{ width: 140 }}>Dernier usage</th>
+                    <th style={{ width: 110 }}>Statut</th>
+                    {viewer.canConfigure ? <th style={{ width: 120, textAlign: 'right' }}>Action</th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {scimTokens.map((t) => (
+                    <tr key={t.id} style={{ cursor: 'default' }}>
+                      <td>
+                        <div className="ds-primary">
+                          {t.name}
+                          <small className="ds-mono">{t.tokenPrefix}…</small>
+                        </div>
+                      </td>
+                      <td className="ds-mono">{t.lastUsedAt ? t.lastUsedAt.toLocaleDateString('fr-FR') : 'Jamais'}</td>
+                      <td>
+                        <span className={`pill ${t.revokedAt ? 'pill--muted' : 'pill--ok'}`}>
+                          {t.revokedAt ? 'Révoqué' : 'Actif'}
+                        </span>
+                      </td>
+                      {viewer.canConfigure ? (
+                        <td style={{ textAlign: 'right' }}>
+                          {!t.revokedAt ? (
+                            <button
+                              type="button"
+                              className="btn btn-danger-ghost btn-sm"
+                              disabled={pending}
+                              onClick={() => startTransition(async () => { await revokeScimTokenAction(slug, t.id); })}
+                            >
+                              Révoquer
+                            </button>
+                          ) : null}
+                        </td>
+                      ) : null}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : null}
+      </article>
+
+      {/* 5. Stockage objet S3 / MinIO */}
       <article className="card infra-card">
         <div className="infra-card-head">
           <strong>Stockage objet S3 / MinIO</strong>

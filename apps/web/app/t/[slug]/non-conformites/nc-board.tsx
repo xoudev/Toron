@@ -5,6 +5,7 @@ import { Dialog, Drawer } from '@toron/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 
+import { CommentsThread } from '@/components/comments-thread';
 import { refCode } from '@/lib/format';
 import { keepValues } from '@/lib/forms';
 import { useOpenItem } from '@/lib/use-open-item';
@@ -276,6 +277,7 @@ function NcDrawer({ slug, ncId, canManage, onClose }: { slug: string; ncId: stri
           </>
         )}
       </Step>
+      <CommentsThread slug={slug} objectType="nonconformity" objectId={d.id} objectTitle={d.title} />
       {error ? <p className="form-error" role="alert">{error}</p> : null}
     </Drawer>
   );

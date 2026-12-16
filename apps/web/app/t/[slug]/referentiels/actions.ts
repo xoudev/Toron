@@ -1,6 +1,6 @@
 'use server';
 
-import { appError, type ControlDeleteImpact } from '@toron/core';
+import { appError, parseCustomRequirementsImport, type ControlDeleteImpact } from '@toron/core';
 import {
   activateFrameworkOnScope,
   addCustomRequirement,
@@ -462,4 +462,77 @@ function isDuplicateRef(err: unknown): boolean {
     if (pg.code === '23505' && pg.constraint_name === 'requirements_framework_ref_unique') return true;
   }
   return false;
+}
+
+/**
+ * Bulk import of custom framework requirements from CSV or JSON.
+ * Skips duplicate references safely and appends new items to open assessments.
+ */
+export async function bulkImportCustomRequirementsAction(
+  slug: string,
+  input: { frameworkId: string; rawText: string },
+): Promise<ActionResult<{ imported: number; skipped: number }>> {
+  const auth = await authorizeManager(slug);
+  if (isActionError(auth)) return { ok: false, error: auth };
+  const parsedId = z.uuid().safeParse(input.frameworkId);
+  if (!parsedId.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référentiel invalide.') };
+
+  const rows = parseCustomRequirementsImport(input.rawText);
+  if (rows.length === 0) {
+    return {
+      ok: false,
+      error: appError('SAISIE_INVALIDE', 'Aucune exigence reconnue. Format CSV attendu : Ref;Intitulé;Guide (ou tableau JSON).'),
+    };
+  }
+
+  try {
+    const outcome = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const fw = await getFramework(tx, parsedId.data);
+      if (!fw || fw.isBuiltin) return { blocked: true as const, imported: 0, skipped: 0 };
+
+      let imported = 0;
+      let skipped = 0;
+      for (const row of rows) {
+        try {
+          const reqId = await addCustomRequirement(tx, {
+            tenantId: auth.tenantId,
+            frameworkId: parsedId.data,
+            ref: row.ref,
+            title: row.title,
+            guidance: row.guidance ?? null,
+          });
+          await addRequirementToOpenAssessments(tx, {
+            tenantId: auth.tenantId,
+            frameworkId: parsedId.data,
+            requirementId: reqId,
+          });
+          imported += 1;
+        } catch (err) {
+          if (isDuplicateRef(err)) skipped += 1;
+          else throw err;
+        }
+      }
+
+      await writeAuditEntry(tx, {
+        tenantId: auth.tenantId,
+        actorUserId: auth.userId,
+        action: 'requirement.bulk_import',
+        objectType: 'framework',
+        objectId: parsedId.data,
+        after: { imported, skipped },
+        ip: auth.ip,
+        userAgent: auth.userAgent,
+      });
+      return { blocked: false as const, imported, skipped };
+    });
+
+    if (outcome.blocked) {
+      return { ok: false, error: appError('REFERENTIEL_IMMUABLE', 'Seuls vos référentiels personnalisés acceptent un import en masse.') };
+    }
+    revalidatePath(`/t/${slug}/referentiels/${parsedId.data}`, 'page');
+    revalidatePath(`/t/${slug}/referentiels`, 'layout');
+    return { ok: true, data: { imported: outcome.imported, skipped: outcome.skipped } };
+  } catch (err) {
+    return { ok: false, error: logFailure(err, appError('ECHEC_IMPORT', 'L’import en masse a échoué.')) };
+  }
 }

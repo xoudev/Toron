@@ -1,7 +1,7 @@
 import { canConfigureOrganisation, canManageMembers, invitationState } from '@toron/core';
 import {
   countAuditLog, exportedTableNames, getAuditChainHead, getOrganisationProfile, getTenantSsoConfig, listApiKeys, listAuditLog, listInvitations, listLegalEntities,
-  listScopeDetails, listSites, listTenantMemberDetails, listWebhooks, withTenant,
+  listScimTokens, listScopeDetails, listSites, listTenantMemberDetails, listWebhooks, withTenant,
 } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
@@ -53,6 +53,7 @@ export default async function ParametresPage({
     auditTotal: await countAuditLog(tx, { actionPrefix: filtre || undefined }),
     chainHead: await getAuditChainHead(tx),
     apiKeys: await listApiKeys(tx),
+    scimTokens: await listScimTokens(tx),
     webhooks: await listWebhooks(tx),
     ssoConfig: await getTenantSsoConfig(tx),
   }));
@@ -98,6 +99,7 @@ export default async function ParametresPage({
           journal={{ rows: data.audit, total: data.auditTotal, page, pageSize: JOURNAL_PAGE_SIZE, filtre, head: data.chainHead }}
           exportTables={exportedTableNames()}
           apiKeys={data.apiKeys}
+          scimTokens={data.scimTokens}
           webhooks={data.webhooks}
           ssoConfig={data.ssoConfig}
           infra={infra}

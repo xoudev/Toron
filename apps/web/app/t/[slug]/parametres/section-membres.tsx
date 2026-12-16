@@ -13,7 +13,7 @@ import { copyToClipboard } from '@/lib/clipboard';
 import { initials } from '@/lib/format';
 import { keepValues } from '@/lib/forms';
 
-import { changeMemberRoleAction, inviteMemberAction, removeMemberAction, revokeInvitationAction } from './actions';
+import { changeMemberRoleAction, inviteMemberAction, removeMemberAction, revokeInvitationAction, setMemberExpirationAction } from './actions';
 import type { Viewer } from './parametres-client';
 
 const PERM_LABEL: Record<ModulePermission, string> = { gestion: 'Gestion', constat: 'Constats', lecture: 'Lecture', aucun: '—' };
@@ -59,6 +59,14 @@ function MembersCard({ slug, viewer, members }: { slug: string; viewer: Viewer; 
       if (res.ok) { setRemoving(null); router.refresh(); } else setError(res.error.message);
     });
   }
+  function updateExpiry(m: TenantMemberDetail, expiresOn: string) {
+    setError(null);
+    start(async () => {
+      const res = await setMemberExpirationAction(slug, { userId: m.userId, expiresOn });
+      if (res.ok) router.refresh();
+      else setError(res.error.message);
+    });
+  }
   function canEdit(m: TenantMemberDetail): boolean {
     if (!viewer.canManageMembers || m.userId === viewer.userId) return false;
     if (m.role === 'owner' && viewer.role !== 'owner') return false;
@@ -80,11 +88,13 @@ function MembersCard({ slug, viewer, members }: { slug: string; viewer: Viewer; 
       </div>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       <div className="ds-table-card"><div className="ds-scroll">
-        <table className="ds-table" style={{ minWidth: 760 }}>
-          <thead><tr><th>Membre</th><th style={{ width: 200 }}>Rôle</th><th style={{ width: 150 }}>Double authentification</th><th style={{ width: 110 }}>Depuis</th>{viewer.canManageMembers ? <th style={{ width: 110 }} /> : null}</tr></thead>
+        <table className="ds-table" style={{ minWidth: 0 }}>
+          <thead><tr><th>Membre</th><th style={{ width: 165 }}>Rôle</th><th style={{ width: 135 }}>2FA</th><th style={{ width: 150 }}>Expiration</th><th style={{ width: 95 }}>Depuis</th>{viewer.canManageMembers ? <th style={{ width: 90 }} /> : null}</tr></thead>
           <tbody>
             {members.map((m) => {
               const totpNeeded = totpRequiredForRole(m.role);
+              const expDateStr = m.expiresAt ? new Date(m.expiresAt).toISOString().slice(0, 10) : '';
+              const isExpired = Boolean(m.expiresAt && new Date(m.expiresAt).getTime() <= Date.now());
               return (
                 <tr key={m.userId} style={{ cursor: 'default' }}>
                   <td>
@@ -104,6 +114,23 @@ function MembersCard({ slug, viewer, members }: { slug: string; viewer: Viewer; 
                     {m.twoFactorEnabled ? <span className="pill pill--ok">Activée</span>
                       : totpNeeded ? <span className="pill pill--warn" title="Ce rôle exige le TOTP : l’accès reste bloqué jusqu’à l’activation">Requise · non activée</span>
                       : <span className="pill pill--muted">Non activée</span>}
+                  </td>
+                  <td>
+                    {canEdit(m) && m.role !== 'owner' ? (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <input
+                          type="date"
+                          aria-label={`Expiration d’accès de ${m.name}`}
+                          defaultValue={expDateStr}
+                          disabled={pending}
+                          style={{ padding: '4px 8px', fontSize: 12, minHeight: 30, width: 132 }}
+                          onChange={(e) => updateExpiry(m, e.target.value)}
+                        />
+                        {isExpired ? <span className="pill pill--danger" style={{ fontSize: 10.5 }}>Expiré</span> : null}
+                      </div>
+                    ) : (
+                      <span className="ds-muted">{m.expiresAt ? fmtDate(m.expiresAt) : 'Permanent'}</span>
+                    )}
                   </td>
                   <td className="ds-mono">{fmtDate(m.memberSince)}</td>
                   {viewer.canManageMembers ? (

@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { tenantAccessVerdict, type MembershipRole } from '@toron/core';
+import { isMembershipExpired, tenantAccessVerdict, type MembershipRole } from '@toron/core';
 import { schema } from '@toron/db';
 import { and, eq } from 'drizzle-orm';
 import { headers } from 'next/headers';
@@ -41,7 +41,7 @@ export async function resolveTenantContext(slug: string): Promise<TenantContext>
   if (!tenant) return { verdict: 'refuse' };
 
   const [membership] = await db
-    .select({ role: schema.memberships.role })
+    .select({ role: schema.memberships.role, expiresAt: schema.memberships.expiresAt })
     .from(schema.memberships)
     .where(
       and(
@@ -49,6 +49,11 @@ export async function resolveTenantContext(slug: string): Promise<TenantContext>
         eq(schema.memberships.userId, session.user.id),
       ),
     );
+
+  // Révocation automatique des accès temporaires expirés (ex. auditeur externe / SCIM offboarding)
+  if (membership && isMembershipExpired(membership.expiresAt)) {
+    return { verdict: 'refuse' };
+  }
 
   const verdict = tenantAccessVerdict({
     membershipRole: membership?.role ?? null,

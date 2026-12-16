@@ -1,0 +1,67 @@
+replicaCount: 2
+
+image:
+  repository: ghcr.io/xoudev/toron-web
+  tag: "latest"
+  pullPolicy: IfNotPresent
+
+worker:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: ghcr.io/xoudev/toron-workers
+    tag: "latest"
+    pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 3000
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  hosts:
+    - host: toron.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: toron-tls
+      hosts:
+        - toron.example.com
+
+env:
+  TORON_ENV: production
+  BETTER_AUTH_URL: "https://toron.example.com"
+  PUBLIC_BASE_URL: "https://toron.example.com"
+  WORKER_POLL_MS: "2000"
+
+# Provide existing Kubernetes Secret containing:
+# DATABASE_URL_APP, DATABASE_URL_AUTH, BETTER_AUTH_SECRET, optional S3_* / METRICS_TOKEN / SMTP_*
+existingSecret: "toron-secrets"
+
+metrics:
+  scrape: true
+
+resources:
+  web:
+    requests:
+      cpu: 150m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+  worker:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1001
+  fsGroup: 1001

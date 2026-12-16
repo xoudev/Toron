@@ -22,6 +22,7 @@ export interface TenantMemberDetail {
   role: MembershipRole;
   twoFactorEnabled: boolean;
   memberSince: Date;
+  expiresAt: Date | null;
 }
 
 /** Membres du tenant courant, triés par nom. */
@@ -45,22 +46,22 @@ export async function isTenantMember(tx: TenantTx, userId: string): Promise<bool
   return (rows as unknown as unknown[]).length > 0;
 }
 
-/** Vue administration : adresse, double authentification, ancienneté. */
+/** Vue administration : adresse, double authentification, ancienneté, expiration éventuelle. */
 export async function listTenantMemberDetails(tx: TenantTx): Promise<TenantMemberDetail[]> {
   const rows = await tx.select({
     userId: schema.users.id, name: schema.users.name, email: schema.users.email,
     role: schema.memberships.role, twoFactorEnabled: schema.users.twoFactorEnabled,
-    memberSince: schema.memberships.createdAt,
+    memberSince: schema.memberships.createdAt, expiresAt: schema.memberships.expiresAt,
   }).from(schema.memberships)
     .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
     .orderBy(schema.users.name);
   return rows.map((r) => ({ ...r, role: r.role as MembershipRole }));
 }
 
-export async function getMembership(tx: TenantTx, userId: string): Promise<{ role: MembershipRole } | null> {
-  const [row] = await tx.select({ role: schema.memberships.role }).from(schema.memberships)
+export async function getMembership(tx: TenantTx, userId: string): Promise<{ role: MembershipRole; expiresAt: Date | null } | null> {
+  const [row] = await tx.select({ role: schema.memberships.role, expiresAt: schema.memberships.expiresAt }).from(schema.memberships)
     .where(eq(schema.memberships.userId, userId));
-  return row ? { role: row.role as MembershipRole } : null;
+  return row ? { role: row.role as MembershipRole, expiresAt: row.expiresAt } : null;
 }
 
 export async function countOwners(tx: TenantTx): Promise<number> {

@@ -7,6 +7,7 @@ import {
   WEBHOOK_EVENTS,
   canConfigureOrganisation,
   generateApiKey,
+  generateScimToken,
   generateWebhookSecret,
   validateWebhookUrl,
   type ApiKeyScope,
@@ -16,6 +17,7 @@ import {
 } from '@toron/core';
 import {
   createApiKeyRecord,
+  createScimTokenRecord,
   createWebhookRecord,
   deleteTenantSsoConfig,
   deleteWebhookRecord,
@@ -23,6 +25,7 @@ import {
   listWebhooks,
   recordTenantSsoTest,
   revokeApiKeyRecord,
+  revokeScimTokenRecord,
   setWebhookActive,
   upsertTenantSsoConfig,
   withTenant,
@@ -93,6 +96,62 @@ export async function revokeApiKeyAction(
       actorUserId: ctx.userId,
       action: 'api_key.revoked',
       objectType: 'api_key',
+      objectId: id,
+    });
+  });
+  revalidatePath(`/t/${slug}/parametres`);
+  return { ok: true };
+}
+
+export async function createScimTokenAction(
+  slug: string,
+  formData: FormData,
+): Promise<{ ok: true; plaintext: string; name: string } | { ok: false; message: string }> {
+  const ctx = await getTenantContext(slug);
+  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) {
+    return { ok: false, message: 'Droits insuffisants pour créer un jeton SCIM.' };
+  }
+  const name = String(formData.get('name') ?? '').trim();
+  if (name.length < 2 || name.length > 120) {
+    return { ok: false, message: 'Nom du jeton SCIM requis (2 à 120 caractères).' };
+  }
+  const generated = generateScimToken();
+  await withTenant(appDb().db, ctx.tenantId, async (tx) => {
+    const id = await createScimTokenRecord(tx, {
+      tenantId: ctx.tenantId,
+      name,
+      tokenPrefix: generated.prefix,
+      tokenHash: generated.hash,
+      createdBy: ctx.userId,
+    });
+    await writeAuditEntry(tx, {
+      tenantId: ctx.tenantId,
+      actorUserId: ctx.userId,
+      action: 'scim_token.created',
+      objectType: 'scim_token',
+      objectId: id,
+      after: { name, prefix: generated.prefix },
+    });
+  });
+  revalidatePath(`/t/${slug}/parametres`);
+  return { ok: true, plaintext: generated.plaintext, name };
+}
+
+export async function revokeScimTokenAction(
+  slug: string,
+  id: string,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  const ctx = await getTenantContext(slug);
+  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) {
+    return { ok: false, message: 'Droits insuffisants.' };
+  }
+  await withTenant(appDb().db, ctx.tenantId, async (tx) => {
+    await revokeScimTokenRecord(tx, id);
+    await writeAuditEntry(tx, {
+      tenantId: ctx.tenantId,
+      actorUserId: ctx.userId,
+      action: 'scim_token.revoked',
+      objectType: 'scim_token',
       objectId: id,
     });
   });

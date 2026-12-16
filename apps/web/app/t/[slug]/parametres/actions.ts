@@ -7,7 +7,7 @@ import {
 import {
   countOwners, createInvitation, deleteLegalEntity, deleteOrganisationScope, deleteSite, getMembership,
   getOrganisationProfile, isEmailMember, removeMember, revokeInvitation, saveLegalEntity, saveOrganisationScope,
-  saveSite, setDisabledModules, updateMemberRole, updateOrganisationBranding, updateOrganisationProfile, verifyAuditChain, withTenant, writeAuditEntry,
+  saveSite, setDisabledModules, setMemberExpiration, updateMemberRole, updateOrganisationBranding, updateOrganisationProfile, verifyAuditChain, withTenant, writeAuditEntry,
 } from '@toron/db';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -343,6 +343,43 @@ export async function changeMemberRoleAction(slug: string, input: unknown): Prom
     return { ok: true, data: undefined };
   } catch (err) {
     return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'Le changement de rôle a échoué — réessayez.')) };
+  }
+}
+
+export async function setMemberExpirationAction(
+  slug: string,
+  input: unknown,
+): Promise<ActionResult> {
+  const auth = await authorizeRole(slug, canManageMembers, MEMBER_REFUSAL);
+  if (isActionError(auth)) return { ok: false, error: auth };
+  const parsed = z.object({ userId: Uuid, expiresOn: z.string().trim().regex(/^(\d{4}-\d{2}-\d{2})?$/, 'Date d’expiration invalide.') }).safeParse(input);
+  if (!parsed.success) return invalid('Date d’expiration invalide.');
+  const { userId, expiresOn } = parsed.data;
+  if (userId === auth.userId) return invalid('Vous ne pouvez pas définir une expiration sur votre propre compte.');
+  try {
+    const expiresAt = expiresOn ? new Date(`${expiresOn}T23:59:59.000Z`) : null;
+    const outcome = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const target = await getMembership(tx, userId);
+      if (!target) return { ok: false as const, reason: 'Membre introuvable.' };
+      if (target.role === 'owner') return { ok: false as const, reason: 'Un propriétaire ne peut pas avoir de date d’expiration.' };
+      await setMemberExpiration(tx, userId, expiresAt);
+      await writeAuditEntry(tx, {
+        tenantId: auth.tenantId,
+        actorUserId: auth.userId,
+        action: 'membership.set_expiration',
+        objectType: 'membership',
+        objectId: userId,
+        after: { expiresAt: expiresAt?.toISOString() ?? null },
+        ip: auth.ip,
+        userAgent: auth.userAgent,
+      });
+      return { ok: true as const };
+    });
+    if (!outcome.ok) return { ok: false, error: appError('EXPIRATION_REFUSEE', outcome.reason) };
+    revalidatePath(`/t/${slug}/parametres`);
+    return { ok: true, data: undefined };
+  } catch (err) {
+    return { ok: false, error: logFailure(err, appError('ECHEC_EXPIRATION', 'La mise à jour de l’expiration a échoué.')) };
   }
 }
 

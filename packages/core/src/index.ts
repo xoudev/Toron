@@ -32,6 +32,7 @@ export * from './rgpd-ops.ts';
 export * from './calendar.ts';
 export * from './zip.ts';
 export * from './integrations.ts';
+export * from './enterprise-suite.ts';
 export {
   frameworksCovered,
   isMutualized,

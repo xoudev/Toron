@@ -5,6 +5,7 @@ import { Dialog, Drawer } from '@toron/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 
+import { CommentsThread } from '@/components/comments-thread';
 import { initials, refCode } from '@/lib/format';
 import { keepValues } from '@/lib/forms';
 import { useOpenItem } from '@/lib/use-open-item';
@@ -130,6 +131,7 @@ function AuditDrawer({ slug, auditId, canManage, canRecord, onClose }: { slug: s
           <button className="btn btn-primary btn-sm" disabled={pending || desc.trim().length < 2} onClick={() => run(async () => { const r = await addFindingAction(slug, { auditId: d.id, requirementRef: ref.trim() || null, type: ftype, description: desc.trim() }); if (r.ok) { setRef(''); setDesc(''); setFtype('observation'); } return r; })}>Ajouter le constat</button>
         </div>
       ) : null}
+      <CommentsThread slug={slug} objectType="audit" objectId={d.id} objectTitle={d.title} />
       {error ? <p className="form-error" role="alert">{error}</p> : null}
     </Drawer>
   );

@@ -1,16 +1,19 @@
 import { MEMBERSHIP_ROLE_LABEL, urgentWorkCount, workKindEnabled } from '@toron/core';
 import { countUnreadNotifications, getBootstrapAdminStatus, listMyWork, withTenant } from '@toron/db';
 import { AppShell, BrandMark, NotificationsProvider } from '@toron/ui';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import { BootstrapAdminBanner } from '@/components/bootstrap-admin-banner';
+import { LocaleToggle } from '@/components/locale-toggle';
 import { NotificationCenter } from '@/components/notification-center';
 import { OnboardingTour, OnboardingTourTrigger } from '@/components/onboarding-tour';
 import { SearchPalette } from '@/components/search-palette';
 import { SignOutButton } from '@/components/sign-out-button';
 import { appDb, authDb } from '@/lib/db';
 import { todayParis } from '@/lib/format';
+import { normalizeLocale, tNav } from '@/lib/i18n';
 import { getOrganisationOverview } from '@/lib/organisation-overview';
 import { getTenantContext } from '@/lib/tenant-context-cache';
 
@@ -56,6 +59,8 @@ export default async function TenantLayout({
     );
   }
 
+  const cookieStore = await cookies();
+  const locale = normalizeLocale(cookieStore.get('toron-locale')?.value);
   const overview = await getOrganisationOverview(ctx.tenantId);
   const [{ myWork, unread }, bootstrapStatus] = await Promise.all([
     withTenant(appDb().db, ctx.tenantId, async (tx) => ({
@@ -81,11 +86,13 @@ export default async function TenantLayout({
             userRole={MEMBERSHIP_ROLE_LABEL[ctx.role]}
             urgentWork={urgentWorkCount(myWork.filter((i) => workKindEnabled(i.kind, overview.disabledModules)), todayParis())}
             disabledModules={overview.disabledModules}
+            locale={locale}
             footerActions={
               <>
+                <LocaleToggle current={locale} />
                 <OnboardingTourTrigger />
-                <a className="sidebar-link" href={`/securite?retour=${encodeURIComponent(`/t/${slug}`)}`}>Sécurité du compte</a>
-                <a className="sidebar-link" href="/organisations?choisir=1">Changer d’organisation</a>
+                <a className="sidebar-link" href={`/securite?retour=${encodeURIComponent(`/t/${slug}`)}`}>{tNav(locale, 'account_security')}</a>
+                <a className="sidebar-link" href="/organisations?choisir=1">{tNav(locale, 'switch_org')}</a>
                 <SignOutButton />
               </>
             }

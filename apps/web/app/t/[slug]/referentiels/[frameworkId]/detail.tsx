@@ -28,6 +28,7 @@ import { keepValues } from '@/lib/forms';
 
 import {
   addCustomRequirementAction,
+  bulkImportCustomRequirementsAction,
   createControlAction,
   deleteControlAction,
   getControlDeleteImpactAction,
@@ -383,14 +384,18 @@ export function ReferentielDetail({
   );
 }
 
-/** Ajout d'une exigence à un référentiel interne (les référentiels intégrés sont immuables). */
+/** Ajout d'une exigence ou import en masse CSV/JSON à un référentiel interne. */
 function AddRequirementForm({ slug, frameworkId }: { slug: string; frameworkId: string }) {
   const router = useRouter();
+  const [mode, setMode] = useState<'single' | 'bulk'>('single');
+  const [bulkText, setBulkText] = useState('');
+  const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
   function submit(formData: FormData, form: HTMLFormElement) {
     setError(null);
+    setFeedback(null);
     const guidance = String(formData.get('guidance') ?? '').trim();
     start(async () => {
       const res = await addCustomRequirementAction(slug, {
@@ -408,28 +413,82 @@ function AddRequirementForm({ slug, frameworkId }: { slug: string; frameworkId: 
     });
   }
 
+  function submitBulk(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setFeedback(null);
+    start(async () => {
+      const res = await bulkImportCustomRequirementsAction(slug, { frameworkId, rawText: bulkText });
+      if (res.ok) {
+        setBulkText('');
+        setFeedback(`${res.data.imported} exigence(s) importée(s)${res.data.skipped > 0 ? ` · ${res.data.skipped} doublon(s) ignoré(s)` : ''}.`);
+        router.refresh();
+      } else {
+        setError(res.error.message);
+      }
+    });
+  }
+
   return (
-    <form onSubmit={keepValues(submit)} style={{ padding: '14px 16px', borderTop: '1px solid var(--border)' }}>
-      <div className="panel-section-label">Ajouter une exigence</div>
-      <div className="risk-form-grid">
-        <label className="field">
-          Référence
-          <input name="ref" placeholder="EG-01" maxLength={40} required />
-        </label>
-        <label className="field">
-          Intitulé
-          <input name="title" placeholder="Chiffrer les postes nomades" minLength={2} maxLength={300} required />
-        </label>
+    <div style={{ padding: '14px 16px', borderTop: '1px solid var(--border)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
+        <div className="panel-section-label" style={{ margin: 0 }}>
+          {mode === 'single' ? 'Ajouter une exigence' : 'Import en masse (CSV / JSON)'}
+        </div>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button type="button" className={mode === 'single' ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'} onClick={() => setMode('single')}>
+            Unitaire
+          </button>
+          <button type="button" className={mode === 'bulk' ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'} onClick={() => setMode('bulk')}>
+            Import CSV / JSON
+          </button>
+        </div>
       </div>
-      <label className="field">
-        Guide d’application (facultatif)
-        <textarea name="guidance" rows={2} maxLength={5000} placeholder="Précisez les critères attendus lors de l’audit interne..." />
-      </label>
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
-      <button type="submit" className="btn btn-primary btn-sm" disabled={pending}>
-        {pending ? 'Ajout…' : '+ Ajouter l’exigence'}
-      </button>
-    </form>
+
+      {feedback ? <p style={{ color: 'var(--ok)', fontSize: 12.5, margin: '0 0 8px' }}>{feedback}</p> : null}
+
+      {mode === 'bulk' ? (
+        <form onSubmit={submitBulk} style={{ display: 'grid', gap: 10 }}>
+          <label className="field" style={{ marginBottom: 0 }}>
+            Collez un CSV (<code>Ref;Intitulé;Guide</code>) ou un tableau JSON (<code>[{"{"}&quot;ref&quot;,&quot;title&quot;,&quot;guidance&quot;{"}"}]</code>)
+            <textarea
+              rows={5}
+              value={bulkText}
+              onChange={(e) => setBulkText(e.target.value)}
+              placeholder={`SEC-01;Chiffrement des postes nomades;BitLocker / FileVault obligatoire\nSEC-02;Revue trimestrielle des comptes privilèges;Exporter les groupes admin AD`}
+              required
+            />
+          </label>
+          {error ? <p className="form-error" role="alert">{error}</p> : null}
+          <div>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={pending}>
+              {pending ? 'Import en cours…' : 'Importer les exigences'}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <form onSubmit={keepValues(submit)}>
+          <div className="risk-form-grid">
+            <label className="field">
+              Référence
+              <input name="ref" placeholder="EG-01" maxLength={40} required />
+            </label>
+            <label className="field">
+              Intitulé
+              <input name="title" placeholder="Chiffrer les postes nomades" minLength={2} maxLength={300} required />
+            </label>
+          </div>
+          <label className="field">
+            Guide d’application (facultatif)
+            <textarea name="guidance" rows={2} maxLength={5000} placeholder="Précisez les critères attendus lors de l’audit interne..." />
+          </label>
+          {error ? <p className="form-error" role="alert">{error}</p> : null}
+          <button type="submit" className="btn btn-primary btn-sm" disabled={pending}>
+            {pending ? 'Ajout…' : '+ Ajouter l’exigence'}
+          </button>
+        </form>
+      )}
+    </div>
   );
 }
 

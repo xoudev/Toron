@@ -27,10 +27,7 @@
 
 ## ✦ Le produit en une minute
 
-Toron est un SaaS B2B français destiné aux PME/ETI, RSSI, dirigeants et
-consultants. Il unifie la conformité **ISO/IEC 27001:2022**, **NIS 2 /
-ReCyF**, **RGPD**, puis **ISO 9001:2015** autour d'un même modèle de contrôles,
-preuves, risques, actions et documents.
+Toron est une plateforme **GRC, SMSI & QMS souveraine, open-source (Apache-2.0) et auto-hébergeable** destinée aux PME/ETI, RSSI, DPO, dirigeants et consultants. Elle unifie **ISO/IEC 27001:2022**, **NIS 2 / ReCyF**, **RGPD**, **ISO 9001:2015**, **DORA**, **SOC 2**, **HDS** et **SecNumCloud** autour d’un socle mutualisé de contrôles, preuves scellées, risques EBIOS RM, politiques et audits.
 
 ### La promesse
 
@@ -61,6 +58,11 @@ preuves, risques, actions et documents.
 | 🪪 | **Exports scellés** — PDF Typst, SHA-256 et page publique de vérification. |
 | 🇪🇺 | **Souveraineté UE** — hébergement, données exportables, sous-traitance maîtrisée. |
 | 📥 | **Import d'abord** — Excel/CSV comme porte d'entrée, jamais comme tunnel. |
+| 🛡️ | **Trust Center public + NDA** — portail de confiance aux couleurs de l'entreprise (`/confiance/[slug]`) avec signature NDA et téléchargement PDF. |
+| 🤖 | **Questionnaires sécurité (RFP / SIG)** — base Q&A approuvée + pré-remplissage TF-IDF local + export CSV. |
+| 🔌 | **Connecteurs continus** — sondes HTTPS/TLS, DNS SPF/DMARC, GitHub, GitLab, Entra ID, AWS, Trivy avec archivage auto des preuves SHA-256. |
+| 🔑 | **Enterprise IAM & DevSecOps** — SSO OIDC (PKCE/JWKS/JIT), SCIM 2.0 (`/api/scim/v2/*`), OpenAPI 3.1 (`/api/docs`), Helm Chart (`infra/helm/toron`), Cosign & SBOM. |
+| 🌐 | **Bilingue FR / EN & Data Room PBC** — sélecteur de langue intégré, demandes de preuves auditeurs PBC, expiration automatique des accès temporaires, analytique 12 mois. |
 
 ---
 

@@ -36,6 +36,9 @@ export const tenants = pgTable(
     docFooterText: text('doc_footer_text'),
     website: text('website'),
     legalMention: text('legal_mention'),
+    defaultLocale: text('default_locale').notNull().default('fr'),
+    weeklyDigestEnabled: boolean('weekly_digest_enabled').notNull().default(true),
+    lastDigestAt: timestamp('last_digest_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -108,6 +111,7 @@ export const memberships = pgTable(
       .notNull()
       .references(() => users.id),
     role: membershipRole('role').notNull().default('lecteur'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

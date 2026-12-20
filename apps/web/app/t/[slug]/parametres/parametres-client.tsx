@@ -2,10 +2,11 @@
 
 import type { MembershipRole } from '@toron/core';
 import type {
-  ApiKeyRow, AuditRow, CustomRoleRow, InvitationRow, LegalEntityRow, OrganisationProfile, ScimTokenRow, ScopeDetail, SiteRow, TenantMemberDetail, TenantSsoConfigRow, WebhookRow,
+  AiConfigRow, ApiKeyRow, AuditRow, CustomRoleRow, InvitationRow, LegalEntityRow, OrganisationProfile, ScimTokenRow, ScopeDetail, SiteRow, TenantMemberDetail, TenantSsoConfigRow, WebhookRow,
 } from '@toron/db';
 
 import { SectionDonnees } from './section-donnees';
+import { SectionIa } from './section-ia';
 import { SectionIntegrations, type InfraIntegrationsStatus } from './section-integrations';
 import { SectionJournal } from './section-journal';
 import { SectionMembres } from './section-membres';
@@ -51,6 +52,7 @@ export function ParametresClient(props: {
   scimTokens: ScimTokenRow[];
   webhooks: WebhookRow[];
   ssoConfig: TenantSsoConfigRow | null;
+  aiConfig: AiConfigRow;
   infra: InfraIntegrationsStatus;
 }) {
   const { slug, section } = props;
@@ -87,6 +89,9 @@ export function ParametresClient(props: {
         ) : null}
         {section === 'integrations' ? (
           <SectionIntegrations slug={slug} viewer={props.viewer} apiKeys={props.apiKeys} scimTokens={props.scimTokens} webhooks={props.webhooks} ssoConfig={props.ssoConfig} infra={props.infra} />
+        ) : null}
+        {section === 'ia' ? (
+          <SectionIa slug={slug} viewer={props.viewer} aiConfig={props.aiConfig} />
         ) : null}
         {section === 'journal' ? <SectionJournal slug={slug} journal={props.journal} /> : null}
         {section === 'donnees' ? (

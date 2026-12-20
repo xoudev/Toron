@@ -26,7 +26,8 @@
     "./continuite.css": "./src/styles/continuite.css",
     "./satisfaction.css": "./src/styles/satisfaction.css",
     "./board.css": "./src/styles/board.css",
-    "./parametres.css": "./src/styles/parametres.css"
+    "./parametres.css": "./src/styles/parametres.css",
+    "./assistant.css": "./src/styles/assistant.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

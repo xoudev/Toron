@@ -6,10 +6,10 @@ import { tNav, type ToronLocale } from '@/lib/i18n';
 /**
  * Navigation organisée en 5 domaines clairs et modulaires :
  *  1. Pilotage (cockpit, tâches, analytique, calendrier, rapport, actions)
- *  2. Conformité & Preuves (référentiels, contrôles, documents, preuves, audits, obligations, RGPD)
+ *  2. Conformité & Preuves (référentiels, contrôles, documents, preuves, audits, revues d’accès, obligations, RGPD, systèmes IA)
  *  3. Risques & Cyber (registre, EBIOS RM, vulnérabilités, incidents NIS 2, continuité, actifs, dérogations)
  *  4. Tiers & Confiance (fournisseurs, questionnaires sortants/entrants, centre de confiance)
- *  5. Qualité & Système (processus, NC, satisfaction, sensibilisation, revue direction, connecteurs, import, paramètres)
+ *  5. Qualité & Système (processus, NC, satisfaction, sensibilisation, revue direction, connecteurs, automatisations, import, paramètres)
  */
 export function buildNav(
   slug: string,
@@ -49,8 +49,10 @@ export function buildNav(
         { label: l('documents'), href: `${base}/documents`, active: isActive(`${base}/documents`), iconPath: '' },
         { label: l('evidences'), href: `${base}/preuves`, active: isActive(`${base}/preuves`), iconPath: '' },
         { label: l('audits'), href: `${base}/audits`, active: isActive(`${base}/audits`), iconPath: '' },
+        { label: l('access_reviews'), href: `${base}/revues-acces`, active: isActive(`${base}/revues-acces`), iconPath: '' },
         { label: l('obligations'), href: `${base}/obligations`, active: isActive(`${base}/obligations`), iconPath: '' },
         { label: l('processing'), href: `${base}/traitements`, active: isActive(`${base}/traitements`), iconPath: '' },
+        { label: l('ai_systems'), href: `${base}/systemes-ia`, active: isActive(`${base}/systemes-ia`), iconPath: '' },
       ],
     },
     {
@@ -82,6 +84,7 @@ export function buildNav(
         { label: l('training'), href: `${base}/sensibilisation`, active: isActive(`${base}/sensibilisation`), iconPath: '' },
         { label: l('mgmt_review'), href: `${base}/revue-direction`, active: isActive(`${base}/revue-direction`), iconPath: '' },
         { label: l('connectors'), href: `${base}/connecteurs`, active: isActive(`${base}/connecteurs`), iconPath: '' },
+        { label: l('automations'), href: `${base}/automatisations`, active: isActive(`${base}/automatisations`), iconPath: '' },
         { label: l('import_excel'), href: `${base}/import`, active: isActive(`${base}/import`), iconPath: '' },
         { label: l('settings'), href: `${base}/parametres`, active: isActive(`${base}/parametres`), iconPath: '' },
       ],

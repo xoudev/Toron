@@ -20,6 +20,7 @@ import '@toron/ui/continuite.css';
 import '@toron/ui/satisfaction.css';
 import '@toron/ui/board.css';
 import '@toron/ui/parametres.css';
+import '@toron/ui/assistant.css';
 
 import type { Metadata } from 'next';
 import Script from 'next/script';

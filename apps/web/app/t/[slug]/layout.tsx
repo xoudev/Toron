@@ -12,6 +12,7 @@ import { NotificationCenter } from '@/components/notification-center';
 import { OnboardingTour, OnboardingTourTrigger } from '@/components/onboarding-tour';
 import { SearchPalette } from '@/components/search-palette';
 import { SignOutButton } from '@/components/sign-out-button';
+import { ToriAssistant } from '@/components/tori-assistant';
 import { appDb, authDb } from '@/lib/db';
 import { todayParis } from '@/lib/format';
 import { normalizeLocale, tNav } from '@/lib/i18n';
@@ -114,6 +115,7 @@ export default async function TenantLayout({
         <SearchPalette slug={slug} />
         <NotificationCenter slug={slug} />
         <OnboardingTour slug={slug} />
+        <ToriAssistant slug={slug} tenantName={ctx.tenantName} locale={locale} />
       </AppShell>
     </NotificationsProvider>
   );

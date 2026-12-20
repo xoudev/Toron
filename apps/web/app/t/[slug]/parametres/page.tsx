@@ -1,6 +1,6 @@
 import { canConfigureOrganisation, canManageMembers, invitationState } from '@toron/core';
 import {
-  countAuditLog, exportedTableNames, getAuditChainHead, getOrganisationProfile, getTenantSsoConfig, listApiKeys, listAuditLog, listCustomRoles, listInvitations, listLegalEntities,
+  countAuditLog, exportedTableNames, getAiConfig, getAuditChainHead, getOrganisationProfile, getTenantSsoConfig, listApiKeys, listAuditLog, listCustomRoles, listInvitations, listLegalEntities,
   listScimTokens, listScopeDetails, listSites, listTenantMemberDetails, listWebhooks, withTenant,
 } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
@@ -57,6 +57,7 @@ export default async function ParametresPage({
     scimTokens: await listScimTokens(tx),
     webhooks: await listWebhooks(tx),
     ssoConfig: await getTenantSsoConfig(tx),
+    aiConfig: await getAiConfig(tx),
   }));
 
   const pendingInvitations = data.invitations.filter((i) => invitationState(i, now) === 'en_attente').length;
@@ -103,6 +104,7 @@ export default async function ParametresPage({
           scimTokens={data.scimTokens}
           webhooks={data.webhooks}
           ssoConfig={data.ssoConfig}
+          aiConfig={data.aiConfig}
           infra={infra}
         />
       </main>

@@ -1,4 +1,5 @@
 import {
+  AiBrain01Icon,
   Alert02Icon,
   Analytics01Icon,
   Audit01Icon,
@@ -14,6 +15,7 @@ import {
   File02Icon,
   FileCheckIcon,
   FileSecurityIcon,
+  FlashIcon,
   Flowchart01Icon,
   Link02Icon,
   Presentation01Icon,
@@ -25,6 +27,7 @@ import {
   TaskEdit01Icon,
   Upload04Icon,
   UserAccountIcon,
+  UserCheck01Icon,
   UserGroupIcon,
   WorkflowCircle06Icon,
 } from '@hugeicons/core-free-icons';
@@ -202,6 +205,8 @@ function NavigationIcon({ href }: { href: string }) {
     seg === 'preuves' ? FileSecurityIcon :
     seg === 'derogations' ? Shield02Icon :
     seg === 'audits' ? Audit01Icon :
+    seg === 'revues-acces' ? UserCheck01Icon :
+    seg === 'systemes-ia' ? AiBrain01Icon :
     seg === 'fournisseurs' ? Building03Icon :
     seg === 'sensibilisation' ? UserGroupIcon :
     seg === 'revue-direction' ? Presentation01Icon :
@@ -209,6 +214,7 @@ function NavigationIcon({ href }: { href: string }) {
     seg === 'non-conformites' ? FileCheckIcon :
     seg === 'satisfaction' ? SmileIcon :
     seg === 'connecteurs' ? Link02Icon :
+    seg === 'automatisations' ? FlashIcon :
     seg === 'import' ? Upload04Icon :
     seg === 'parametres' ? Settings01Icon :
     DashboardSquare01Icon;

@@ -582,15 +582,32 @@ a.nav-item:hover .nav-item-icon {
 .page-guide-steps li {
   counter-increment: guide-step;
   display: grid;
-  grid-template-columns: 24px 1fr;
-  gap: 10px;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
   align-items: start;
-  padding: 10px 12px;
+  padding: 12px 14px;
   border-radius: var(--radius-m);
   border: 1px solid var(--border);
   background: var(--surface-2);
   font-size: 12.5px;
   line-height: 1.5;
+}
+.page-guide-step-body {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+.page-guide-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.page-guide-step-body p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.55;
 }
 .page-guide-steps li::before {
   content: counter(guide-step);

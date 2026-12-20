@@ -84,40 +84,44 @@ export function PageGuide({
           <ol className="page-guide-steps">
             {steps.map((step, i) => {
               const checked = done.has(i);
+              const cleanTitle = step.title.replace(/^\d+\.\s*/, '');
               return (
                 <li key={step.title} style={{ opacity: checked ? 0.72 : 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                    <strong>{step.title}</strong>
-                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--text-3)', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                      <input type="checkbox" checked={checked} onChange={() => toggleStep(i)} />
-                      Fait
-                    </label>
-                  </div>
-                  <p>{step.body}</p>
-                  {step.snippet ? (
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        marginTop: 8,
-                        padding: '6px 10px',
-                        borderRadius: 7,
-                        border: '1px solid var(--border)',
-                        background: 'var(--surface)',
-                      }}
-                    >
-                      <code className="ds-mono" style={{ flex: 1, fontSize: 11, overflowX: 'auto' }}>{step.snippet}</code>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        style={{ height: 26, minHeight: 26, padding: '0 8px', fontSize: 11 }}
-                        onClick={() => copySnippet(i, step.snippet!)}
-                      >
-                        {copiedIdx === i ? 'Copié' : 'Copier'}
-                      </button>
+                  <div className="page-guide-step-body">
+                    <div className="page-guide-step-head">
+                      <strong>{cleanTitle}</strong>
+                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--text-3)', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                        <input type="checkbox" checked={checked} onChange={() => toggleStep(i)} />
+                        Fait
+                      </label>
                     </div>
-                  ) : null}
+                    <p>{step.body}</p>
+                    {step.snippet ? (
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          marginTop: 2,
+                          padding: '6px 10px',
+                          borderRadius: 7,
+                          border: '1px solid var(--border)',
+                          background: 'var(--surface)',
+                          minWidth: 0,
+                        }}
+                      >
+                        <code className="ds-mono" style={{ flex: 1, minWidth: 0, fontSize: 11, overflowX: 'auto' }}>{step.snippet}</code>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          style={{ height: 26, minHeight: 26, padding: '0 8px', fontSize: 11, flexShrink: 0 }}
+                          onClick={() => copySnippet(i, step.snippet!)}
+                        >
+                          {copiedIdx === i ? 'Copié' : 'Copier'}
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
                 </li>
               );
             })}

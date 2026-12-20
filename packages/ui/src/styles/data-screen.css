@@ -147,6 +147,7 @@ button.ds-legend-item[aria-pressed='true'] {
   padding-right: 18px;
 }
 .ds-table tbody td {
+  display: table-cell;
   padding: 13px 14px;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
   vertical-align: middle;
@@ -335,18 +336,21 @@ td.ds-id:first-child {
 
 /* Chip mono d'exigence/référentiel + témoin d'accentuation de mutualisation. */
 .ds-refchips {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   flex-wrap: wrap;
+}
+td.ds-refchips {
+  display: table-cell;
 }
 .ds-refchip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   min-height: 22px;
-  padding: 2px 8px;
-  line-height: 1.3;
+  padding: 3px 8px;
+  line-height: 1.25;
   border: 1px solid var(--border);
   border-radius: 5px;
   background: var(--surface);
@@ -357,6 +361,7 @@ td.ds-id:first-child {
 .ds-refchip .dot {
   width: 5px;
   height: 5px;
+  flex-shrink: 0;
   border-radius: 50%;
   background: var(--text-3);
 }

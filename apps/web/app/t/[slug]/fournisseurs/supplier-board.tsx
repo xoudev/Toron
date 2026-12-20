@@ -123,7 +123,13 @@ export function SupplierBoard({ slug, canManage, suppliers, members, customTempl
                   <td className="ds-id">{refCode('FRN', s.id)}</td>
                   <td><div className="ds-primary">{s.name}{s.services ? <small>{s.services}</small> : null}</div></td>
                   <td><span className={`ds-chip${s.tier === 't1' ? ' accent' : ''}`}>{TIER_LABEL[s.tier]}</span></td>
-                  <td className="ds-refchips">{s.dataCategories.length ? s.dataCategories.map((c, i) => <span className="ds-refchip" key={i}><span className="dot" />{c}</span>) : <span className="ds-muted">-</span>}</td>
+                  <td>
+                    {s.dataCategories.length ? (
+                      <div className="ds-refchips">
+                        {s.dataCategories.map((c, i) => <span className="ds-refchip" key={i}><span className="dot" />{c}</span>)}
+                      </div>
+                    ) : <span className="ds-muted">-</span>}
+                  </td>
                   <td><span className={`nc-status ncs--${s.contractStatus === 'conforme' ? 'efficace' : s.contractStatus === 'en_cours' ? 'en_traitement' : 'ouverte'}`}>{CONTRACT_LABEL[s.contractStatus]}</span></td>
                   <td><AssessmentCell s={s} today={today} /></td>
                   <td><AttestationCell s={s} today={today} /></td>

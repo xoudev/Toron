@@ -14,18 +14,18 @@
   }
 }
 
-/* ── Bandes de risque ─────────────────────────────────────────────────── */
+/* ── Bandes de risque (heatmap 4 niveaux distincts, sans halo flou) ───── */
 .band--faible {
-  --band: var(--ok);
+  --band: var(--risk-low);
 }
 .band--moyen {
-  --band: var(--warn);
+  --band: var(--risk-med);
 }
 .band--eleve {
-  --band: var(--accent);
+  --band: var(--risk-high);
 }
 .band--critique {
-  --band: var(--danger);
+  --band: var(--risk-crit);
 }
 
 .band-pill {
@@ -81,48 +81,41 @@
 }
 .matrix-cell {
   aspect-ratio: 1;
-  max-height: 52px;
+  max-height: 48px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: 6px;
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--band);
-  background: color-mix(in srgb, var(--band) 26%, var(--surface-2));
-  border: 1px solid color-mix(in srgb, var(--band) 65%, var(--border));
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.14) inset,
-    0 6px 20px color-mix(in srgb, var(--band) 20%, transparent);
+  background: color-mix(in srgb, var(--band) 24%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--band) 55%, var(--border));
   cursor: pointer;
-  transition: transform 0.14s ease, outline-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.12s ease;
   outline: 2px solid transparent;
   outline-offset: -2px;
 }
 .matrix-cell:hover {
   transform: translateY(-1px);
-  background: color-mix(in srgb, var(--band) 38%, var(--surface-2));
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.2) inset,
-    0 10px 24px color-mix(in srgb, var(--band) 28%, transparent);
+  background: color-mix(in srgb, var(--band) 36%, var(--surface-2));
+  border-color: var(--band);
 }
 .matrix-cell[aria-pressed='true'] {
   outline-color: var(--band);
-  background: color-mix(in srgb, var(--band) 42%, var(--surface-2));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--band) 22%, transparent);
+  background: color-mix(in srgb, var(--band) 40%, var(--surface-2));
 }
 .matrix-cell--empty {
   color: var(--text-3);
-  background: color-mix(in srgb, var(--band) 11%, var(--surface-2));
-  border-color: color-mix(in srgb, var(--band) 26%, var(--border));
-  box-shadow: none;
+  background: color-mix(in srgb, var(--band) 10%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--band) 24%, var(--border));
   cursor: default;
 }
 .matrix-cell--empty:hover {
   transform: none;
-  background: color-mix(in srgb, var(--band) 11%, var(--surface-2));
-  box-shadow: none;
+  background: color-mix(in srgb, var(--band) 10%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--band) 24%, var(--border));
 }
 .matrix-corner {
   font-size: 10px;

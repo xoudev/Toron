@@ -37,7 +37,7 @@ export async function createProcessAction(slug: string, input: unknown): Promise
       version: z.string().trim().max(20).optional(),
     })
     .safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Processus invalide — une famille et un nom sont requis.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Processus invalide : une famille et un nom sont requis.') };
   const d = parsed.data;
   try {
     const id = await withTenant(appDb().db, auth.tenantId, async (tx) => {
@@ -48,7 +48,7 @@ export async function createProcessAction(slug: string, input: unknown): Promise
     revalidatePath(`/t/${slug}/processus`);
     return { ok: true, data: { id } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création du processus a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création du processus a échoué : réessayez.')) };
   }
 }
 
@@ -84,7 +84,7 @@ export async function updateProcessAction(slug: string, input: unknown): Promise
   const auth = await authorizeManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = UpdateSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Fiche invalide — vérifiez les champs.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Fiche invalide : vérifiez les champs.') };
   const { processId, ...rest } = parsed.data;
   try {
     await withTenant(appDb().db, auth.tenantId, (tx) => updateProcess(tx, processId, rest));
@@ -156,7 +156,7 @@ export async function generateProcessDocumentAction(slug: string, processId: str
       const docId = await createDocument(tx, {
         tenantId: auth.tenantId,
         type: 'fiche_processus',
-        title: `Fiche processus — ${proc.name}`.slice(0, 200),
+        title: `Fiche processus : ${proc.name}`.slice(0, 200),
         scopeId: null,
         processId: proc.id,
         ownerUserId: proc.pilotUserId ?? auth.userId,

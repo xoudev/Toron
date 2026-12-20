@@ -17,7 +17,7 @@ import { ContinuityBoard } from './continuity-board';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Continuité d’activité — Toron' };
+export const metadata: Metadata = { title: 'Continuité d’activité · Toron' };
 
 export default async function ContinuitePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -54,8 +54,8 @@ export default async function ContinuitePage({ params }: { params: Promise<{ slu
           <div>
             <h1>Continuité d’activité</h1>
             <p className="sub">
-              Le bilan d’impact des activités critiques — durée d’interruption admissible (DMIA), perte de données
-              admissible (PDMA), mode dégradé, dépendances — et les exercices qui prouvent qu’on sait reprendre dans
+              Le bilan d’impact des activités critiques : durée d’interruption admissible (DMIA), perte de données
+              admissible (PDMA), mode dégradé, dépendances : et les exercices qui prouvent qu’on sait reprendre dans
               ces délais. Un objectif manqué ouvre des actions correctives.
             </p>
           </div>
@@ -84,7 +84,7 @@ export default async function ContinuitePage({ params }: { params: Promise<{ slu
           </div>
           <div className={`card kpi ${summary.criticalUntested > 0 ? 'kpi--warn' : summary.activities > 0 ? 'kpi--ok' : ''}`}>
             <span className="kpi-label">Testées sur douze mois</span>
-            <span className="kpi-value">{summary.activities === 0 ? '—' : `${tested}/${summary.activities}`}</span>
+            <span className="kpi-value">{summary.activities === 0 ? '-' : `${tested}/${summary.activities}`}</span>
             <span className={`kpi-sub${summary.criticalUntested > 0 ? ' kpi-sub--warn' : ''}`}>
               {summary.criticalUntested > 0
                 ? `${summary.criticalUntested} forte${summary.criticalUntested > 1 ? 's' : ''} ou vitale${summary.criticalUntested > 1 ? 's' : ''} sans exercice`
@@ -93,7 +93,7 @@ export default async function ContinuitePage({ params }: { params: Promise<{ slu
           </div>
           <div className={`card kpi ${summary.objectiveMissed > 0 ? 'kpi--danger' : partial > 0 ? 'kpi--warn' : tested > 0 ? 'kpi--ok' : ''}`}>
             <span className="kpi-label">Objectifs de reprise manqués</span>
-            <span className="kpi-value">{tested === 0 ? '—' : summary.objectiveMissed}</span>
+            <span className="kpi-value">{tested === 0 ? '-' : summary.objectiveMissed}</span>
             <span className={`kpi-sub${summary.objectiveMissed > 0 ? ' alert' : partial > 0 ? ' kpi-sub--warn' : ''}`}>
               {partial > 0
                 ? `${partial} test${partial > 1 ? 's' : ''} partiel${partial > 1 ? 's' : ''} à consolider`
@@ -102,7 +102,7 @@ export default async function ContinuitePage({ params }: { params: Promise<{ slu
           </div>
           <div className={`card kpi ${next ? '' : 'kpi--warn'}`}>
             <span className="kpi-label">Prochain exercice</span>
-            <span className="kpi-value">{next ? frDate(next.scheduledOn) : '—'}</span>
+            <span className="kpi-value">{next ? frDate(next.scheduledOn) : '-'}</span>
             <span className={`kpi-sub${next ? '' : ' kpi-sub--warn'}`}>{next ? next.title : 'aucun exercice planifié'}</span>
           </div>
         </div>

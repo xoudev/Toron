@@ -1,7 +1,7 @@
 import { BrandMark } from '@toron/ui';
 import type { Metadata } from 'next';
 
-export const metadata: Metadata = { title: 'Page introuvable — Toron' };
+export const metadata: Metadata = { title: 'Page introuvable · Toron' };
 
 /** Adresse inconnue, hors de toute organisation ou mal saisie. */
 export default function NotFound() {

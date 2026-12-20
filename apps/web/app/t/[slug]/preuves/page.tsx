@@ -13,7 +13,7 @@ import { EvidenceVault } from './evidence-vault';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Coffre de preuves — Toron' };
+export const metadata: Metadata = { title: 'Coffre de preuves · Toron' };
 
 export default async function PreuvesPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -61,7 +61,7 @@ export default async function PreuvesPage({ params }: { params: Promise<{ slug: 
         {stale > 0 ? (
           <div className="mut-band" style={{ marginBottom: 16 }}>
             <p>
-              <b>{stale} preuve{stale > 1 ? 's' : ''} à renouveler</b> — expirée{stale > 1 ? 's' : ''} ou bientôt échue{stale > 1 ? 's' : ''}.
+              <b>{stale} preuve{stale > 1 ? 's' : ''} à renouveler</b> : expirée{stale > 1 ? 's' : ''} ou bientôt échue{stale > 1 ? 's' : ''}.
             </p>
           </div>
         ) : null}

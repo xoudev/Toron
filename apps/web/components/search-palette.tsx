@@ -137,7 +137,7 @@ export function SearchPalette({ slug }: { slug: string }) {
         </ul>
         <p className="search-status" role="status">
           {state === 'error'
-            ? 'La recherche n’a pas abouti — vérifiez votre connexion puis réessayez.'
+            ? 'La recherche n’a pas abouti : vérifiez votre connexion puis réessayez.'
             : text.length < 2
               ? 'Saisissez au moins deux caractères. Un code comme RSK-482 ouvre directement la fiche.'
               : state === 'loading'

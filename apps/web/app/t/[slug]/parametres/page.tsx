@@ -1,6 +1,6 @@
 import { canConfigureOrganisation, canManageMembers, invitationState } from '@toron/core';
 import {
-  countAuditLog, exportedTableNames, getAuditChainHead, getOrganisationProfile, getTenantSsoConfig, listApiKeys, listAuditLog, listInvitations, listLegalEntities,
+  countAuditLog, exportedTableNames, getAuditChainHead, getOrganisationProfile, getTenantSsoConfig, listApiKeys, listAuditLog, listCustomRoles, listInvitations, listLegalEntities,
   listScimTokens, listScopeDetails, listSites, listTenantMemberDetails, listWebhooks, withTenant,
 } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
@@ -20,7 +20,7 @@ import { parseSection } from './sections';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Paramètres & administration — Toron' };
+export const metadata: Metadata = { title: 'Paramètres & administration · Toron' };
 
 const JOURNAL_PAGE_SIZE = 50;
 
@@ -49,6 +49,7 @@ export default async function ParametresPage({
     scopes: await listScopeDetails(tx),
     members: await listTenantMemberDetails(tx),
     invitations: await listInvitations(tx),
+    customRoles: await listCustomRoles(tx),
     audit: await listAuditLog(tx, { limit: JOURNAL_PAGE_SIZE, offset: (page - 1) * JOURNAL_PAGE_SIZE, actionPrefix: filtre || undefined }),
     auditTotal: await countAuditLog(tx, { actionPrefix: filtre || undefined }),
     chainHead: await getAuditChainHead(tx),
@@ -77,8 +78,7 @@ export default async function ParametresPage({
           <div>
             <h1>Paramètres & administration</h1>
             <p className="sub">
-              Organisation, périmètres, membres et sécurité de l’espace <b>{ctx.tenantName}</b> — et le
-              journal d’audit immuable qui en trace chaque action.
+              Organisation, périmètres, rôles, intégrations et journal d’audit immuable de <b>{ctx.tenantName}</b>.
             </p>
           </div>
         </div>
@@ -95,6 +95,7 @@ export default async function ParametresPage({
           scopes={data.scopes}
           members={data.members}
           invitations={data.invitations}
+          customRoles={data.customRoles}
           pendingInvitations={pendingInvitations}
           journal={{ rows: data.audit, total: data.auditTotal, page, pageSize: JOURNAL_PAGE_SIZE, filtre, head: data.chainHead }}
           exportTables={exportedTableNames()}

@@ -2,7 +2,10 @@
 
 import { PBC_STATUS_LABEL, type PbcStatus } from '@toron/core';
 import type { PbcRequestRow } from '@toron/db';
+import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+
+import { RowMenu } from '@/components/row-menu';
 
 import {
   createPbcRequestAction,
@@ -38,6 +41,7 @@ export function PbcPanel({
   evidences: { id: string; title: string }[];
   documents: { id: string; title: string }[];
 }) {
+  const router = useRouter();
   const [showNew, setShowNew] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [selectedEv, setSelectedEv] = useState('');
@@ -63,7 +67,7 @@ export function PbcPanel({
     <section className="card settings-card" style={{ marginTop: 22 }}>
       <div className="settings-card-head">
         <div>
-          <h2>Data Room Auditeur — Demandes de preuves PBC ({requests.length})</h2>
+          <h2>Data Room Auditeur : Demandes de preuves PBC ({requests.length})</h2>
           <p className="hint">
             Centralisez la liste PBC (Prepared By Client) de vos auditeurs externes (ISO 27001, SOC 2, NIS 2) :
             assignation, liaison directe d’une preuve scellée ou d’un document maîtrisé, et validation auditeur.
@@ -99,6 +103,7 @@ export function PbcPanel({
                 form.reset();
                 setShowNew(false);
                 setFeedback('Demande PBC ajoutée à la Data Room.');
+                router.refresh();
               }
             });
           }}
@@ -168,8 +173,8 @@ export function PbcPanel({
                         {r.auditTitle ? <small>{r.auditTitle}</small> : null}
                       </div>
                     </td>
-                    <td className="ds-muted">{r.assigneeName ?? '—'}</td>
-                    <td className="ds-mono">{r.dueDate ?? '—'}</td>
+                    <td className="ds-muted">{r.assigneeName ?? '-'}</td>
+                    <td className="ds-mono">{r.dueDate ?? '-'}</td>
                     <td>
                       {r.evidenceTitle ? <span className="ds-chip">Preuve : {r.evidenceTitle}</span> : null}
                       {r.documentTitle ? <span className="ds-chip" style={{ marginLeft: 4 }}>Doc : {r.documentTitle}</span> : null}
@@ -177,20 +182,24 @@ export function PbcPanel({
                     </td>
                     <td><span className={`pill ${STATUS_PILL[r.status]}`}>{PBC_STATUS_LABEL[r.status]}</span></td>
                     <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
-                      <div style={{ display: 'inline-flex', gap: 6 }}>
+                      <div className="tbl-actions">
                         <button type="button" className="btn btn-ghost btn-sm" onClick={() => openItem(r)}>Traiter</button>
                         {canManage ? (
-                          <button
-                            type="button"
-                            className="btn btn-danger-ghost btn-sm"
-                            disabled={pending}
-                            onClick={() => startTransition(async () => {
-                              await deletePbcRequestAction(slug, r.id);
-                              if (activeId === r.id) setActiveId(null);
-                            })}
-                          >
-                            Supprimer
-                          </button>
+                          <RowMenu
+                            ariaLabel={`Actions pour ${r.code}`}
+                            items={[
+                              {
+                                label: 'Supprimer',
+                                danger: true,
+                                disabled: pending,
+                                onClick: () => startTransition(async () => {
+                                  await deletePbcRequestAction(slug, r.id);
+                                  if (activeId === r.id) setActiveId(null);
+                                  router.refresh();
+                                }),
+                              },
+                            ]}
+                          />
                         ) : null}
                       </div>
                     </td>
@@ -224,14 +233,14 @@ export function PbcPanel({
                   <label className="field">
                     Preuve du Coffre (SHA-256)
                     <select value={selectedEv} onChange={(e) => setSelectedEv(e.target.value)}>
-                      <option value="">— Aucune —</option>
+                      <option value="">Aucune</option>
                       {evidences.map((ev) => <option key={ev.id} value={ev.id}>{ev.title}</option>)}
                     </select>
                   </label>
                   <label className="field">
                     Document maîtrisé (PSSI / Procédure)
                     <select value={selectedDoc} onChange={(e) => setSelectedDoc(e.target.value)}>
-                      <option value="">— Aucun —</option>
+                      <option value="">Aucun</option>
                       {documents.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
                     </select>
                   </label>
@@ -249,7 +258,7 @@ export function PbcPanel({
                       const res = await submitPbcResponseAction(slug, {
                         id: cur.id, evidenceId: selectedEv || null, documentId: selectedDoc || null, responseNote: note,
                       });
-                      if (res.ok) setFeedback(`Pièce soumise à l’auditeur pour ${cur.code}.`);
+                      if (res.ok) { setFeedback(`Pièce soumise à l’auditeur pour ${cur.code}.`); router.refresh(); }
                       else setError(res.message);
                     })}
                   >

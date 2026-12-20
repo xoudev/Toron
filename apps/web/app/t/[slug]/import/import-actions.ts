@@ -53,7 +53,7 @@ export async function applyImportAction(
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = ApplySchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Import invalide — rechargez la page et réessayez.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Import invalide : rechargez la page et réessayez.') };
   }
   const target = parsed.data.target as ImportTarget;
   const mapping = parsed.data.mapping as ColumnMapping[];
@@ -68,7 +68,7 @@ export async function applyImportAction(
       if (target === 'risk') {
         const scopes = await listScopes(tx);
         const scopeId = scopes[0]?.id;
-        if (!scopeId) throw new Error('Aucun périmètre défini — créez un périmètre avant d’importer des risques.');
+        if (!scopeId) throw new Error('Aucun périmètre défini : créez un périmètre avant d’importer des risques.');
         for (const r of rows) {
           await createRisk(tx, {
             tenantId: auth.tenantId,
@@ -120,6 +120,6 @@ export async function applyImportAction(
     revalidatePath(`/t/${slug}/import`);
     return { ok: true, data: { imported, rejected: rejected.map((r) => ({ line: r.line, cause: r.cause, suggestion: r.suggestion })) } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_IMPORT', 'L’import a échoué — vérifiez le fichier et réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_IMPORT', 'L’import a échoué : vérifiez le fichier et réessayez.')) };
   }
 }

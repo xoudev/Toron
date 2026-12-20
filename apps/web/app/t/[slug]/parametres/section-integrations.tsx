@@ -17,6 +17,7 @@ import {
 import type { ApiKeyRow, ScimTokenRow, TenantSsoConfigRow, WebhookRow } from '@toron/db';
 import { useState, useTransition } from 'react';
 
+import { PageGuide } from '@/components/page-guide';
 import { copyToClipboard } from '@/lib/clipboard';
 
 import {
@@ -357,7 +358,7 @@ curl -X POST -H "Authorization: Bearer trn_live_VOTRE_CLE" -H "Content-Type: app
                       </td>
                       <td className="ds-mono" style={{ fontSize: 12 }}>
                         {w.lastDeliveredAt
-                          ? `${w.lastOk ? 'OK' : 'Échec'} (HTTP ${w.lastStatus ?? '—'})`
+                          ? `${w.lastOk ? 'OK' : 'Échec'} (HTTP ${w.lastStatus ?? '-'})`
                           : 'Jamais envoyé'}
                       </td>
                       {viewer.canConfigure ? (
@@ -413,9 +414,37 @@ curl -X POST -H "Authorization: Bearer trn_live_VOTRE_CLE" -H "Content-Type: app
               chiffré AES-256-GCM en base, les jetons ID sont vérifiés par JWKS et le provisionnement JIT est optionnel.
             </p>
           </div>
-          <span className={`pill ${ssoConfig?.enabled ? 'pill--ok' : infra.oidcEnabled ? 'pill--ok' : 'pill--muted'}`}>
-            {ssoConfig?.enabled ? `Actif · ${ssoConfig.providerName}` : infra.oidcEnabled ? `Global · ${infra.oidcProviderName}` : 'Non configuré'}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <PageGuide
+              id="sso-oidc"
+              label="Guide SSO & SCIM"
+              title="Configurer le SSO OIDC et SCIM 2.0"
+              summary="Connectez Microsoft Entra ID, Keycloak, Okta ou Google Workspace en 4 étapes."
+              steps={[
+                {
+                  title: '1. Créer une application OIDC dans votre IdP',
+                  body: 'Dans Entra ID (App Registrations), Keycloak (Clients) ou Okta, créez une application Web / Confidential Client et ajoutez l’URI de redirection exacte ci-dessous.',
+                  snippet: `${infra.baseUrl}/api/auth/sso/callback`,
+                },
+                {
+                  title: '2. Copier l’Issuer URL, Client ID et Client Secret',
+                  body: 'L’Issuer URL doit exposer /.well-known/openid-configuration (ex. https://login.microsoftonline.com/<TENANT_ID>/v2.0 ou https://idp.domaine.fr/realms/entreprise).',
+                },
+                {
+                  title: '3. Tester la découverte OIDC',
+                  body: 'Enregistrez puis cliquez sur « Tester la découverte OIDC ». Toron vérifie en direct les endpoints authorization, token et JWKS de votre fournisseur.',
+                },
+                {
+                  title: '4. Provisionnement SCIM 2.0 (facultatif)',
+                  body: 'Générez un jeton Bearer SCIM plus bas puis configurez l’URL SCIM ci-dessous dans Entra ID ou Okta pour synchroniser automatiquement arrivées et départs.',
+                  snippet: `${infra.baseUrl}/api/scim/v2`,
+                },
+              ]}
+            />
+            <span className={`pill ${ssoConfig?.enabled ? 'pill--ok' : infra.oidcEnabled ? 'pill--ok' : 'pill--muted'}`}>
+              {ssoConfig?.enabled ? `Actif · ${ssoConfig.providerName}` : infra.oidcEnabled ? `Global · ${infra.oidcProviderName}` : 'Non configuré'}
+            </span>
+          </div>
         </div>
 
         <div className="secret-reveal">
@@ -488,7 +517,7 @@ curl -X POST -H "Authorization: Bearer trn_live_VOTRE_CLE" -H "Content-Type: app
               />
             </label>
             <label className="field">
-              Client Secret {ssoConfig?.hasClientSecret ? '(déjà enregistré — laisser vide pour conserver)' : '*'}
+              Client Secret {ssoConfig?.hasClientSecret ? '(déjà enregistré : laisser vide pour conserver)' : '*'}
               <input
                 name="clientSecret"
                 type="password"

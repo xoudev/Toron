@@ -171,13 +171,13 @@ export function ContinuityBoard({ slug, today, userId, canManage, activities, ex
                   <tr key={e.id} tabIndex={0} onClick={() => setOpenId(e.id)} onKeyDown={(ev) => onEnter(ev, () => setOpenId(e.id))}>
                     <td className="bcp-num">{frDate(e.scheduledOn)}</td>
                     <td><div className="ds-primary">{e.title}<small>{EXERCISE_KIND_LABEL[e.kind]}</small></div></td>
-                    <td className="bcp-deps">{e.activities.length === 0 ? <span className="ds-muted">—</span> : e.activities.map((a) => a.name).join(', ')}</td>
-                    <td>{e.leadName ?? <span className="ds-muted">—</span>}</td>
+                    <td className="bcp-deps">{e.activities.length === 0 ? <span className="ds-muted">-</span> : e.activities.map((a) => a.name).join(', ')}</td>
+                    <td>{e.leadName ?? <span className="ds-muted">-</span>}</td>
                     <td>
                       <span className={`bcp-state bcp-state--${outcome.tone}`}>{outcome.label}</span>
                       {e.recoveryMinutes !== null ? <small className="bcp-sub">Reprise en {minutes(e.recoveryMinutes)}</small> : null}
                     </td>
-                    <td>{e.actionCount === 0 ? <span className="ds-muted">—</span> : <span className={e.openActionCount > 0 ? 'bcp-actions--open' : ''}>{e.openActionCount > 0 ? `${e.openActionCount} en cours` : `${e.actionCount} soldée${e.actionCount > 1 ? 's' : ''}`}</span>}</td>
+                    <td>{e.actionCount === 0 ? <span className="ds-muted">-</span> : <span className={e.openActionCount > 0 ? 'bcp-actions--open' : ''}>{e.openActionCount > 0 ? `${e.openActionCount} en cours` : `${e.actionCount} soldée${e.actionCount > 1 ? 's' : ''}`}</span>}</td>
                   </tr>
                 );
               })}
@@ -229,7 +229,7 @@ function dependencies(a: ContinuityActivityRow): string {
     a.assets.length > 0 ? `${a.assets.length} actif${a.assets.length > 1 ? 's' : ''}` : null,
     a.suppliers.length > 0 ? `${a.suppliers.length} fournisseur${a.suppliers.length > 1 ? 's' : ''}` : null,
   ].filter(Boolean);
-  return parts.length === 0 ? '—' : parts.join(' · ');
+  return parts.length === 0 ? '-' : parts.join(' · ');
 }
 
 function DeleteButton({ label, confirmText, onConfirm }: { label: string; confirmText: string; onConfirm: () => Promise<string | null> }) {
@@ -289,7 +289,7 @@ function ActivityDrawer({ slug, today, canManage, activity: a, exercises, member
         <dl className="bcp-facts">
           <div><dt>DMIA (RTO)</dt><dd>{hours(a.rtoHours)} d’interruption au plus</dd></div>
           <div><dt>PDMA (RPO)</dt><dd>{a.rpoHours === 0 ? 'aucune perte de données admise' : `${hours(a.rpoHours)} de données au plus`}</dd></div>
-          <div><dt>Responsable</dt><dd>{a.ownerName ?? '—'}</dd></div>
+          <div><dt>Responsable</dt><dd>{a.ownerName ?? '-'}</dd></div>
           {a.processName && a.processId ? <div><dt>Processus</dt><dd><a className="bcp-link" href={`/t/${slug}/processus?ouvrir=${a.processId}`}>{a.processName}</a></dd></div> : null}
           <div><dt>Plan de continuité</dt><dd>{a.planDocumentId ? <a className="bcp-link" href={`/t/${slug}/documents?ouvrir=${a.planDocumentId}`}>{a.planDocumentTitle ?? 'Consulter'}</a> : <span className="ds-muted">Aucun document rattaché</span>}</dd></div>
           <div><dt>Bilan d’impact</dt><dd>du {frDate(a.assessedOn)}{a.biaDueOn < today ? <span className="bcp-sub--warn"> · à revoir depuis le {frDate(a.biaDueOn)}</span> : <> · à revoir avant le {frDate(a.biaDueOn)}</>}</dd></div>
@@ -320,7 +320,7 @@ function ActivityDrawer({ slug, today, canManage, activity: a, exercises, member
               return (
                 <li key={e.id}>
                   <button type="button" className="link-button" onClick={() => onOpen(e.id)}>{e.title}</button>
-                  <span className="ds-muted"> — {frDate(e.scheduledOn)}, </span>
+                  <span className="ds-muted"> : {frDate(e.scheduledOn)}, </span>
                   <span className={`bcp-state bcp-state--${outcome.tone}`}>{outcome.label}</span>
                   {e.recoveryMinutes !== null ? <span className={e.recoveryMinutes > a.rtoHours * 60 ? 'bcp-sub--danger' : 'ds-muted'}> · reprise en {minutes(e.recoveryMinutes)}</span> : null}
                 </li>
@@ -417,27 +417,27 @@ function ActivityForm({ slug, today, members, processes, documents, assets, supp
         </label>
         <label className="field">Responsable
           <select name="ownerUserId" defaultValue={activity?.ownerUserId ?? ''}>
-            <option value="">— À désigner —</option>
+            <option value="">- À désigner -</option>
             {members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
           </select>
         </label>
-        <label className="field">DMIA — interruption admissible (heures)
+        <label className="field">DMIA : interruption admissible (heures)
           <input name="rtoHours" type="number" required min={0} max={8760} step={1} inputMode="numeric" defaultValue={activity?.rtoHours ?? ''} />
         </label>
-        <label className="field">PDMA — perte de données admissible (heures)
+        <label className="field">PDMA : perte de données admissible (heures)
           <input name="rpoHours" type="number" required min={0} max={8760} step={1} inputMode="numeric" defaultValue={activity?.rpoHours ?? ''} />
         </label>
         {processes ? (
           <label className="field">Processus
             <select name="processId" defaultValue={activity?.processId ?? ''}>
-              <option value="">— Aucun —</option>
+              <option value="">Aucun</option>
               {processes.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
             </select>
           </label>
         ) : null}
         <label className="field">Plan de continuité (document)
           <select name="planDocumentId" defaultValue={activity?.planDocumentId ?? ''}>
-            <option value="">— Aucun —</option>
+            <option value="">Aucun</option>
             {documents.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
           </select>
         </label>
@@ -519,7 +519,7 @@ function ExerciseDrawer({ slug, today, userId, canManage, exercise: e, activitie
         <dl className="bcp-facts">
           <div><dt>Type</dt><dd>{EXERCISE_KIND_LABEL[e.kind]}</dd></div>
           <div><dt>Date</dt><dd>{frDate(e.scheduledOn)} · {EXERCISE_STATUS_LABEL[e.status]}</dd></div>
-          <div><dt>Pilote</dt><dd>{e.leadName ?? '—'}</dd></div>
+          <div><dt>Pilote</dt><dd>{e.leadName ?? '-'}</dd></div>
           {e.recoveryMinutes !== null ? (
             <div>
               <dt>Reprise mesurée</dt>
@@ -566,7 +566,7 @@ function ExerciseDrawer({ slug, today, userId, canManage, exercise: e, activitie
           <p className="drawer-section-label">Actions correctives</p>
           {e.actionCount > 0 ? (
             <p className="bcp-text">
-              {e.openActionCount > 0 ? `${e.openActionCount} en cours` : 'Toutes soldées'} sur {e.actionCount} —{' '}
+              {e.openActionCount > 0 ? `${e.openActionCount} en cours` : 'Toutes soldées'} sur {e.actionCount} -{' '}
               <a className="bcp-link" href={`/t/${slug}/plan-action`}>voir le plan d’action</a>
             </p>
           ) : <p className="ds-muted">{e.result === 'atteint' ? 'Aucune : les objectifs ont été atteints.' : 'Aucune action ouverte à partir des enseignements.'}</p>}
@@ -622,7 +622,7 @@ function ReportUpload({ slug, exercise }: { slug: string; exercise: ContinuityEx
   return (
     <form className="bcp-upload" onSubmit={keepValues(submit)}>
       <label className="field">Intitulé
-        <input name="title" required minLength={2} maxLength={200} defaultValue={`Rapport — ${exercise.title}`.slice(0, 200)} />
+        <input name="title" required minLength={2} maxLength={200} defaultValue={`Rapport : ${exercise.title}`.slice(0, 200)} />
       </label>
       <label className="field">Fichier (PDF, image, tableur ou document, 10 Mo au plus)
         <input name="file" type="file" required accept=".pdf,.png,.jpg,.jpeg,.csv,.xlsx,.docx,.txt" />
@@ -688,9 +688,9 @@ function CorrectiveAction({ slug, today, userId, exercise, members }: {
         </label>
         <label className="field">Priorité
           <select name="priority" defaultValue={exercise.result === 'non_atteint' ? 'p1' : 'p2'}>
-            <option value="p1">P1 — haute</option>
-            <option value="p2">P2 — moyenne</option>
-            <option value="p3">P3 — basse</option>
+            <option value="p1">P1 : haute</option>
+            <option value="p2">P2 : moyenne</option>
+            <option value="p3">P3 : basse</option>
           </select>
         </label>
       </div>
@@ -790,7 +790,7 @@ function ExerciseForm({ slug, today, userId, members, activities, evidences, ini
         </label>
         <label className="field">Pilote
           <select name="leadUserId" defaultValue={initial.leadUserId ?? userId}>
-            <option value="">— À désigner —</option>
+            <option value="">- À désigner -</option>
             {members.map((m) => <option key={m.userId} value={m.userId}>{m.name}{m.userId === userId ? ' (vous)' : ''}</option>)}
           </select>
         </label>
@@ -830,13 +830,13 @@ function ExerciseForm({ slug, today, userId, members, activities, evidences, ini
           </div>
           <label className="field">Rapport (coffre de preuves)
             <select name="evidenceId" defaultValue={initial.evidenceId ?? ''}>
-              <option value="">— Aucun pour l’instant —</option>
+              <option value="">- Aucun pour l’instant -</option>
               {reportOptions.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
             </select>
           </label>
         </div>
       ) : null}
-      <label className="field">{done && result !== 'atteint' ? 'Enseignements — ce qui n’a pas fonctionné (obligatoire)' : 'Objectifs et enseignements'}
+      <label className="field">{done && result !== 'atteint' ? 'Enseignements : ce qui n’a pas fonctionné (obligatoire)' : 'Objectifs et enseignements'}
         <textarea name="findings" rows={3} maxLength={4000} defaultValue={initial.findings ?? ''}
           placeholder={done ? 'Durées constatées, écarts à la procédure, dépendances oubliées, points à corriger…' : 'Scénario, objectifs, participants…'} />
       </label>

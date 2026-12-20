@@ -102,7 +102,7 @@ export function AssetInventory({
                     <td><span className="cat-tag">{CATEGORY_LABEL[a.category] ?? a.category}</span></td>
                     <td><Dicp dicp={a.dicp} /></td>
                     <td><span className={`sens-badge lvl${a.sensitivity}`}>{a.sensitivity}</span></td>
-                    <td>{a.scopeName ?? '—'}</td>
+                    <td>{a.scopeName ?? '-'}</td>
                     <td className="mono">{a.riskCount}</td>
                   </tr>
                 ))}
@@ -163,7 +163,7 @@ function CreateDialog({ slug, scopes, onClose }: { slug: string; scopes: ScopeSu
           <label className="field">
             Périmètre
             <select name="scopeId" defaultValue={scopes[0]?.id ?? ''}>
-              <option value="">—</option>
+              <option value="">-</option>
               {scopes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </label>

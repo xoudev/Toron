@@ -92,7 +92,7 @@ export function SatisfactionBoard({ slug, today, userId, canManage, surveys, com
             {complaints.map((c) => (
               <li key={c.id}>
                 {ncEnabled ? <a className="sat-link" href={`/t/${slug}/non-conformites?ouvrir=${c.id}`}>{c.title}</a> : <span>{c.title}</span>}
-                <span className="ds-muted"> — {frDate(c.openedOn)}, {c.gravity}</span>
+                <span className="ds-muted"> : {frDate(c.openedOn)}, {c.gravity}</span>
                 <span className={`sat-pill sat-pill--${c.status === 'efficace' ? 'atteint' : c.status === 'ouverte' || c.status === 'rouverte' ? 'sous_objectif' : 'sans_objectif'}`}>{NC_STATUS_LABEL[c.status] ?? c.status}</span>
               </li>
             ))}
@@ -217,7 +217,7 @@ function SurveyDrawer({ slug, today, userId, canManage, survey: s, members, evid
             <div><dt>Satisfaits</dt><dd>{s.satisfied} sur {s.respondents}</dd></div>
           )}
           {s.trend ? <div><dt>Tendance</dt><dd className={`sat-trend--${s.trend}`}>{TREND_LABEL[s.trend]}, {formatScore(s.method, s.previousScore!)} à la mesure précédente</dd></div> : null}
-          <div><dt>Responsable</dt><dd>{s.ownerName ?? '—'}</dd></div>
+          <div><dt>Responsable</dt><dd>{s.ownerName ?? '-'}</dd></div>
         </dl>
       </div>
 
@@ -282,7 +282,7 @@ function ReportUpload({ slug, survey }: { slug: string; survey: CustomerSurveyRo
   return (
     <form className="sat-upload" onSubmit={keepValues(submit)}>
       <label className="field">Intitulé
-        <input name="title" required minLength={2} maxLength={200} defaultValue={`Rapport — ${survey.title}`.slice(0, 200)} />
+        <input name="title" required minLength={2} maxLength={200} defaultValue={`Rapport : ${survey.title}`.slice(0, 200)} />
       </label>
       <label className="field">Fichier (PDF, image, tableur ou document, 10 Mo au plus)
         <input name="file" type="file" required accept=".pdf,.png,.jpg,.jpeg,.csv,.xlsx,.docx,.txt" />
@@ -347,7 +347,7 @@ function SurveyForm({ slug, today, userId, members, evidences, survey, onDone, o
   return (
     <form onSubmit={keepValues(submit)}>
       <label className="field">Intitulé
-        <input name="title" required minLength={2} maxLength={200} defaultValue={survey?.title ?? ''} placeholder="Baromètre NPS — clients e-commerce, second semestre 2026" />
+        <input name="title" required minLength={2} maxLength={200} defaultValue={survey?.title ?? ''} placeholder="Baromètre NPS : clients e-commerce, second semestre 2026" />
       </label>
       <div className="risk-form-grid">
         <label className="field">Méthode
@@ -363,7 +363,7 @@ function SurveyForm({ slug, today, userId, members, evidences, survey, onDone, o
         </label>
         <label className="field">Responsable
           <select name="ownerUserId" defaultValue={survey?.ownerUserId ?? userId}>
-            <option value="">— Aucun —</option>
+            <option value="">Aucun</option>
             {members.map((m) => <option key={m.userId} value={m.userId}>{m.name}{m.userId === userId ? ' (vous)' : ''}</option>)}
           </select>
         </label>
@@ -406,7 +406,7 @@ function SurveyForm({ slug, today, userId, members, evidences, survey, onDone, o
       </label>
       <label className="field">Rapport (coffre de preuves)
         <select name="evidenceId" defaultValue={survey?.evidenceId ?? ''}>
-          <option value="">— Aucun pour l’instant —</option>
+          <option value="">- Aucun pour l’instant -</option>
           {reportOptions.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
         </select>
       </label>

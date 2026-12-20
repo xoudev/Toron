@@ -71,21 +71,10 @@
   background: var(--surface);
   white-space: nowrap;
 }
-.badge {
-  display: inline-block;
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-s);
-  padding: 1px 5px;
-  color: var(--text-2);
-  font-weight: 500;
-}
 .badge--builtin {
   color: var(--ok);
-  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
 }
 .badge--custom {
   color: var(--text-2);

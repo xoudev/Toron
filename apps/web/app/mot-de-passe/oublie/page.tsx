@@ -10,9 +10,9 @@ const DEMANDE_ENREGISTREE =
   'Demande enregistrée. Si un compte Toron utilise cette adresse, un e-mail vient de partir avec un lien valable 30 minutes. Pensez à vérifier vos courriers indésirables. Rien reçu d’ici 10 minutes ? Vérifiez l’adresse saisie puis refaites une demande.';
 
 function messageEchec(status: number): string {
-  if (status === 400) return 'Adresse e-mail invalide — vérifiez la saisie (exemple : prenom.nom@entreprise.fr).';
-  if (status === 429) return 'Trop de demandes depuis votre connexion — patientez quelques minutes puis réessayez.';
-  return 'Demande impossible pour le moment — vérifiez votre connexion puis réessayez.';
+  if (status === 400) return 'Adresse e-mail invalide : vérifiez la saisie (exemple : prenom.nom@entreprise.fr).';
+  if (status === 429) return 'Trop de demandes depuis votre connexion : patientez quelques minutes puis réessayez.';
+  return 'Demande impossible pour le moment : vérifiez votre connexion puis réessayez.';
 }
 
 interface Annonce {

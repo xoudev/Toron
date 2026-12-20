@@ -55,6 +55,8 @@ export const supplierRequests = pgTable('supplier_requests', {
   contactName: text('contact_name').notNull(),
   contactEmail: text('contact_email').notNull(),
   message: text('message'),
+  templateTitle: text('template_title'),
+  customQuestions: jsonb('custom_questions').notNull().default([]).$type<{ id: string; section: string; label: string; help?: string }[]>(),
   tokenHash: text('token_hash').notNull(),
   status: text('status').notNull().default('envoyee').$type<SupplierRequestStatus>(),
   dueOn: date('due_on').notNull(),

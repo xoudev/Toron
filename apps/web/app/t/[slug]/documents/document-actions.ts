@@ -90,7 +90,7 @@ export async function createDocumentAction(
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = CreateSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Document invalide — un type et un intitulé (2 caractères min) sont requis.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Document invalide : un type et un intitulé (2 caractères min) sont requis.') };
   }
   const d = parsed.data;
   try {
@@ -121,7 +121,7 @@ export async function createDocumentAction(
     revalidatePath(`/t/${slug}/documents`);
     return { ok: true, data: { documentId } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création du document a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création du document a échoué : réessayez.')) };
   }
 }
 
@@ -138,13 +138,13 @@ export async function addVersionAction(slug: string, formData: FormData): Promis
     return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence de document invalide.') };
   }
   if (!Semver.safeParse(semver).success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Numéro de version invalide — attendu « 1.0 ».') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Numéro de version invalide : attendu « 1.0 ».') };
   }
   if (!(file instanceof File) || file.size === 0) {
     return { ok: false, error: appError('FICHIER_MANQUANT', 'Choisissez un fichier à téléverser.') };
   }
   if (file.size > MAX_BYTES) {
-    return { ok: false, error: appError('FICHIER_TROP_GROS', 'Fichier trop volumineux — 10 Mo maximum.') };
+    return { ok: false, error: appError('FICHIER_TROP_GROS', 'Fichier trop volumineux : 10 Mo maximum.') };
   }
   const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
   if (!ALLOWED_EXT.includes(ext)) {
@@ -183,7 +183,7 @@ export async function addVersionAction(slug: string, formData: FormData): Promis
     revalidatePath(`/t/${slug}/documents`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_VERSION', 'L’ajout de la version a échoué — le numéro existe peut-être déjà.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_VERSION', 'L’ajout de la version a échoué : le numéro existe peut-être déjà.')) };
   }
 }
 
@@ -238,7 +238,7 @@ export async function writeVersionAction(slug: string, input: unknown): Promise<
     revalidatePath(`/t/${slug}/documents/editer/${d.documentId}`);
     return { ok: true, data: { versionId: out.versionId } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_VERSION', 'L’enregistrement a échoué — ce numéro de version existe peut-être déjà : changez-le (champ « v »), puis réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_VERSION', 'L’enregistrement a échoué : ce numéro de version existe peut-être déjà : changez-le (champ « v »), puis réessayez.')) };
   }
 }
 
@@ -292,7 +292,7 @@ export async function updateDocumentAction(slug: string, input: unknown): Promis
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = UpdateSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Fiche invalide — un intitulé de 2 caractères au moins est requis.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Fiche invalide : un intitulé de 2 caractères au moins est requis.') };
   }
   const d = parsed.data;
   try {
@@ -318,13 +318,13 @@ export async function updateDocumentAction(slug: string, input: unknown): Promis
       });
       return 'ok' as const;
     });
-    if (res === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Ce document n’existe plus — rechargez la page.') };
+    if (res === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Ce document n’existe plus : rechargez la page.') };
     if (res === 'refuse') return { ok: false, error: appError('ACCES_REFUSE', 'Vous n’avez pas les droits sur ce document classifié.') };
-    if (res === 'proprietaire') return { ok: false, error: appError('PROPRIETAIRE_INVALIDE', 'Le propriétaire choisi ne fait plus partie de l’organisation — choisissez-en un autre.') };
+    if (res === 'proprietaire') return { ok: false, error: appError('PROPRIETAIRE_INVALIDE', 'Le propriétaire choisi ne fait plus partie de l’organisation : choisissez-en un autre.') };
     revalidatePath(`/t/${slug}`, 'layout');
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour du document a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour du document a échoué : réessayez.')) };
   }
 }
 
@@ -401,7 +401,7 @@ export async function getVersionBodyAction(slug: string, input: unknown): Promis
       const body = await getVersionBody(tx, parsed.data.versionId, { publishedOnly: !canManageControls(auth.role) });
       return { denied: false as const, body };
     });
-    if (out.denied) return { ok: false, error: appError('ACCES_REFUSE', 'Ce document est classifié — accès refusé.') };
+    if (out.denied) return { ok: false, error: appError('ACCES_REFUSE', 'Ce document est classifié : accès refusé.') };
     return { ok: true, data: { body: out.body } };
   } catch (err) {
     return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture du contenu a échoué.')) };
@@ -424,7 +424,7 @@ export async function getVersionSnapshotAction(
       const snapshot = await getVersionSnapshot(tx, parsed.data.versionId, { publishedOnly: !canManageControls(auth.role) }, profile.brandColor);
       return { denied: false as const, snapshot };
     });
-    if (out.denied) return { ok: false, error: appError('ACCES_REFUSE', 'Ce document est classifié — accès refusé.') };
+    if (out.denied) return { ok: false, error: appError('ACCES_REFUSE', 'Ce document est classifié : accès refusé.') };
     return { ok: true, data: { snapshot: out.snapshot } };
   } catch (err) {
     return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture de la version a échoué.')) };
@@ -531,7 +531,7 @@ export async function publishVersionAction(slug: string, input: unknown): Promis
     revalidatePath(`/t/${slug}/documents`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_PUBLICATION', 'La publication a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_PUBLICATION', 'La publication a échoué : réessayez.')) };
   }
 }
 
@@ -553,10 +553,10 @@ export async function getVersionsAction(
       const latest = await latestSemver(tx, parsed.data.documentId);
       return { denied: false as const, versions: list, next: nextSemver(latest) };
     });
-    if (out.denied) return { ok: false, error: appError('ACCES_REFUSE', 'Document classifié — accès refusé.') };
+    if (out.denied) return { ok: false, error: appError('ACCES_REFUSE', 'Document classifié : accès refusé.') };
     return { ok: true, data: { versions: out.versions, nextSemver: out.next } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture des versions a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture des versions a échoué : réessayez.')) };
   }
 }
 
@@ -581,7 +581,7 @@ export async function getAcknowledgementsAction(slug: string, input: unknown): P
       return getAcknowledgementStatus(tx, parsed.data.documentId);
     });
     if (status === 'refuse') return { ok: false, error: appError('ACCES_REFUSE', 'Accès refusé sur ce document.') };
-    if (!status) return { ok: false, error: appError('INTROUVABLE', 'Ce document n’existe plus — rechargez la page.') };
+    if (!status) return { ok: false, error: appError('INTROUVABLE', 'Ce document n’existe plus : rechargez la page.') };
     const mine = status.members.find((m) => m.userId === auth.userId);
     return {
       ok: true,
@@ -595,7 +595,7 @@ export async function getAcknowledgementsAction(slug: string, input: unknown): P
       },
     };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'Le suivi des lectures n’a pas pu être chargé — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'Le suivi des lectures n’a pas pu être chargé : réessayez.')) };
   }
 }
 
@@ -603,7 +603,7 @@ export async function setAcknowledgementRequiredAction(slug: string, input: unkn
   const auth = await authorizeManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ documentId: z.uuid(), required: z.boolean() }).safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Demande invalide — rechargez la page.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Demande invalide : rechargez la page.') };
   try {
     const n = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const affected = await setAcknowledgementRequired(tx, parsed.data.documentId, parsed.data.required);
@@ -615,11 +615,11 @@ export async function setAcknowledgementRequiredAction(slug: string, input: unkn
       }
       return affected;
     });
-    if (n === 0) return { ok: false, error: appError('INTROUVABLE', 'Ce document n’existe plus — rechargez la page.') };
+    if (n === 0) return { ok: false, error: appError('INTROUVABLE', 'Ce document n’existe plus : rechargez la page.') };
     revalidatePath(`/t/${slug}`, 'layout');
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'Le changement n’a pas été enregistré — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'Le changement n’a pas été enregistré : réessayez.')) };
   }
 }
 
@@ -648,7 +648,7 @@ export async function acknowledgeDocumentAction(slug: string, input: unknown): P
     revalidatePath(`/t/${slug}`, 'layout');
     return { ok: true, data: { semver: result.semver } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_ACCUSE', 'L’acceptation n’a pas été enregistrée — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_ACCUSE', 'L’acceptation n’a pas été enregistrée : réessayez.')) };
   }
 }
 

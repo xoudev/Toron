@@ -11,7 +11,7 @@ import { PortalForm } from './portal-form';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Questionnaire fournisseur — Toron',
+  title: 'Questionnaire fournisseur · Toron',
   robots: { index: false, follow: false },
   referrer: 'no-referrer',
 };
@@ -74,14 +74,26 @@ export default async function SupplierPortalPage({ params }: { params: Promise<{
     );
   }
 
+  const questions =
+    request.customQuestions.length > 0
+      ? request.customQuestions.map((q) => ({ key: q.id, theme: q.section, label: q.label }))
+      : SUPPLIER_QUESTIONS.map((q) => ({ key: q.key, theme: q.theme, label: q.label }));
+
   return (
     <main className="portal-page">
       <header className="portal-head">
-        <span className="org-brand"><BrandMark size={22} /><b>toron</b></span>
-        <h1>Questionnaire de sécurité fournisseur</h1>
+        {request.organisationLogo ? (
+          <img
+            src={request.organisationLogo}
+            alt={request.organisationName}
+            style={{ height: 34, maxWidth: 180, objectFit: 'contain', marginBottom: 8 }}
+          />
+        ) : (
+          <span className="org-brand"><BrandMark size={22} /><b>{request.organisationName}</b></span>
+        )}
+        <h1>{request.templateTitle ?? 'Questionnaire de sécurité fournisseur'}</h1>
         <p>
-          <b>{request.organisationName}</b> demande à <b>{request.supplierName}</b> de répondre à {SUPPLIER_QUESTIONS.length} questions
-          sur la sécurité de ses prestations, avant le <b>{frDate(request.dueOn)}</b>.
+          <b>{request.organisationName}</b> demande à <b>{request.supplierName}</b> de répondre à {questions.length} questions, avant le <b>{frDate(request.dueOn)}</b>.
         </p>
         {request.message ? (
           <blockquote className="portal-message">
@@ -90,14 +102,13 @@ export default async function SupplierPortalPage({ params }: { params: Promise<{
           </blockquote>
         ) : null}
         <p className="portal-hint">
-          Vous pouvez enregistrer vos réponses et revenir plus tard par le même lien, jusqu’au {frDate(request.expiresOn)}.
-          Une fois envoyées, elles ne sont plus modifiables. Répondez « Sans objet » quand une question ne concerne pas votre
-          prestation, et précisez en commentaire ce qui mérite de l’être.
+          Enregistrez votre brouillon à tout moment et revenez via le même lien jusqu’au {frDate(request.expiresOn)}.
+          Choisissez « Sans objet » lorsqu’une question ne concerne pas votre prestation.
         </p>
       </header>
-      <PortalForm token={jeton} answers={request.answers} comments={request.comments} />
+      <PortalForm token={jeton} questions={questions} answers={request.answers} comments={request.comments} />
       <footer className="portal-foot">
-        Ce lien est personnel : ne le transférez pas. Aucune autre information de {request.organisationName} n’est accessible depuis cette page.
+        Lien personnel et confidentiel. Aucune autre donnée de {request.organisationName} n’est accessible depuis cette page.
       </footer>
     </main>
   );

@@ -151,6 +151,7 @@ export function DocumentEditor({
   tenantBrandColor,
   tenantFooterText,
   tenantLegalMention,
+  orgDefaultStyle,
   initialStyle,
   initialBody,
   versions,
@@ -175,6 +176,7 @@ export function DocumentEditor({
   tenantBrandColor: string | null;
   tenantFooterText: string | null;
   tenantLegalMention: string | null;
+  orgDefaultStyle: DocumentStyleConfig;
   initialStyle: DocumentStyleConfig;
   initialBody: string;
   versions: StudioVersionItem[];
@@ -810,7 +812,7 @@ export function DocumentEditor({
           <span className="doc-tb-sep" />
 
           <div className="doc-tb-group">
-            <button type="button" className={`doc-tb-btn${editor.isActive('bulletList') ? ' is-on' : ''}`} title="Liste à puces" onClick={() => editor.chain().focus().toggleBulletList().run()}>•—</button>
+            <button type="button" className={`doc-tb-btn${editor.isActive('bulletList') ? ' is-on' : ''}`} title="Liste à puces" onClick={() => editor.chain().focus().toggleBulletList().run()}>•-</button>
             <button type="button" className={`doc-tb-btn${editor.isActive('orderedList') ? ' is-on' : ''}`} title="Liste numérotée" onClick={() => editor.chain().focus().toggleOrderedList().run()}>1.</button>
             <button type="button" className={`doc-tb-btn${editor.isActive('taskList') ? ' is-on' : ''}`} title="Cases à cocher" onClick={() => editor.chain().focus().toggleTaskList().run()}>☑</button>
           </div>
@@ -938,9 +940,9 @@ export function DocumentEditor({
                     <dt>Code</dt><dd className="ds-mono">{docCode}</dd>
                     <dt>Type</dt><dd>{docTypeLabel}</dd>
                     <dt>Accès</dt><dd>{classificationLabel}</dd>
-                    <dt>Propriétaire</dt><dd>{ownerName ?? '—'}</dd>
-                    <dt>Processus</dt><dd>{processName ?? '—'}</dd>
-                    <dt>Revue</dt><dd>{reviewDue ? new Date(reviewDue).toLocaleDateString('fr-FR') : '—'}</dd>
+                    <dt>Propriétaire</dt><dd>{ownerName ?? '-'}</dd>
+                    <dt>Processus</dt><dd>{processName ?? '-'}</dd>
+                    <dt>Revue</dt><dd>{reviewDue ? new Date(reviewDue).toLocaleDateString('fr-FR') : '-'}</dd>
                     <dt>Dernier état</dt><dd>{latestStatus === 'publie' ? 'Publié' : latestStatus === 'en_revue' ? 'En approbation' : latestStatus === 'brouillon' ? 'Brouillon' : 'Initial'}</dd>
                   </dl>
                 </div>
@@ -1099,14 +1101,31 @@ export function DocumentEditor({
                   <input
                     value={style.footerText}
                     onChange={(e) => updateStyle('footerText', e.target.value)}
-                    placeholder={tenantFooterText || `${tenantName} — Reproduction interdite`}
+                    placeholder={tenantFooterText || `${tenantName} : Reproduction interdite`}
                     maxLength={200}
                   />
                 </label>
 
-                <button type="button" className="btn btn-primary btn-sm" disabled={pending} onClick={saveStyleOnly}>
-                  Appliquer &amp; mémoriser le style
-                </button>
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <button type="button" className="btn btn-primary btn-sm" disabled={pending} onClick={saveStyleOnly}>
+                    Appliquer &amp; mémoriser le style
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={pending}
+                    onClick={() => {
+                      setStyle(orgDefaultStyle);
+                      start(async () => {
+                        const res = await updateDocumentStyleAction(slug, { documentId, styleConfig: orgDefaultStyle });
+                        if (res.ok) setSavedMsg('Aligné sur la charte entreprise.');
+                        else setError(res.error.message);
+                      });
+                    }}
+                  >
+                    Aligner sur la charte entreprise
+                  </button>
+                </div>
               </div>
             ) : null}
 
@@ -1127,7 +1146,7 @@ export function DocumentEditor({
                           {v.bodySha256 ? <span className="ds-mono" style={{ marginLeft: 'auto', fontSize: 10 }} title={`SHA-256 : ${v.bodySha256}`}>{v.bodySha256.slice(0, 8)}</span> : null}
                         </div>
                         <div className="ds-muted" style={{ fontSize: 11 }}>
-                          {v.createdByName ?? '—'} · {new Date(v.createdAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                          {v.createdByName ?? '-'} · {new Date(v.createdAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                         </div>
                         {v.changeNote ? <div style={{ fontSize: 11.5, color: 'var(--text)' }}>{v.changeNote}</div> : null}
                         {v.hasBody ? (
@@ -1371,9 +1390,9 @@ export function DocumentEditor({
 
       {/* Modale Aperçu historique */}
       {previewSnapshot ? (
-        <Dialog title={`Aperçu historique — v${previewSnapshot.semver}`} onClose={() => setPreviewSnapshot(null)}>
+        <Dialog title={`Aperçu historique : v${previewSnapshot.semver}`} onClose={() => setPreviewSnapshot(null)}>
           <div className="ds-muted" style={{ fontSize: 12, marginBottom: 10 }}>
-            Par {previewSnapshot.createdByName ?? '—'} · {previewSnapshot.createdAt}
+            Par {previewSnapshot.createdByName ?? '-'} · {previewSnapshot.createdAt}
             {previewSnapshot.bodySha256 ? ` · SHA-256 ${previewSnapshot.bodySha256.slice(0, 14)}…` : ''}
             {previewSnapshot.changeNote ? ` · ${previewSnapshot.changeNote}` : ''}
           </div>

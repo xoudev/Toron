@@ -19,7 +19,7 @@ import { SealedVersions, type SealedVersion } from './sealed-versions';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Rapport de direction — Toron' };
+export const metadata: Metadata = { title: 'Rapport de direction · Toron' };
 
 const BAND_LABEL: Record<string, string> = { critique: 'Critique', eleve: 'Élevé', moyen: 'Moyen', faible: 'Faible' };
 const TREATMENT_LABEL: Record<string, string> = { reduire: 'Réduire', transferer: 'Transférer', accepter: 'Accepter', eviter: 'Éviter' };
@@ -41,7 +41,7 @@ export default async function RapportDirectionPage({ params }: { params: Promise
     sealedAtLabel: e.sealedAt ? STAMP.format(e.sealedAt) : null, requestedAtLabel: STAMP.format(e.createdAt),
   }));
   const i = r.input;
-  const pct = (n: number, d: number) => (d > 0 ? `${Math.round((n / d) * 100)} %` : '—');
+  const pct = (n: number, d: number) => (d > 0 ? `${Math.round((n / d) * 100)} %` : '-');
 
   return (
     <>
@@ -70,7 +70,7 @@ export default async function RapportDirectionPage({ params }: { params: Promise
         <section className="board-section" aria-labelledby="b-kpi">
           <h2 id="b-kpi">Indicateurs</h2>
           <dl className="board-kpis">
-            <div><dt>Couverture des exigences applicables</dt><dd>{i.coveragePct === null ? '—' : `${i.coveragePct} %`}</dd></div>
+            <div><dt>Couverture des exigences applicables</dt><dd>{i.coveragePct === null ? '-' : `${i.coveragePct} %`}</dd></div>
             {i.risks ? <div><dt>Risques critiques / élevés (nets)</dt><dd>{i.risks.critical} / {i.risks.high}</dd></div> : null}
             <div><dt>Actions en retard / ouvertes</dt><dd>{i.actions.overdue} / {i.actions.open}</dd></div>
             <div><dt>Obligations respectées</dt><dd>{i.obligations.met} / {i.obligations.applicable}</dd></div>
@@ -86,13 +86,13 @@ export default async function RapportDirectionPage({ params }: { params: Promise
             <h2 id="b-nis2">NIS 2 et obligations</h2>
             {r.entities.length === 0 && r.obligationsByRegime.length === 0 ? (
               <p className="ds-muted">
-                Aucune entité qualifiée — ajoutez votre société dans <a href={`/t/${slug}/parametres?section=organisation`}>Paramètres › Organisation</a>,
+                Aucune entité qualifiée : ajoutez votre société dans <a href={`/t/${slug}/parametres?section=organisation`}>Paramètres › Organisation</a>,
                 puis qualifiez-la dans <a href={`/t/${slug}/obligations`}>Obligations</a>.
               </p>
             ) : (
               <ul className="board-list">
                 {r.entities.map((e) => (
-                  <li key={e.name}><b>{e.name}</b> — {NIS2_STATUS_LABEL[e.status]} · enregistrement ANSSI : {NIS2_REGISTRATION_LABEL[e.registration].toLowerCase()}<small>{e.reason}</small></li>
+                  <li key={e.name}><b>{e.name}</b> : {NIS2_STATUS_LABEL[e.status]} · enregistrement ANSSI : {NIS2_REGISTRATION_LABEL[e.registration].toLowerCase()}<small>{e.reason}</small></li>
                 ))}
                 {r.obligationsByRegime.map((o) => <li key={o.regime}>{OBLIGATION_REGIME_LABEL[o.regime]} : {o.met} obligation{o.met > 1 ? 's' : ''} respectée{o.met > 1 ? 's' : ''} sur {o.applicable} ({pct(o.met, o.applicable)})</li>)}
               </ul>
@@ -102,7 +102,7 @@ export default async function RapportDirectionPage({ params }: { params: Promise
           <section className="board-section" aria-labelledby="b-ref">
             <h2 id="b-ref">Conformité par référentiel</h2>
             {r.frameworks.length === 0 ? <p className="ds-muted">Aucune évaluation lancée.</p> : (
-              <ul className="board-list">{r.frameworks.map((f) => <li key={f.name}><b>{f.name}</b> — {f.scorePct === null ? 'non évalué' : `${f.scorePct} % conforme`}{f.gaps > 0 ? ` · ${f.gaps} écart${f.gaps > 1 ? 's' : ''}` : ''}</li>)}</ul>
+              <ul className="board-list">{r.frameworks.map((f) => <li key={f.name}><b>{f.name}</b> : {f.scorePct === null ? 'non évalué' : `${f.scorePct} % conforme`}{f.gaps > 0 ? ` · ${f.gaps} écart${f.gaps > 1 ? 's' : ''}` : ''}</li>)}</ul>
             )}
           </section>
         </div>
@@ -111,11 +111,11 @@ export default async function RapportDirectionPage({ params }: { params: Promise
           <section className="board-section" aria-labelledby="b-risks">
             <h2 id="b-risks">Risques principaux</h2>
             {r.topRisks.length === 0 ? (
-              <p className="ds-muted">{i.risks && i.risks.total === 0 ? 'Aucun risque enregistré — registre à constituer.' : 'Aucun risque élevé ou critique après traitement.'}</p>
+              <p className="ds-muted">{i.risks && i.risks.total === 0 ? 'Aucun risque enregistré : registre à constituer.' : 'Aucun risque élevé ou critique après traitement.'}</p>
             ) : (
               <table className="board-table">
                 <thead><tr><th>Risque</th><th>Niveau net</th><th>Traitement</th><th>Responsable</th></tr></thead>
-                <tbody>{r.topRisks.map((x) => <tr key={x.id}><td><a href={`/t/${slug}/risques?ouvrir=${x.id}`}>{refCode('RSK', x.id)}</a> {x.title}</td><td>{x.netBand ? BAND_LABEL[x.netBand] : '—'}</td><td>{TREATMENT_LABEL[x.treatment] ?? x.treatment}</td><td>{x.ownerName ?? '—'}</td></tr>)}</tbody>
+                <tbody>{r.topRisks.map((x) => <tr key={x.id}><td><a href={`/t/${slug}/risques?ouvrir=${x.id}`}>{refCode('RSK', x.id)}</a> {x.title}</td><td>{x.netBand ? BAND_LABEL[x.netBand] : '-'}</td><td>{TREATMENT_LABEL[x.treatment] ?? x.treatment}</td><td>{x.ownerName ?? '-'}</td></tr>)}</tbody>
               </table>
             )}
           </section>
@@ -126,7 +126,7 @@ export default async function RapportDirectionPage({ params }: { params: Promise
           {r.overdueActions.length === 0 ? <p className="ds-muted">Aucune action en retard.</p> : (
             <table className="board-table">
               <thead><tr><th>Action</th><th>Priorité</th><th>Échéance</th><th>Responsable</th></tr></thead>
-              <tbody>{r.overdueActions.map((a) => <tr key={a.id}><td><a href={`/t/${slug}/plan-action?ouvrir=${a.id}`}>{refCode('ACT', a.id)}</a> {a.title}</td><td>{a.priority.toUpperCase()}</td><td>{frDate(a.dueDate)}</td><td>{a.ownerName ?? '—'}</td></tr>)}</tbody>
+              <tbody>{r.overdueActions.map((a) => <tr key={a.id}><td><a href={`/t/${slug}/plan-action?ouvrir=${a.id}`}>{refCode('ACT', a.id)}</a> {a.title}</td><td>{a.priority.toUpperCase()}</td><td>{frDate(a.dueDate)}</td><td>{a.ownerName ?? '-'}</td></tr>)}</tbody>
             </table>
           )}
         </section>

@@ -14,33 +14,42 @@
    comprimer sur plusieurs lignes. */
 .view-toggle {
   display: inline-flex;
+  align-items: center;
+  height: var(--ctrl-h, 36px);
   max-width: 100%;
   gap: 3px;
   padding: 3px;
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 9px;
   overflow-x: auto;
   scrollbar-width: none;
 }
 .view-toggle button {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
   white-space: nowrap;
-  padding: 5px 12px;
-  border-radius: 7px;
+  padding: 0 11px;
+  border-radius: 6px;
   font-size: 12px;
+  line-height: 1;
   font-weight: 500;
   background: transparent;
   color: var(--text-2);
   border: 1px solid transparent;
   cursor: pointer;
 }
+.view-toggle button:hover:not([aria-pressed='true']) {
+  color: var(--text);
+}
 .view-toggle button[aria-pressed='true'] {
   background: var(--surface);
   border-color: var(--border-strong);
   color: var(--text);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 
 /* ── Statuts effectifs ────────────────────────────────────────────────── */

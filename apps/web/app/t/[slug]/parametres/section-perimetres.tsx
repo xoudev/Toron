@@ -45,7 +45,7 @@ export function SectionPerimetres({ slug, viewer, scopes, entities, sites }: {
           {viewer.canConfigure ? <button className="btn btn-primary btn-sm" onClick={() => setEditing('new')}>+ Nouveau périmètre</button> : null}
         </div>
         {scopes.length === 0 ? (
-          <p className="ds-empty">Aucun périmètre — créez-en un pour pouvoir activer un référentiel.</p>
+          <p className="ds-empty">Aucun périmètre : créez-en un pour pouvoir activer un référentiel.</p>
         ) : (
           <div className="scope-grid">
             {scopes.map((s) => (
@@ -61,9 +61,9 @@ export function SectionPerimetres({ slug, viewer, scopes, entities, sites }: {
                   <dt>Référentiels actifs</dt><dd className="mono">{s.frameworkCount}</dd>
                   <dt>Risques</dt><dd className="mono">{s.riskCount}</dd>
                   <dt>Entités</dt>
-                  <dd>{s.entityIds.length === 0 ? <span className="ds-muted">Toutes</span> : s.entityIds.map((id) => entityName.get(id) ?? '—').join(', ')}</dd>
+                  <dd>{s.entityIds.length === 0 ? <span className="ds-muted">Toutes</span> : s.entityIds.map((id) => entityName.get(id) ?? '-').join(', ')}</dd>
                   <dt>Sites</dt>
-                  <dd>{s.siteIds.length === 0 ? <span className="ds-muted">Tous</span> : s.siteIds.map((id) => siteName.get(id) ?? '—').join(', ')}</dd>
+                  <dd>{s.siteIds.length === 0 ? <span className="ds-muted">Tous</span> : s.siteIds.map((id) => siteName.get(id) ?? '-').join(', ')}</dd>
                 </dl>
                 <div className="scope-card-foot">
                   <a className="btn btn-ghost btn-sm" href={`/t/${slug}/referentiels`}>Référentiels</a>
@@ -127,7 +127,7 @@ function ScopeDrawer({ slug, scope, entities, sites, onClose }: {
   return (
     <Drawer header={<><span className="ds-id" id="scope-title">{scope ? 'Périmètre' : 'Nouveau périmètre'}</span><span className="ds-chip">Système de management</span></>} labelId="scope-title" onClose={onClose}>
       <form onSubmit={keepValues(submit)}>
-        <label className="field">Nom du périmètre<input name="name" defaultValue={scope?.name ?? ''} minLength={2} maxLength={160} required autoFocus placeholder="Ex. SMSI — activités logistiques" /></label>
+        <label className="field">Nom du périmètre<input name="name" defaultValue={scope?.name ?? ''} minLength={2} maxLength={160} required autoFocus placeholder="Ex. SMSI : activités logistiques" /></label>
         <label className="field">Nature
           <select name="kind" defaultValue={scope?.kind ?? 'mixte'} required>
             {SCOPE_KINDS.map((k) => <option key={k} value={k}>{SCOPE_KIND_LABEL[k]}</option>)}

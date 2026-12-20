@@ -1,15 +1,27 @@
 'use server';
 
-import { canManageControls, canReadDocument, matchQuestionToSources, type MatchCandidate } from '@toron/core';
+import {
+  BUILTIN_QUESTIONNAIRE_TEMPLATES,
+  canManageControls,
+  canReadDocument,
+  matchQuestionToSources,
+  supplierRequestError,
+  type MatchCandidate,
+} from '@toron/core';
 import {
   createKnowledgeQa,
   createQuestionnaire,
+  createQuestionnaireTemplate,
+  createSupplierRequest,
   deleteKnowledgeQa,
   deleteQuestionnaire,
+  deleteQuestionnaireTemplate,
+  getSupplierRef,
   listControls,
   listDocuments,
   listKnowledgeQa,
   listQuestionnaireItems,
+  listQuestionnaireTemplates,
   updateQuestionnaireItem,
   withTenant,
   writeAuditEntry,
@@ -18,6 +30,8 @@ import {
 import { revalidatePath } from 'next/cache';
 
 import { appDb } from '@/lib/db';
+import { env } from '@/lib/env';
+import { todayParis } from '@/lib/format';
 import { getTenantContext } from '@/lib/tenant-context-cache';
 
 const STARTER_KB = [
@@ -326,4 +340,129 @@ export async function deleteQuestionnaireAction(slug: string, id: string) {
   await withTenant(appDb().db, ctx.tenantId, (tx) => deleteQuestionnaire(tx, id));
   revalidatePath(`/t/${slug}/questionnaires`);
   return { ok: true as const };
+}
+
+export async function createQuestionnaireTemplateAction(
+  slug: string,
+  formData: FormData,
+): Promise<{ ok: true; id: string; count: number } | { ok: false; message: string }> {
+  const ctx = await getTenantContext(slug);
+  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+    return { ok: false, message: 'Droits insuffisants.' };
+  }
+  const title = String(formData.get('title') ?? '').trim();
+  const category = String(formData.get('category') ?? 'Personnalisé').trim() || 'Personnalisé';
+  const description = String(formData.get('description') ?? '').trim();
+  const rawQuestions = String(formData.get('questions') ?? '');
+  if (title.length < 2) return { ok: false, message: 'Intitulé du modèle requis (2 caractères min).' };
+  const parsed = parseQuestionsText(rawQuestions);
+  if (parsed.length === 0) return { ok: false, message: 'Ajoutez au moins une question (1 par ligne ou Section;Question).' };
+  const questions = parsed.map((q, idx) => ({
+    id: `q_${String(idx + 1).padStart(2, '0')}`,
+    section: q.section || category,
+    label: q.question,
+  }));
+  const id = await withTenant(appDb().db, ctx.tenantId, async (tx) => {
+    const tid = await createQuestionnaireTemplate(tx, {
+      tenantId: ctx.tenantId,
+      title,
+      category,
+      description,
+      questions,
+      createdBy: ctx.userId,
+    });
+    await writeAuditEntry(tx, {
+      tenantId: ctx.tenantId,
+      actorUserId: ctx.userId,
+      action: 'questionnaire_template.created',
+      objectType: 'questionnaire_template',
+      objectId: tid,
+      after: { title, category, count: questions.length },
+    });
+    return tid;
+  });
+  revalidatePath(`/t/${slug}/questionnaires`);
+  revalidatePath(`/t/${slug}/fournisseurs`);
+  return { ok: true, id, count: questions.length };
+}
+
+export async function deleteQuestionnaireTemplateAction(slug: string, id: string) {
+  const ctx = await getTenantContext(slug);
+  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) return { ok: false as const, message: 'Droits insuffisants.' };
+  await withTenant(appDb().db, ctx.tenantId, (tx) => deleteQuestionnaireTemplate(tx, id));
+  revalidatePath(`/t/${slug}/questionnaires`);
+  revalidatePath(`/t/${slug}/fournisseurs`);
+  return { ok: true as const };
+}
+
+export async function sendVendorQuestionnaireAction(
+  slug: string,
+  formData: FormData,
+): Promise<{ ok: true; link: string; expiresOn: string } | { ok: false; message: string }> {
+  const ctx = await getTenantContext(slug);
+  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+    return { ok: false, message: 'Droits insuffisants.' };
+  }
+  const supplierId = String(formData.get('supplierId') ?? '').trim();
+  const templateChoice = String(formData.get('templateChoice') ?? 'builtin:securite_classique').trim();
+  const contactName = String(formData.get('contactName') ?? '').trim();
+  const contactEmail = String(formData.get('contactEmail') ?? '').trim().toLowerCase();
+  const dueOn = String(formData.get('dueOn') ?? '').trim();
+  const message = String(formData.get('message') ?? '').trim() || null;
+
+  if (!supplierId || contactName.length < 2 || !contactEmail.includes('@') || !/^\d{4}-\d{2}-\d{2}$/.test(dueOn)) {
+    return { ok: false, message: 'Fournisseur, contact, e-mail et échéance valides sont requis.' };
+  }
+  const dueErr = supplierRequestError({ dueOn, today: todayParis() });
+  if (dueErr) return { ok: false, message: dueErr };
+
+  const created = await withTenant(appDb().db, ctx.tenantId, async (tx) => {
+    if (!(await getSupplierRef(tx, supplierId))) return null;
+    let templateTitle: string | null = null;
+    let customQuestions: { id: string; section: string; label: string; help?: string }[] = [];
+
+    if (templateChoice.startsWith('builtin:')) {
+      const key = templateChoice.slice('builtin:'.length);
+      const found = BUILTIN_QUESTIONNAIRE_TEMPLATES.find((t) => t.key === key);
+      if (found) {
+        templateTitle = found.title;
+        customQuestions = found.questions.map((q) => ({ id: q.id, section: q.section, label: q.label, help: q.help }));
+      }
+    } else if (templateChoice.startsWith('custom:')) {
+      const id = templateChoice.slice('custom:'.length);
+      const list = await listQuestionnaireTemplates(tx);
+      const found = list.find((t) => t.id === id);
+      if (found) {
+        templateTitle = found.title;
+        customQuestions = found.questions;
+      }
+    }
+
+    const r = await createSupplierRequest(tx, {
+      tenantId: ctx.tenantId,
+      supplierId,
+      contactName,
+      contactEmail,
+      message,
+      templateTitle,
+      customQuestions,
+      dueOn,
+      requestedBy: ctx.userId,
+    });
+    await writeAuditEntry(tx, {
+      tenantId: ctx.tenantId,
+      actorUserId: ctx.userId,
+      action: 'supplier.request_create',
+      objectType: 'supplier_request',
+      objectId: r.id,
+      after: { supplierId, templateTitle: templateTitle ?? 'Standard', dueOn },
+    });
+    return r;
+  });
+
+  if (!created) return { ok: false, message: 'Fournisseur introuvable.' };
+  revalidatePath(`/t/${slug}/questionnaires`);
+  revalidatePath(`/t/${slug}/fournisseurs`);
+  const base = env().BETTER_AUTH_URL.replace(/\/$/, '');
+  return { ok: true, link: `${base}/fournisseur/${created.token}`, expiresOn: created.expiresOn };
 }

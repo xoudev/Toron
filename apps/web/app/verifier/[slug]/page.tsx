@@ -9,7 +9,7 @@ import { HashComparator } from './hash-comparator';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Vérification de document — Toron',
+  title: 'Vérification de document · Toron',
   robots: { index: false },
 };
 

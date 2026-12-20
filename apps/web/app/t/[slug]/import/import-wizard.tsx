@@ -174,7 +174,7 @@ export function ImportWizard({ slug, riskScaleSize }: { slug: string; riskScaleS
               <button className="btn btn-ghost btn-sm" onClick={() => downloadTemplate('asset')}>↓ Modèle actifs</button>
             </div>
           </div>
-          <p className="reassure" style={{ marginTop: 14 }}>Vos années de travail sous Excel ne sont pas perdues — elles deviennent votre socle.</p>
+          <p className="reassure" style={{ marginTop: 14 }}>Vos années de travail sous Excel ne sont pas perdues : elles deviennent votre socle.</p>
         </div>
       ) : null}
 
@@ -196,15 +196,15 @@ export function ImportWizard({ slug, riskScaleSize }: { slug: string; riskScaleS
               <span key={m.field} style={{ display: 'contents' }}>
                 <span style={{ fontSize: 12.5 }}>{m.label}{TARGET_SPECS[target].fields.find((f) => f.field === m.field)?.required ? ' *' : ''}</span>
                 <select value={m.columnIndex ?? ''} onChange={(e) => setCol(m.field, e.target.value === '' ? null : Number(e.target.value))}>
-                  <option value="">— Ignorer —</option>
+                  <option value="">- Ignorer -</option>
                   {table.headers.map((h, i) => <option key={i} value={i}>{h || `Colonne ${i + 1}`}</option>)}
                 </select>
-                <span className={`conf ${m.confidence >= 1 ? 'high' : m.confidence > 0 ? 'mid' : 'none'}`}>{m.confidence > 0 ? `${Math.round(m.confidence * 100)}%` : '—'}</span>
+                <span className={`conf ${m.confidence >= 1 ? 'high' : m.confidence > 0 ? 'mid' : 'none'}`}>{m.confidence > 0 ? `${Math.round(m.confidence * 100)}%` : '-'}</span>
               </span>
             ))}
           </div>
 
-          <p className="drawer-section-label">Aperçu — 5 premières lignes</p>
+          <p className="drawer-section-label">Aperçu : 5 premières lignes</p>
           <div className="ds-table-card"><div className="ds-scroll">
             <table className="ds-table"><thead><tr>{table.headers.map((h, i) => <th key={i}>{h || `Col ${i + 1}`}</th>)}</tr></thead>
               <tbody>{preview.map((row, i) => <tr key={i} style={{ cursor: 'default' }}>{table.headers.map((_, j) => <td key={j} className="ds-muted">{row[j] ?? ''}</td>)}</tr>)}</tbody>
@@ -229,7 +229,7 @@ export function ImportWizard({ slug, riskScaleSize }: { slug: string; riskScaleS
               <p className="drawer-section-label">Résolvons les lignes en écart</p>
               <RejectedList rows={validation.rejected} />
               <p className="reassure">
-                {validation.rejected.length > 1 ? 'Ces lignes seront ignorées' : 'Cette ligne sera ignorée'} à l’import. Corrigez-{validation.rejected.length > 1 ? 'les' : 'la'} dans le fichier source, puis réimportez uniquement {validation.rejected.length > 1 ? 'ces lignes' : 'cette ligne'} pour ne pas créer de doublons — ou corrigez le fichier dès maintenant et déposez-le à nouveau pour tout importer en une fois. Rien n’est perdu en silence.
+                {validation.rejected.length > 1 ? 'Ces lignes seront ignorées' : 'Cette ligne sera ignorée'} à l’import. Corrigez-{validation.rejected.length > 1 ? 'les' : 'la'} dans le fichier source, puis réimportez uniquement {validation.rejected.length > 1 ? 'ces lignes' : 'cette ligne'} pour ne pas créer de doublons : ou corrigez le fichier dès maintenant et déposez-le à nouveau pour tout importer en une fois. Rien n’est perdu en silence.
               </p>
             </>
           ) : (
@@ -247,7 +247,7 @@ export function ImportWizard({ slug, riskScaleSize }: { slug: string; riskScaleS
         <div className="card">
           <div className="wiz-done">
             <div className="big">{result.imported}</div>
-            <h3 style={{ margin: '4px 0' }}>{IMPORTED_LABEL[target][result.imported > 1 ? 1 : 0]} — bienvenue sur votre socle</h3>
+            <h3 style={{ margin: '4px 0' }}>{IMPORTED_LABEL[target][result.imported > 1 ? 1 : 0]} : bienvenue sur votre socle</h3>
             {result.rejected.length > 0 ? (
               <div style={{ textAlign: 'left', marginTop: 14 }}>
                 <p className="ds-muted">

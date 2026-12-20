@@ -140,12 +140,14 @@
 .pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
-  height: 20px;
-  padding: 0 7px;
-  border-radius: 10px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
   font-size: 11px;
-  font-weight: 500;
+  line-height: 1;
+  font-weight: 600;
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text-2);
@@ -157,22 +159,31 @@
   height: 6px;
   border-radius: 50%;
   background: currentColor;
-  opacity: 0.8;
+  opacity: 0.85;
+  flex: none;
 }
 .pill--ok {
   color: var(--ok);
-  border-color: color-mix(in srgb, var(--ok) 35%, var(--border));
+  border-color: color-mix(in srgb, var(--ok) 38%, var(--border));
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
 }
 .pill--warn {
   color: var(--warn);
-  border-color: color-mix(in srgb, var(--warn) 35%, var(--border));
+  border-color: color-mix(in srgb, var(--warn) 38%, var(--border));
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+}
+.pill--info {
+  color: var(--info);
+  border-color: color-mix(in srgb, var(--info) 38%, var(--border));
+  background: color-mix(in srgb, var(--info) 10%, transparent);
 }
 .pill--danger {
   color: var(--danger);
-  border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+  border-color: color-mix(in srgb, var(--danger) 38%, var(--border));
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
 }
 .pill--muted::before {
-  opacity: 0.4;
+  opacity: 0.45;
 }
 
 .scope-grid {
@@ -236,14 +247,67 @@
   padding-right: 10px;
 }
 .perm-cell {
-  display: inline-block;
-  min-width: 54px;
-  padding: 2px 5px;
-  border-radius: var(--radius-s);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 60px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 5px;
   font-family: var(--font-mono);
   font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1;
   letter-spacing: 0.03em;
   text-transform: uppercase;
+  border: 1px solid transparent;
+}
+.perm-cell-btn {
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.14s ease, filter 0.14s ease;
+}
+.perm-cell-btn:hover {
+  border-color: var(--accent);
+  filter: brightness(1.08);
+}
+.perm-cell-btn:active {
+  transform: scale(0.96);
+}
+.perm-col-active {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.perm-role-head {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.perm-role-head-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.perm-role-badge {
+  font-size: 8.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+.perm-role-del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  color: var(--text-3);
+  font-size: 11px;
+  line-height: 1;
+}
+.perm-role-del:hover {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
 }
 .perm--gestion {
   background: color-mix(in srgb, var(--ok) 14%, transparent);
@@ -259,6 +323,7 @@
 }
 .perm--aucun {
   color: var(--text-3);
+  border-color: var(--border);
 }
 .perm-legend {
   display: flex;

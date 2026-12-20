@@ -13,8 +13,8 @@ const CreateTenantSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(2, 'Nom d’organisation trop court — 2 caractères minimum.')
-    .max(120, 'Nom d’organisation trop long — 120 caractères maximum.'),
+    .min(2, 'Nom d’organisation trop court : 2 caractères minimum.')
+    .max(120, 'Nom d’organisation trop long : 120 caractères maximum.'),
   scopeName: z.string().trim().min(2, 'Nommez votre premier périmètre (2 caractères minimum).').max(120),
   scopeKind: z.enum(SCOPE_KINDS, { error: 'Choisissez la nature du périmètre.' }),
 });
@@ -45,7 +45,7 @@ export async function createTenantAction(
   const base = slugifyTenantName(parsed.data.name);
   if (!base) {
     return {
-      erreur: 'Nom d’organisation invalide — utilisez au moins une lettre ou un chiffre.',
+      erreur: 'Nom d’organisation invalide : utilisez au moins une lettre ou un chiffre.',
     };
   }
 
@@ -58,7 +58,7 @@ export async function createTenantAction(
   } catch {
     const correlationId = crypto.randomUUID();
     console.error('[toron] création d’organisation impossible', { correlationId });
-    return { erreur: `Création impossible — réessayez ou choisissez un nom plus distinctif. Référence : ${correlationId}.` };
+    return { erreur: `Création impossible : réessayez ou choisissez un nom plus distinctif. Référence : ${correlationId}.` };
   }
   // redirect lève un signal Next ; il doit rester hors du catch métier.
   redirect(`/t/${slug}`);
@@ -76,7 +76,7 @@ export async function acceptInvitationAction(
   const session = await auth().api.getSession({ headers: await headers() });
   if (!session) redirect('/connexion');
   const invitationId = z.uuid().safeParse(formData.get('invitationId'));
-  if (!invitationId.success) return { erreur: 'Invitation invalide — rechargez la page.' };
+  if (!invitationId.success) return { erreur: 'Invitation invalide : rechargez la page.' };
 
   let slug: string;
   try {
@@ -88,7 +88,7 @@ export async function acceptInvitationAction(
   } catch {
     const correlationId = crypto.randomUUID();
     console.error('[toron] acceptation d’invitation impossible', { correlationId });
-    return { erreur: `Impossible de rejoindre l’organisation — réessayez. Référence : ${correlationId}.` };
+    return { erreur: `Impossible de rejoindre l’organisation : réessayez. Référence : ${correlationId}.` };
   }
   redirect(`/t/${slug}`);
 }

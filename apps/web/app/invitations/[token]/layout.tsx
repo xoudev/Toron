@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 // s'ouvre souvent à côté d'un onglet Toron déjà présent.
 // Le jeton est dans l'URL : la page n'est ni indexée ni transmise en référent.
 export const metadata: Metadata = {
-  title: 'Invitation — Toron',
+  title: 'Invitation · Toron',
   robots: { index: false, follow: false },
   referrer: 'no-referrer',
 };

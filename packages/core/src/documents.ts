@@ -102,16 +102,12 @@ export interface RichDocumentTemplate {
   html: string;
 }
 
-const INK = '#11161c';
-const ACCENT = '#2e4300';
-const MUTED = '#525b66';
-
-const H1 = (t: string): string => `<h1 style="color:${INK}">${t}</h1>`;
-const SUB = (t: string): string => `<p style="color:${MUTED}"><em>${t}</em></p>`;
+const H1 = (t: string): string => `<h1>${t}</h1>`;
+const SUB = (t: string): string => `<p><em>${t}</em></p>`;
 const CALLOUT = (title: string, body: string): string =>
-  `<div style="border-left:3px solid ${ACCENT};background-color:#f4f6ee;padding:10px 14px;border-radius:6px;margin:12px 0"><p style="margin:0"><strong>${title}</strong><br>${body}</p></div>`;
+  `<blockquote><p><strong>${title}</strong><br>${body}</p></blockquote>`;
 const WARN_CALLOUT = (title: string, body: string): string =>
-  `<div style="border-left:3px solid #9a5b13;background-color:#fdf7ec;padding:10px 14px;border-radius:6px;margin:12px 0"><p style="margin:0"><strong>${title}</strong><br>${body}</p></div>`;
+  `<blockquote><p><strong>Point d’attention : ${title}</strong><br>${body}</p></blockquote>`;
 
 const REVISION_TABLE =
   '<h2>Historique des révisions</h2>' +
@@ -154,7 +150,7 @@ export const DOCUMENT_TEMPLATE_CATALOG: readonly RichDocumentTemplate[] = [
   {
     key: 'politique_qualite',
     title: 'Politique Qualité (ISO 9001)',
-    defaultTitle: 'Politique Qualité — Engagement de la direction',
+    defaultTitle: 'Politique Qualité : Engagement de la direction',
     docType: 'politique',
     category: 'qms',
     normRef: 'ISO 9001 §5.2',
@@ -181,7 +177,7 @@ export const DOCUMENT_TEMPLATE_CATALOG: readonly RichDocumentTemplate[] = [
   {
     key: 'manuel_qualite',
     title: 'Manuel Qualité / SMQ',
-    defaultTitle: 'Manuel Qualité — Système de Management de la Qualité (SMQ)',
+    defaultTitle: 'Manuel Qualité : Système de Management de la Qualité (SMQ)',
     docType: 'politique',
     category: 'qms',
     normRef: 'ISO 9001 §4.3 · §4.4',
@@ -207,7 +203,7 @@ export const DOCUMENT_TEMPLATE_CATALOG: readonly RichDocumentTemplate[] = [
   {
     key: 'fiche_processus',
     title: 'Fiche d’identité processus (SIPOC)',
-    defaultTitle: 'Fiche d’identité processus — [Nom du processus]',
+    defaultTitle: 'Fiche d’identité processus : [Nom du processus]',
     docType: 'fiche_processus',
     category: 'qms',
     normRef: 'ISO 9001 §4.4',
@@ -230,7 +226,7 @@ export const DOCUMENT_TEMPLATE_CATALOG: readonly RichDocumentTemplate[] = [
   {
     key: 'procedure',
     title: 'Procédure opérationnelle normalisée',
-    defaultTitle: 'Procédure — [Intitulé de la procédure]',
+    defaultTitle: 'Procédure : [Intitulé de la procédure]',
     docType: 'procedure',
     category: 'qms',
     normRef: 'ISO 9001 §7.5 · ISO 27001',
@@ -251,7 +247,7 @@ export const DOCUMENT_TEMPLATE_CATALOG: readonly RichDocumentTemplate[] = [
   {
     key: 'mode_operatoire',
     title: 'Mode opératoire / Instruction terrain',
-    defaultTitle: 'Mode opératoire — [Tâche opérationnelle]',
+    defaultTitle: 'Mode opératoire : [Tâche opérationnelle]',
     docType: 'procedure',
     category: 'qms',
     normRef: 'ISO 9001 §8.5.1',
@@ -497,7 +493,7 @@ export function buildProcessDocumentHtml(proc: ProcessDocumentSource, tenantName
     : '<p>Aucune interaction déclarée.</p>';
 
   return (
-    H1(`Fiche processus — ${escapeHtml(proc.name)}`) +
+    H1(`Fiche processus : ${escapeHtml(proc.name)}`) +
     SUB(`${escapeHtml(tenantName)} · Famille : ${escapeHtml(famLabel)} · Pilote : ${escapeHtml(proc.pilotName ?? 'Non désigné')} · ${escapeHtml(proc.version)} (${escapeHtml(wfLabel)})`) +
     CALLOUT(
       'Cartouche processus (ISO 9001 §4.4)',
@@ -684,11 +680,16 @@ export const DOCUMENT_ACCENT_PRESETS: readonly { label: string; hex: string }[] 
 export function normalizeDocumentStyle(
   raw: unknown,
   tenantBrandColor?: string | null,
+  orgDefaultStyle?: unknown,
 ): DocumentStyleConfig {
-  const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const validHex = (v: unknown): string | null =>
     typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v.trim()) ? v.trim() : null;
-  const fallbackAccent = validHex(tenantBrandColor) ?? DEFAULT_DOCUMENT_STYLE.accentColor;
+  const org = orgDefaultStyle && typeof orgDefaultStyle === 'object' ? (orgDefaultStyle as Record<string, unknown>) : {};
+  const doc = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  // Le style de l'organisation constitue la base uniforme ; seules les clés explicitement
+  // définies sur le document le surchargent.
+  const src: Record<string, unknown> = { ...org, ...doc };
+  const fallbackAccent = validHex(org.accentColor) ?? validHex(tenantBrandColor) ?? DEFAULT_DOCUMENT_STYLE.accentColor;
 
   const layout = (['classique', 'moderne', 'minimal', 'officiel'] as const).includes(src.layout as DocumentLayoutPreset)
     ? (src.layout as DocumentLayoutPreset)

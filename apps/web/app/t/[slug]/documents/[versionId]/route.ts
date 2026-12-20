@@ -30,7 +30,7 @@ export async function GET(
     return { status: 200 as const, found };
   });
   if (result.status === 403) {
-    return new Response('Accès refusé — document classifié', { status: 403 });
+    return new Response('Accès refusé : document classifié', { status: 403 });
   }
   if (result.status === 404) {
     return new Response('Version introuvable ou sans contenu', { status: 404 });

@@ -43,12 +43,12 @@ export function HashComparator({ expectedSha256 }: { expectedSha256: string }) {
       {busy ? <p style={{ marginTop: 8, fontSize: 12 }}>Calcul de l’empreinte…</p> : null}
       {result === 'match' ? (
         <div className="verify-result verify-result--match" role="status">
-          ✓ Le fichier correspond exactement au document scellé — intégrité confirmée.
+          ✓ Le fichier correspond exactement au document scellé : intégrité confirmée.
         </div>
       ) : null}
       {result === 'mismatch' ? (
         <div className="verify-result verify-result--mismatch" role="status">
-          ✗ Empreinte différente — ce fichier n’est pas le document scellé (ou a été modifié).
+          ✗ Empreinte différente : ce fichier n’est pas le document scellé (ou a été modifié).
         </div>
       ) : null}
       {computed && result === 'mismatch' ? (

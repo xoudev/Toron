@@ -25,7 +25,7 @@ export type { ActionResult };
 const authorizeTrainingManager = (slug: string) => authorizeRole(
   slug,
   canManageTraining,
-  'Votre rôle est en lecture seule — demandez au RSSI ou au responsable qualité d’enregistrer cette session.',
+  'Votre rôle est en lecture seule : demandez au RSSI ou au responsable qualité d’enregistrer cette session.',
 );
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -46,9 +46,9 @@ const SessionSchema = z.object({
   attendeeIds: z.array(z.uuid()).max(200).transform((ids) => [...new Set(ids)]),
 });
 
-const INVALID = 'Session incomplète — intitulé (2 caractères au moins), type et date sont requis ; durée de 5 à 2 880 minutes, effectifs positifs.';
-const MEMBERS = 'Un des membres cochés ne fait plus partie de l’organisation — rechargez la page.';
-const GONE = 'Cette session n’existe plus — rechargez la page.';
+const INVALID = 'Session incomplète : intitulé (2 caractères au moins), type et date sont requis ; durée de 5 à 2 880 minutes, effectifs positifs.';
+const MEMBERS = 'Un des membres cochés ne fait plus partie de l’organisation : rechargez la page.';
+const GONE = 'Cette session n’existe plus : rechargez la page.';
 
 /** Membres présents admis : les membres actuels, et ceux déjà enregistrés qui ont quitté l'organisation depuis. */
 async function attendeesAllowed(tx: TenantTx, ids: readonly string[], recorded: readonly string[] = []): Promise<boolean> {
@@ -94,7 +94,7 @@ export async function createTrainingSessionAction(slug: string, input: unknown):
     revalidatePath(`/t/${slug}/sensibilisation`);
     return { ok: true, data: { sessionId: res.id } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'L’enregistrement de la session a échoué — vérifiez la feuille d’émargement choisie, puis réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'L’enregistrement de la session a échoué : vérifiez la feuille d’émargement choisie, puis réessayez.')) };
   }
 }
 
@@ -134,7 +134,7 @@ export async function updateTrainingSessionAction(slug: string, input: unknown):
     revalidatePath(`/t/${slug}/sensibilisation`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour de la session a échoué — vérifiez la feuille d’émargement choisie, puis réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour de la session a échoué : vérifiez la feuille d’émargement choisie, puis réessayez.')) };
   }
 }
 
@@ -145,7 +145,7 @@ export async function deleteTrainingSessionAction(slug: string, input: unknown):
   const auth = await authorizeTrainingManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = SessionRef.safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Suppression invalide — rechargez la page.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Suppression invalide : rechargez la page.') };
   const { sessionId } = parsed.data;
   try {
     const res = await withTenant(appDb().db, auth.tenantId, async (tx) => {
@@ -168,7 +168,7 @@ export async function deleteTrainingSessionAction(slug: string, input: unknown):
     revalidatePath(`/t/${slug}/sensibilisation`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression de la session a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression de la session a échoué : réessayez.')) };
   }
 }
 
@@ -179,7 +179,7 @@ export async function attachTrainingSheetAction(slug: string, input: unknown): P
   const auth = await authorizeTrainingManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = SheetSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Feuille d’émargement invalide — rechargez la page.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Feuille d’émargement invalide : rechargez la page.') };
   const { sessionId, evidenceId } = parsed.data;
   try {
     const res = await withTenant(appDb().db, auth.tenantId, async (tx) => {
@@ -205,6 +205,6 @@ export async function attachTrainingSheetAction(slug: string, input: unknown): P
     revalidatePath(`/t/${slug}/sensibilisation`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_RATTACHEMENT', 'Le rattachement de la feuille d’émargement a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_RATTACHEMENT', 'Le rattachement de la feuille d’émargement a échoué : réessayez.')) };
   }
 }

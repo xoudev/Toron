@@ -10,16 +10,16 @@ import { authClient } from '@/lib/auth-client';
 const DEMANDE = '/mot-de-passe/oublie';
 
 const LIEN_INCOMPLET =
-  'Lien incomplet — ouvrez le lien exactement tel qu’il figure dans l’e-mail (partie après «\u202f#\u202f» comprise), ou demandez un nouveau lien.';
+  'Lien incomplet : ouvrez le lien exactement tel qu’il figure dans l’e-mail (partie après «\u202f#\u202f» comprise), ou demandez un nouveau lien.';
 const LIEN_PERIME =
   'Ce lien n’est plus valable : il a expiré (30 minutes), a déjà servi, ou une demande plus récente l’a remplacé. Demandez un nouveau lien.';
 const SUCCES =
   'Mot de passe modifié. Toutes vos sessions ont été fermées. Connectez-vous avec votre nouveau mot de passe ; si la double authentification est activée, votre code vous sera demandé.';
 
 const POLITIQUE: Record<PasswordPolicyCode, string> = {
-  TROP_COURT: `Mot de passe trop court — ${PASSWORD_MIN_LENGTH} caractères minimum. Le lien reste valable.`,
-  TROP_LONG: `Mot de passe trop long — ${PASSWORD_MAX_LENGTH} caractères maximum.`,
-  DIFFERENTS: 'Les deux saisies diffèrent — retapez le mot de passe à l’identique dans les deux champs.',
+  TROP_COURT: `Mot de passe trop court : ${PASSWORD_MIN_LENGTH} caractères minimum. Le lien reste valable.`,
+  TROP_LONG: `Mot de passe trop long : ${PASSWORD_MAX_LENGTH} caractères maximum.`,
+  DIFFERENTS: 'Les deux saisies diffèrent : retapez le mot de passe à l’identique dans les deux champs.',
 };
 
 /** Message d'échec selon la cause renvoyée par Better Auth. */
@@ -27,11 +27,11 @@ function messageEchec(error: { code?: string; status: number }): string {
   if (error.code === 'PASSWORD_TOO_SHORT') return POLITIQUE.TROP_COURT;
   if (error.code === 'PASSWORD_TOO_LONG') return POLITIQUE.TROP_LONG;
   if (error.status === 429) {
-    return 'Trop de tentatives depuis votre connexion — patientez quelques minutes puis réessayez ; votre lien reste valable jusqu’à son expiration.';
+    return 'Trop de tentatives depuis votre connexion : patientez quelques minutes puis réessayez ; votre lien reste valable jusqu’à son expiration.';
   }
   // Le jeton peut avoir été consommé avant l'échec, ou la réponse perdue
   // après l'enregistrement : rien n'est promis sur le lien.
-  return 'Enregistrement impossible pour le moment — vérifiez votre connexion puis réessayez ; si le lien est alors refusé, demandez-en un nouveau.';
+  return 'Enregistrement impossible pour le moment : vérifiez votre connexion puis réessayez ; si le lien est alors refusé, demandez-en un nouveau.';
 }
 
 type Etape = 'lecture' | 'saisie' | 'incomplet' | 'perime' | 'termine';

@@ -28,6 +28,7 @@ import { z } from 'zod';
 
 import { authorizeManager, isActionError, logFailure, type ActionResult } from '@/lib/action-guard';
 import { appDb } from '@/lib/db';
+import { sealExportNow } from '@/lib/seal-export-now';
 
 export type { ActionResult };
 
@@ -38,7 +39,7 @@ export async function createStudyAction(slug: string, input: unknown): Promise<A
   const auth = await authorizeManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ title: z.string().trim().min(2).max(200), scopeId: z.uuid().optional().nullable() }).safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Étude invalide — un intitulé est requis.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Étude invalide : un intitulé est requis.') };
   try {
     const id = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const sid = await createStudy(tx, { tenantId: auth.tenantId, title: parsed.data.title, scopeId: parsed.data.scopeId ?? null });
@@ -48,7 +49,7 @@ export async function createStudyAction(slug: string, input: unknown): Promise<A
     revalidatePath(`/t/${slug}/ebios`);
     return { ok: true, data: { id } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création de l’étude a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création de l’étude a échoué : réessayez.')) };
   }
 }
 
@@ -143,7 +144,7 @@ export async function addScenarioAction(slug: string, input: unknown): Promise<A
     gravity: z.number().int().min(1).max(6).optional().nullable(),
     notes: z.string().trim().max(2000).optional().nullable(),
   }).safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Scénario invalide — source et objectif requis.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Scénario invalide : source et objectif requis.') };
   try {
     const id = await withTenant(appDb().db, auth.tenantId, (tx) => addScenario(tx, {
       tenantId: auth.tenantId,
@@ -204,14 +205,14 @@ export async function addActionAction(slug: string, input: unknown): Promise<Act
   const parsed = z
     .object({ scenarioId: z.uuid(), phase: Phase, label: z.string().trim().min(2).max(300), mitreId: z.string().trim().max(20).optional().nullable(), mitreName: z.string().trim().max(80).optional().nullable() })
     .safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Étape invalide — décrivez ce que fait l’attaquant (2 caractères au moins).') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Étape invalide : décrivez ce que fait l’attaquant (2 caractères au moins).') };
   const d = parsed.data;
   try {
     await withTenant(appDb().db, auth.tenantId, (tx) => addAction(tx, { tenantId: auth.tenantId, scenarioId: d.scenarioId, phase: d.phase, label: d.label, mitreId: d.mitreId ?? null, mitreName: d.mitreName ?? null }));
     revalidatePath(`/t/${slug}/ebios`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_ACTION', 'L’ajout de l’étape a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_ACTION', 'L’ajout de l’étape a échoué : réessayez.')) };
   }
 }
 
@@ -249,7 +250,7 @@ export async function generateRiskAction(slug: string, input: unknown): Promise<
   const auth = await authorizeManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ scenarioId: z.uuid(), scopeId: z.uuid(), gravity: z.number().int().min(1).max(6) }).safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Génération invalide — choisissez la gravité ; l’étude doit être rattachée à un périmètre.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Génération invalide : choisissez la gravité ; l’étude doit être rattachée à un périmètre.') };
   try {
     await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const riskId = await generateRiskFromScenario(tx, { tenantId: auth.tenantId, scenarioId: parsed.data.scenarioId, scopeId: parsed.data.scopeId, gravity: parsed.data.gravity, ratedBy: auth.userId });
@@ -259,7 +260,7 @@ export async function generateRiskAction(slug: string, input: unknown): Promise<
     revalidatePath(`/t/${slug}/risques`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_GENERATION', 'La génération du risque a échoué — le scénario doit être coté.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_GENERATION', 'La génération du risque a échoué : le scénario doit être coté.')) };
   }
 }
 
@@ -288,13 +289,14 @@ export async function requestEbiosExportAction(slug: string, input: unknown): Pr
   try {
     const exportId = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const id = await createExport(tx, { tenantId: auth.tenantId, type: 'ebios', objectRef: parsed.data.studyId, requestedBy: auth.userId });
+      await sealExportNow(tx, { exportId: id, type: 'ebios', objectRef: parsed.data.studyId });
       await writeAuditEntry(tx, { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'export.request', objectType: 'export', objectId: id, after: { type: 'ebios', studyId: parsed.data.studyId }, ip: auth.ip, userAgent: auth.userAgent });
       return id;
     });
     revalidatePath(`/t/${slug}/ebios`);
     return { ok: true, data: { exportId } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_EXPORT', 'La demande de livrable a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_EXPORT', 'La demande de livrable a échoué : réessayez.')) };
   }
 }
 

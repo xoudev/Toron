@@ -133,7 +133,7 @@ export async function runConnectorNowAction(
       const validDate = new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10);
       evidenceId = await createEvidence(tx, {
         tenantId: ctx.tenantId,
-        title: `Collecte auto — ${raw.name} (${today})`,
+        title: `Collecte auto : ${raw.name} (${today})`,
         type: 'export',
         fileName: `connector-${raw.kind}-${today}.json`,
         content: buf,

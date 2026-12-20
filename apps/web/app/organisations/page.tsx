@@ -16,7 +16,7 @@ import { CreateTenantForm } from './create-tenant-form';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Vos organisations — Toron' };
+export const metadata: Metadata = { title: 'Vos organisations · Toron' };
 
 export default async function OrganisationsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await auth().api.getSession({ headers: await headers() });

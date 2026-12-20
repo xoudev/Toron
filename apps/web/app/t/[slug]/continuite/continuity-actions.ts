@@ -37,15 +37,15 @@ export type { ActionResult };
 const authorizeContinuityManager = (slug: string) => authorizeRole(
   slug,
   canManageContinuity,
-  'Votre rôle est en lecture seule — demandez au RSSI ou au responsable de l’activité d’effectuer cette saisie.',
+  'Votre rôle est en lecture seule : demandez au RSSI ou au responsable de l’activité d’effectuer cette saisie.',
 );
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const optionalText = (max: number) => z.string().trim().max(max).nullable().transform((v) => v || null);
 const ids = z.array(z.uuid()).max(100).transform((list) => [...new Set(list)]);
-const GONE_ACTIVITY = 'Cette activité n’existe plus — rechargez la page.';
-const GONE_EXERCISE = 'Cet exercice n’existe plus — rechargez la page.';
-const NOT_MEMBER = 'La personne choisie ne fait plus partie de l’organisation — choisissez-en une autre.';
+const GONE_ACTIVITY = 'Cette activité n’existe plus : rechargez la page.';
+const GONE_EXERCISE = 'Cet exercice n’existe plus : rechargez la page.';
+const NOT_MEMBER = 'La personne choisie ne fait plus partie de l’organisation : choisissez-en une autre.';
 
 const revalidate = (slug: string) => revalidatePath(`/t/${slug}/continuite`);
 
@@ -65,7 +65,7 @@ const ActivitySchema = z.object({
   supplierIds: ids,
 });
 
-const ACTIVITY_INVALID = 'Activité incomplète — nom, criticité, DMIA et PDMA (en heures) et date du bilan sont requis.';
+const ACTIVITY_INVALID = 'Activité incomplète : nom, criticité, DMIA et PDMA (en heures) et date du bilan sont requis.';
 
 function activityRuleError(d: { rtoHours: number; rpoHours: number; assessedOn: string }): string | null {
   if (d.assessedOn > todayParis()) return 'La date du bilan d’impact ne peut pas être dans le futur.';
@@ -96,7 +96,7 @@ export async function createContinuityActivityAction(slug: string, input: unknow
     revalidate(slug);
     return { ok: true, data: { activityId: res.id } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'L’enregistrement de l’activité a échoué — vérifiez le processus, le plan et les dépendances choisis, puis réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'L’enregistrement de l’activité a échoué : vérifiez le processus, le plan et les dépendances choisis, puis réessayez.')) };
   }
 }
 
@@ -130,7 +130,7 @@ export async function updateContinuityActivityAction(slug: string, input: unknow
     revalidate(slug);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour de l’activité a échoué — vérifiez le processus, le plan et les dépendances choisis, puis réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour de l’activité a échoué : vérifiez le processus, le plan et les dépendances choisis, puis réessayez.')) };
   }
 }
 
@@ -140,7 +140,7 @@ export async function deleteContinuityActivityAction(slug: string, input: unknow
   const auth = await authorizeContinuityManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = RefSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Suppression invalide — rechargez la page.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Suppression invalide : rechargez la page.') };
   try {
     const res = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ref = await getContinuityActivityRef(tx, parsed.data.id);
@@ -156,7 +156,7 @@ export async function deleteContinuityActivityAction(slug: string, input: unknow
     revalidate(slug);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression de l’activité a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression de l’activité a échoué : réessayez.')) };
   }
 }
 
@@ -174,7 +174,7 @@ const ExerciseSchema = z.object({
   activityIds: ids,
 });
 
-const EXERCISE_INVALID = 'Exercice incomplet — intitulé, type, date et statut sont requis.';
+const EXERCISE_INVALID = 'Exercice incomplet : intitulé, type, date et statut sont requis.';
 
 export async function createContinuityExerciseAction(slug: string, input: unknown): Promise<ActionResult<{ exerciseId: string }>> {
   const auth = await authorizeContinuityManager(slug);
@@ -200,7 +200,7 @@ export async function createContinuityExerciseAction(slug: string, input: unknow
     revalidate(slug);
     return { ok: true, data: { exerciseId: res.id } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'L’enregistrement de l’exercice a échoué — vérifiez les activités et le rapport choisis, puis réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'L’enregistrement de l’exercice a échoué : vérifiez les activités et le rapport choisis, puis réessayez.')) };
   }
 }
 
@@ -234,7 +234,7 @@ export async function updateContinuityExerciseAction(slug: string, input: unknow
     revalidate(slug);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour de l’exercice a échoué — vérifiez les activités et le rapport choisis, puis réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour de l’exercice a échoué : vérifiez les activités et le rapport choisis, puis réessayez.')) };
   }
 }
 
@@ -242,7 +242,7 @@ export async function deleteContinuityExerciseAction(slug: string, input: unknow
   const auth = await authorizeContinuityManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = RefSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Suppression invalide — rechargez la page.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Suppression invalide : rechargez la page.') };
   try {
     const res = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ref = await getContinuityExerciseRef(tx, parsed.data.id);
@@ -258,7 +258,7 @@ export async function deleteContinuityExerciseAction(slug: string, input: unknow
     revalidate(slug);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression de l’exercice a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression de l’exercice a échoué : réessayez.')) };
   }
 }
 
@@ -269,7 +269,7 @@ export async function attachExerciseReportAction(slug: string, input: unknown): 
   const auth = await authorizeContinuityManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = ReportSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Rapport invalide — rechargez la page.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Rapport invalide : rechargez la page.') };
   const { exerciseId, evidenceId } = parsed.data;
   try {
     const res = await withTenant(appDb().db, auth.tenantId, async (tx) => {
@@ -288,7 +288,7 @@ export async function attachExerciseReportAction(slug: string, input: unknown): 
     revalidate(slug);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_RATTACHEMENT', 'Le rattachement du rapport a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_RATTACHEMENT', 'Le rattachement du rapport a échoué : réessayez.')) };
   }
 }
 
@@ -305,9 +305,9 @@ export async function planExerciseActionAction(slug: string, input: unknown): Pr
   const auth = await authorizeContinuityManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = CorrectiveSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Action invalide — un intitulé (3 caractères au moins) et une échéance sont requis.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Action invalide : un intitulé (3 caractères au moins) et une échéance sont requis.') };
   const d = parsed.data;
-  if (d.dueDate < todayParis()) return { ok: false, error: appError('ECHEANCE_PASSEE', 'L’échéance est déjà passée — choisissez une date à venir.') };
+  if (d.dueDate < todayParis()) return { ok: false, error: appError('ECHEANCE_PASSEE', 'L’échéance est déjà passée : choisissez une date à venir.') };
   try {
     const res = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ref = await getContinuityExerciseRef(tx, d.exerciseId);
@@ -333,6 +333,6 @@ export async function planExerciseActionAction(slug: string, input: unknown): Pr
     revalidatePath(`/t/${slug}/plan-action`);
     return { ok: true, data: { actionId: res.id } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'L’ouverture de l’action a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'L’ouverture de l’action a échoué : réessayez.')) };
   }
 }

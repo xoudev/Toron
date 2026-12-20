@@ -3,6 +3,7 @@
 import {
   ATTESTATION_KINDS,
   ATTESTATION_KIND_LABEL,
+  BUILTIN_QUESTIONNAIRE_TEMPLATES,
   SUPPLIER_ANSWERS,
   SUPPLIER_ANSWER_LABEL,
   SUPPLIER_QUESTIONS,
@@ -19,8 +20,8 @@ import {
   type SupplierAnswers,
   type SupplierRating,
 } from '@toron/core';
-import type { SupplierDetail, SupplierRequestRow, SupplierSummary, TenantMember } from '@toron/db';
-import { Drawer } from '@toron/ui';
+import type { QuestionnaireTemplateRow, SupplierDetail, SupplierRequestRow, SupplierSummary, TenantMember } from '@toron/db';
+import { Dialog, Drawer } from '@toron/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 
@@ -48,7 +49,7 @@ const CONTRACT_LABEL: Record<string, string> = { a_faire: 'À faire', en_cours: 
 const ACTION_STATUS_LABEL: Record<string, string> = { planifie: 'Planifiée', en_cours: 'En cours', verification: 'Vérification', termine: 'Terminée' };
 
 function fmt(d: string | null): string {
-  if (!d) return '—';
+  if (!d) return '-';
   const [y, m, day] = d.slice(0, 10).split('-');
   return `${day}/${m}/${y}`;
 }
@@ -63,7 +64,7 @@ function RatingChip({ rating, score }: { rating: SupplierRating; score: number }
 }
 
 function AttestationCell({ s, today }: { s: SupplierSummary; today: string }) {
-  if (s.attestationCount === 0) return <span className="ds-muted">—</span>;
+  if (s.attestationCount === 0) return <span className="ds-muted">-</span>;
   const state = attestationFreshness(s.nextAttestationExpiry, today);
   const text = state === 'expiree' ? 'Expirée' : state === 'bientot' ? `Expire le ${fmt(s.nextAttestationExpiry)}` : `${s.attestationCount} à jour`;
   return <span className={`fresh-tag fresh--${state}`}>{text}</span>;
@@ -76,7 +77,7 @@ function AssessmentCell({ s, today }: { s: SupplierSummary; today: string }) {
     : s.openRequestDueOn ? <span className="sup-request">Questionnaire envoyé</span> : null;
   if (state === 'jamais') {
     if (request) return request;
-    return s.tier === 't1' ? <span className="sup-rating sup-rating--sous_reserve">Jamais évalué</span> : <span className="ds-muted">—</span>;
+    return s.tier === 't1' ? <span className="sup-rating sup-rating--sous_reserve">Jamais évalué</span> : <span className="ds-muted">-</span>;
   }
   return (
     <>
@@ -86,8 +87,9 @@ function AssessmentCell({ s, today }: { s: SupplierSummary; today: string }) {
   );
 }
 
-export function SupplierBoard({ slug, canManage, suppliers, members, today }: { slug: string; canManage: boolean; suppliers: SupplierSummary[]; members: TenantMember[]; today: string }) {
+export function SupplierBoard({ slug, canManage, suppliers, members, customTemplates = [], today }: { slug: string; canManage: boolean; suppliers: SupplierSummary[]; members: TenantMember[]; customTemplates?: QuestionnaireTemplateRow[]; today: string }) {
   const [creating, setCreating] = useState(false);
+  const [sendingFor, setSendingFor] = useState<SupplierSummary | null>(null);
   const [openId, setOpenId] = useOpenItem(suppliers.map((x) => x.id));
   const editing = suppliers.find((x) => x.id === openId) ?? null;
   const setEditing = (s: SupplierSummary | null) => setOpenId(s?.id ?? null);
@@ -97,6 +99,9 @@ export function SupplierBoard({ slug, canManage, suppliers, members, today }: { 
       <div className="ds-toolbar">
         <span className="drawer-section-label" style={{ margin: 0 }}>Registre · {suppliers.length}</span>
         <span className="spacer" />
+        <a className="btn btn-ghost btn-sm" href={`/t/${slug}/questionnaires`}>
+          Modèles &amp; suivis questionnaires
+        </a>
         {canManage ? <button className="btn btn-primary btn-sm" onClick={() => setCreating(true)}>+ Nouveau fournisseur</button> : null}
       </div>
 
@@ -104,12 +109,13 @@ export function SupplierBoard({ slug, canManage, suppliers, members, today }: { 
         <div className="empty-state"><h2>Aucun fournisseur</h2><p>Recensez vos tiers pour piloter l’effet cascade sur votre conformité.</p></div>
       ) : (
         <div className="ds-table-card"><div className="ds-scroll">
-          <table className="ds-table" style={{ minWidth: 940 }}>
+          <table className="ds-table" style={{ minWidth: 1020 }}>
             <thead><tr>
-              <th style={{ width: 72 }}>ID</th><th style={{ minWidth: 190 }}>Fournisseur</th><th style={{ width: 92 }}>Niveau</th>
-              <th style={{ minWidth: 165 }}>Données confiées</th><th style={{ width: 90 }}>Contrat</th>
+              <th style={{ width: 72 }}>ID</th><th style={{ minWidth: 180 }}>Fournisseur</th><th style={{ width: 92 }}>Niveau</th>
+              <th style={{ minWidth: 155 }}>Données confiées</th><th style={{ width: 90 }}>Contrat</th>
               <th style={{ width: 145 }}>Évaluation</th><th style={{ width: 112 }}>Attestations</th>
               <th style={{ width: 132 }}>Propriétaire</th><th style={{ width: 92 }}>Revue</th>
+              {canManage ? <th style={{ width: 142, textAlign: 'right' }}>Questionnaire</th> : null}
             </tr></thead>
             <tbody>
               {suppliers.map((s) => (
@@ -117,12 +123,24 @@ export function SupplierBoard({ slug, canManage, suppliers, members, today }: { 
                   <td className="ds-id">{refCode('FRN', s.id)}</td>
                   <td><div className="ds-primary">{s.name}{s.services ? <small>{s.services}</small> : null}</div></td>
                   <td><span className={`ds-chip${s.tier === 't1' ? ' accent' : ''}`}>{TIER_LABEL[s.tier]}</span></td>
-                  <td className="ds-refchips">{s.dataCategories.length ? s.dataCategories.map((c, i) => <span className="ds-refchip" key={i}><span className="dot" />{c}</span>) : <span className="ds-muted">—</span>}</td>
+                  <td className="ds-refchips">{s.dataCategories.length ? s.dataCategories.map((c, i) => <span className="ds-refchip" key={i}><span className="dot" />{c}</span>) : <span className="ds-muted">-</span>}</td>
                   <td><span className={`nc-status ncs--${s.contractStatus === 'conforme' ? 'efficace' : s.contractStatus === 'en_cours' ? 'en_traitement' : 'ouverte'}`}>{CONTRACT_LABEL[s.contractStatus]}</span></td>
                   <td><AssessmentCell s={s} today={today} /></td>
                   <td><AttestationCell s={s} today={today} /></td>
-                  <td><div className="ds-owner"><span className="ds-avatar">{initials(s.ownerName)}</span><span>{s.ownerName ?? '—'}</span></div></td>
+                  <td><div className="ds-owner"><span className="ds-avatar">{initials(s.ownerName)}</span><span>{s.ownerName ?? '-'}</span></div></td>
                   <td className="ds-mono">{fmt(s.nextReview)}</td>
+                  {canManage ? (
+                    <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setSendingFor(s)}
+                        title="Générer un lien public de questionnaire pour ce fournisseur"
+                      >
+                        Envoyer lien
+                      </button>
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>
@@ -132,7 +150,153 @@ export function SupplierBoard({ slug, canManage, suppliers, members, today }: { 
 
       {creating ? <SupplierDrawer slug={slug} members={members} supplier={null} canManage={canManage} today={today} onClose={() => setCreating(false)} /> : null}
       {editing ? <SupplierDrawer key={editing.id} slug={slug} members={members} supplier={editing} canManage={canManage} today={today} onClose={() => setEditing(null)} /> : null}
+      {sendingFor ? (
+        <QuickVendorQuestionnaireDialog
+          slug={slug}
+          supplier={sendingFor}
+          customTemplates={customTemplates}
+          today={today}
+          onClose={() => setSendingFor(null)}
+        />
+      ) : null}
     </>
+  );
+}
+
+function QuickVendorQuestionnaireDialog({
+  slug,
+  supplier,
+  customTemplates,
+  today,
+  onClose,
+}: {
+  slug: string;
+  supplier: SupplierSummary;
+  customTemplates: QuestionnaireTemplateRow[];
+  today: string;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const [templateChoice, setTemplateChoice] = useState<string>('builtin:securite_classique');
+  const [contactName, setContactName] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [dueOn, setDueOn] = useState(addDaysIso(today, 21));
+  const [message, setMessage] = useState('');
+  const [linkResult, setLinkResult] = useState<{ link: string; expiresOn: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    let templateTitle: string | null = null;
+    let customQuestions: { id: string; section: string; label: string; help?: string }[] = [];
+
+    if (templateChoice.startsWith('builtin:')) {
+      const key = templateChoice.slice('builtin:'.length);
+      const found = BUILTIN_QUESTIONNAIRE_TEMPLATES.find((t) => t.key === key);
+      if (found) {
+        templateTitle = found.title;
+        customQuestions = found.questions.map((q) => ({ id: q.id, section: q.section, label: q.label, help: q.help }));
+      }
+    } else if (templateChoice.startsWith('custom:')) {
+      const id = templateChoice.slice('custom:'.length);
+      const found = customTemplates.find((t) => t.id === id);
+      if (found) {
+        templateTitle = found.title;
+        customQuestions = found.questions;
+      }
+    }
+
+    start(async () => {
+      const res = await createSupplierRequestAction(slug, {
+        supplierId: supplier.id,
+        contactName,
+        contactEmail,
+        dueOn,
+        message: message.trim() || null,
+        templateTitle,
+        customQuestions,
+      });
+      if (res.ok) {
+        setLinkResult(res.data);
+        router.refresh();
+      } else {
+        setError(res.error.message);
+      }
+    });
+  }
+
+  return (
+    <Dialog title={`Envoyer un questionnaire à ${supplier.name}`} onClose={onClose}>
+      {linkResult ? (
+        <div style={{ display: 'grid', gap: 14 }}>
+          <div className="invite-link" role="status">
+            <p><b>Lien public prêt</b> (valide jusqu’au {fmt(linkResult.expiresOn)}). Transmettez-le au fournisseur : aucun compte n’est requis pour y répondre.</p>
+            <div className="invite-link-row">
+              <input value={linkResult.link} readOnly onFocus={(e) => e.currentTarget.select()} aria-label="Lien public fournisseur" />
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={async () => setCopied(await copyToClipboard(linkResult.link))}
+              >
+                {copied ? 'Copié' : 'Copier'}
+              </button>
+            </div>
+          </div>
+          <div className="dialog-actions">
+            <button type="button" className="btn btn-primary btn-sm" onClick={onClose}>Terminer</button>
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={submit} style={{ display: 'grid', gap: 12 }}>
+          <label className="field">
+            Modèle de questionnaire
+            <select value={templateChoice} onChange={(e) => setTemplateChoice(e.target.value)}>
+              <option value="standard">Grille standard Toron (8 critères essentiels)</option>
+              <optgroup label="Modèles intégrés prêts à l’emploi">
+                {BUILTIN_QUESTIONNAIRE_TEMPLATES.map((t) => (
+                  <option key={t.key} value={`builtin:${t.key}`}>{t.title} ({t.questions.length} q.)</option>
+                ))}
+              </optgroup>
+              {customTemplates.length > 0 ? (
+                <optgroup label="Vos modèles personnalisés">
+                  {customTemplates.map((t) => (
+                    <option key={t.id} value={`custom:${t.id}`}>{t.title} ({t.questions.length} q.)</option>
+                  ))}
+                </optgroup>
+              ) : null}
+            </select>
+          </label>
+          <div className="settings-grid">
+            <label className="field">
+              Nom du contact fournisseur *
+              <input required value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder="Ex. Claire Martin" />
+            </label>
+            <label className="field">
+              E-mail du contact *
+              <input type="email" required value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="securite@fournisseur.fr" />
+            </label>
+          </div>
+          <label className="field">
+            Échéance de réponse *
+            <input type="date" required value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
+          </label>
+          <label className="field">
+            Message d’accompagnement (facultatif)
+            <textarea rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Ex. Dans le cadre de notre revue annuelle ISO 27001..." />
+          </label>
+          {error ? <p className="form-error" role="alert">{error}</p> : null}
+          <div className="dialog-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Annuler</button>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={pending}>
+              {pending ? 'Génération…' : 'Générer le lien public'}
+            </button>
+          </div>
+        </form>
+      )}
+    </Dialog>
   );
 }
 
@@ -222,7 +386,7 @@ function SupplierForm({ slug, members, supplier, canManage, onClose }: { slug: s
       <div className="risk-form-grid">
         <label className="field">Niveau (tiering)<select name="tier" defaultValue={supplier?.tier ?? 't3'} disabled={!canManage}><option value="t1">T1 · critique</option><option value="t2">T2</option><option value="t3">T3</option></select></label>
         <label className="field">Clauses contractuelles<select name="contractStatus" defaultValue={supplier?.contractStatus ?? 'a_faire'} disabled={!canManage}>{Object.entries(CONTRACT_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-        <label className="field">Propriétaire<select name="ownerUserId" defaultValue={supplier?.ownerUserId ?? ''} disabled={!canManage}><option value="">— Non attribué —</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>
+        <label className="field">Propriétaire<select name="ownerUserId" defaultValue={supplier?.ownerUserId ?? ''} disabled={!canManage}><option value="">- Non attribué -</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>
         <label className="field">Prochaine revue<input type="date" name="nextReview" defaultValue={supplier?.nextReview?.slice(0, 10) ?? ''} disabled={!canManage} /></label>
         <label className="field field--full">Données confiées (séparées par des virgules)<input name="dataCategories" defaultValue={supplier?.dataCategories.join(', ') ?? ''} placeholder="Données clients, Données RH…" disabled={!canManage} /></label>
       </div>
@@ -303,7 +467,7 @@ function EvaluationTab({ slug, supplier, detail, canManage, today, onChanged, on
           <p className="drawer-section-label">Historique</p>
           <ul className="sup-list">
             {detail.assessments.slice(1).map((a) => (
-              <li key={a.id}><span className="grow">{fmt(a.assessedOn)}<small>{a.assessorName ?? '—'}</small></span><RatingChip rating={a.rating} score={a.score} /></li>
+              <li key={a.id}><span className="grow">{fmt(a.assessedOn)}<small>{a.assessorName ?? '-'}</small></span><RatingChip rating={a.rating} score={a.score} /></li>
             ))}
           </ul>
         </>
@@ -318,7 +482,7 @@ function GapRow({ slug, supplierId, supplierName, questionKey, answer, blocking,
   const q = supplierQuestion(questionKey)!;
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const title = `${supplierName} — ${q.correctiveAction}`;
+  const title = `${supplierName} : ${q.correctiveAction}`;
   const open = detail.actions.find((a) => a.title === title && a.status !== 'termine');
 
   function request() {
@@ -372,7 +536,7 @@ function AssessmentForm({ slug, supplier, previous, today, review, onCancel, onS
     <form onSubmit={keepValues(submit)}>
       {review ? (
         <p className="sup-hint">
-          Réponses transmises par {review.contactName} le {review.submittedAt ? fmtDay(review.submittedAt) : '—'}. Vérifiez-les au regard
+          Réponses transmises par {review.contactName} le {review.submittedAt ? fmtDay(review.submittedAt) : '-'}. Vérifiez-les au regard
           des commentaires et des pièces dont vous disposez, corrigez celles que vous ne retenez pas, puis validez : l’évaluation
           est alors enregistrée à votre nom.
         </p>
@@ -398,7 +562,7 @@ function AssessmentForm({ slug, supplier, previous, today, review, onCancel, onS
           </div>
         );
       })}
-      <label className="field" style={{ marginTop: 14 }}>Commentaire (sources consultées, réserves)<textarea name="notes" rows={3} maxLength={4000} defaultValue={review ? `Réponses du fournisseur reçues par le portail le ${review.submittedAt ? fmtDay(review.submittedAt) : '—'} (${review.contactName}).` : undefined} /></label>
+      <label className="field" style={{ marginTop: 14 }}>Commentaire (sources consultées, réserves)<textarea name="notes" rows={3} maxLength={4000} defaultValue={review ? `Réponses du fournisseur reçues par le portail le ${review.submittedAt ? fmtDay(review.submittedAt) : '-'} (${review.contactName}).` : undefined} /></label>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       <div className="sup-preview" aria-live="polite">
         {preview.ok ? <RatingChip rating={preview.rating} score={preview.score} /> : <span>{answered}/{SUPPLIER_QUESTIONS.length} réponses</span>}
@@ -437,7 +601,7 @@ function RequestsPanel({ slug, supplier, requests, canManage, today, explain, on
         return (
           <div key={r.id} className="sup-response" role="status">
             <span className="grow">
-              <b>Réponse reçue le {r.submittedAt ? fmtDay(r.submittedAt) : '—'}</b>
+              <b>Réponse reçue le {r.submittedAt ? fmtDay(r.submittedAt) : '-'}</b>
               <small>{r.contactName} · {answered}/{SUPPLIER_QUESTIONS.length} réponses{comments ? ` · ${comments} commentaire${comments > 1 ? 's' : ''}` : ''}</small>
             </span>
             {canManage ? <button type="button" className="btn btn-primary btn-sm" onClick={() => onReview(r)}>Examiner la réponse</button> : <span className="ds-muted">À examiner par un responsable</span>}
@@ -570,7 +734,7 @@ function PortalLink({ link, expiresOn, email, onDone }: { link: string; expiresO
   }
   return (
     <div className="invite-link" role="status">
-      <p><b>Lien prêt pour {email}</b> — transmettez-le par votre messagerie habituelle. Il reste valable jusqu’au {fmt(expiresOn)} et n’est affiché qu’une seule fois.</p>
+      <p><b>Lien prêt pour {email}</b> : transmettez-le par votre messagerie habituelle. Il reste valable jusqu’au {fmt(expiresOn)} et n’est affiché qu’une seule fois.</p>
       <div className="invite-link-row">
         <input value={link} readOnly onFocus={(e) => e.currentTarget.select()} aria-label="Lien du questionnaire fournisseur" />
         <button type="button" className="btn btn-ghost btn-sm" onClick={copy}>{copied ? 'Copié' : 'Copier'}</button>
@@ -622,7 +786,7 @@ function AttestationsTab({ slug, supplier, detail, canManage, today, onChanged }
               <li key={t.id}>
                 <span className="grow">
                   {ATTESTATION_KIND_LABEL[t.kind]}
-                  <small>{[t.label, t.issuedOn ? `délivrée le ${fmt(t.issuedOn)}` : null].filter(Boolean).join(' · ') || '—'}</small>
+                  <small>{[t.label, t.issuedOn ? `délivrée le ${fmt(t.issuedOn)}` : null].filter(Boolean).join(' · ') || '-'}</small>
                 </span>
                 {confirming === t.id ? (
                   <>
@@ -647,7 +811,7 @@ function AttestationsTab({ slug, supplier, detail, canManage, today, onChanged }
           <p className="drawer-section-label">Nouvelle attestation</p>
           <div className="risk-form-grid">
             <label className="field field--full">Type<select name="kind" required defaultValue="">
-              <option value="" disabled>— Choisir —</option>
+              <option value="" disabled>- Choisir -</option>
               {ATTESTATION_KINDS.map((k) => <option key={k} value={k}>{ATTESTATION_KIND_LABEL[k]}</option>)}
             </select></label>
             <label className="field field--full">Précision (périmètre, organisme, référence)<input name="label" maxLength={200} /></label>

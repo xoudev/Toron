@@ -54,7 +54,7 @@ export function SectionSecurite({
           <dt>Longueur minimale</dt><dd>12 caractères</dd>
           <dt>Stockage</dt><dd>Hachage Argon2id, jamais en clair ni réversible</dd>
           <dt>Réinitialisation</dt><dd>Lien par e-mail à usage unique, valable 30 minutes ; sessions fermées ; double authentification maintenue</dd>
-          <dt>Cookies de session</dt><dd>HttpOnly, Secure, SameSite — invalidés à la déconnexion</dd>
+          <dt>Cookies de session</dt><dd>HttpOnly, Secure, SameSite : invalidés à la déconnexion</dd>
           <dt>Limitation de débit</dt><dd>Tentatives de connexion plafonnées par adresse IP</dd>
           <dt>En-têtes web</dt><dd>CSP stricte à nonce, HSTS, protection contre le cadrage et le reniflage de type</dd>
         </dl>
@@ -71,8 +71,8 @@ export function SectionSecurite({
           <dt>Isolation des données</dt><dd>Politiques de sécurité au niveau des lignes (RLS) PostgreSQL : chaque requête est confinée à votre organisation</dd>
           <dt>Région</dt><dd>{profile.region === 'eu-fr' ? 'Union européenne · France' : profile.region}</dd>
           <dt>Sous-traitants hors UE</dt><dd>Aucun</dd>
-          <dt>Journal d’audit</dt><dd>Écriture seule, horodaté, sans aucune fonction d’effacement — chaque entrée chaînée à la précédente par empreinte SHA-256, vérifiable depuis le journal</dd>
-          <dt>Identifiants</dt><dd>UUID partout — aucun identifiant séquentiel exposé</dd>
+          <dt>Journal d’audit</dt><dd>Écriture seule, horodaté, sans aucune fonction d’effacement : chaque entrée chaînée à la précédente par empreinte SHA-256, vérifiable depuis le journal</dd>
+          <dt>Identifiants</dt><dd>UUID partout : aucun identifiant séquentiel exposé</dd>
         </dl>
       </article>
 

@@ -26,7 +26,7 @@ export function SectionDonnees({ slug, viewer, profile, tables }: { slug: string
           </div>
         </div>
         <dl className="settings-kv">
-          <dt>Format</dt><dd>JSON structuré, une collection par table, horodaté — importable dans un tableur ou un entrepôt de données</dd>
+          <dt>Format</dt><dd>JSON structuré, une collection par table, horodaté : importable dans un tableur ou un entrepôt de données</dd>
           <dt>Fichiers binaires</dt><dd>Les PDF scellés et pièces de preuve sont référencés par empreinte SHA-256 et taille ; ils se téléchargent depuis leurs écrans</dd>
           <dt>Traçabilité</dt><dd>Chaque export est inscrit au journal d’audit avec son auteur</dd>
           <dt>Tables incluses</dt><dd className="mono">{tables.length}</dd>

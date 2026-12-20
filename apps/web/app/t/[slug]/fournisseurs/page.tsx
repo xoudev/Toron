@@ -1,5 +1,5 @@
 import { attestationFreshness, canManageControls, supplierAssessmentState, supplierNeedsAttention } from '@toron/core';
-import { listSuppliers, listTenantMembers, withTenant } from '@toron/db';
+import { listQuestionnaireTemplates, listSuppliers, listTenantMembers, withTenant } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
@@ -15,7 +15,7 @@ import { SupplierBoard } from './supplier-board';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Tiers & fournisseurs — Toron' };
+export const metadata: Metadata = { title: 'Tiers & fournisseurs · Toron' };
 
 export default async function FournisseursPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -24,9 +24,10 @@ export default async function FournisseursPage({ params }: { params: Promise<{ s
   if (!(await getOrganisationOverview(ctx.tenantId)).enabled('fournisseurs')) return <ModuleDisabled slug={slug} module="fournisseurs" role={ctx.role} />;
   const canManage = canManageControls(ctx.role);
 
-  const { suppliers, members } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
+  const { suppliers, members, customTemplates } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
     suppliers: await listSuppliers(tx),
     members: await listTenantMembers(tx),
+    customTemplates: await listQuestionnaireTemplates(tx),
   }));
 
   const today = todayParis();
@@ -52,22 +53,22 @@ export default async function FournisseursPage({ params }: { params: Promise<{ s
             <h1>Tiers & fournisseurs</h1>
             <p className="sub">
               Registre avec tiering, évaluation, attestations et clauses contractuelles. Vos
-              fournisseurs critiques (T1) portent une part de votre conformité — l’effet cascade.
+              fournisseurs critiques (T1) portent une part de votre conformité : l’effet cascade.
             </p>
           </div>
         </div>
         {t1ToDo > 0 || watch.length > 0 ? (
           <div className="mut-band" style={{ marginBottom: 16 }}>
-            {t1ToDo > 0 ? <p><b>{plural(t1ToDo, 'fournisseur')} critique{t1ToDo > 1 ? 's' : ''}</b> sans clauses contractuelles conformes — à traiter en priorité.</p> : null}
+            {t1ToDo > 0 ? <p><b>{plural(t1ToDo, 'fournisseur')} critique{t1ToDo > 1 ? 's' : ''}</b> sans clauses contractuelles conformes : à traiter en priorité.</p> : null}
             {watch.length > 0 ? (
               <p>
-                <b>{plural(watch.length, 'fournisseur')} à suivre</b> — évaluation insuffisante ou à refaire, ou attestation expirée :{' '}
+                <b>{plural(watch.length, 'fournisseur')} à suivre</b> : évaluation insuffisante ou à refaire, ou attestation expirée :{' '}
                 {watch.map((s, i) => <span key={s.id}>{i > 0 ? ', ' : ''}<a href={`/t/${slug}/fournisseurs?ouvrir=${s.id}`}>{s.name}</a></span>)}.
               </p>
             ) : null}
           </div>
         ) : null}
-        <SupplierBoard slug={slug} canManage={canManage} suppliers={suppliers} members={members} today={today} />
+        <SupplierBoard slug={slug} canManage={canManage} suppliers={suppliers} members={members} customTemplates={customTemplates} today={today} />
       </main>
     </>
   );

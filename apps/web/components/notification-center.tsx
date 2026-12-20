@@ -46,7 +46,7 @@ export function NotificationCenter({ slug }: { slug: string }) {
           else setError(r.error.message);
         })
         // Appel rejeté (coupure réseau, serveur injoignable) : jamais de chargement sans fin.
-        .catch(() => setError('Les notifications n’ont pas pu être chargées — vérifiez votre connexion, puis rouvrez le panneau.'));
+        .catch(() => setError('Les notifications n’ont pas pu être chargées : vérifiez votre connexion, puis rouvrez le panneau.'));
     }
     window.addEventListener(NOTIFICATIONS_OPEN_EVENT, onOpen);
     return () => window.removeEventListener(NOTIFICATIONS_OPEN_EVENT, onOpen);

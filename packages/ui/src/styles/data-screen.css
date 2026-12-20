@@ -6,22 +6,31 @@
 .ds-toolbar {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
+}
+.ds-toolbar > .btn,
+.ds-toolbar > .btn-sm,
+.ds-toolbar > a.btn,
+.ds-toolbar > select {
+  height: var(--ctrl-h, 36px);
+  min-height: var(--ctrl-h, 36px);
+  padding-top: 0;
+  padding-bottom: 0;
 }
 .ds-search {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 36px;
+  height: var(--ctrl-h, 36px);
   padding: 0 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 9px;
   background: var(--surface);
-  min-width: 240px;
+  min-width: 220px;
   flex: 1;
-  max-width: 380px;
+  max-width: 360px;
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 .ds-search:focus-within {
@@ -49,24 +58,32 @@
 .ds-legend {
   display: inline-flex;
   align-items: center;
+  height: var(--ctrl-h, 36px);
   gap: 3px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   padding: 3px;
-  border-radius: 10px;
+  border-radius: 9px;
   background: var(--surface-2);
   border: 1px solid var(--border);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .ds-legend-item {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  height: 28px;
   gap: 6px;
   font-size: 11.5px;
+  line-height: 1;
   font-weight: 500;
   color: var(--text-2);
-  padding: 5px 10px;
-  border-radius: 7px;
+  padding: 0 10px;
+  border-radius: 6px;
   border: 1px solid transparent;
   background: transparent;
+  white-space: nowrap;
 }
 button.ds-legend-item:hover {
   color: var(--text);
@@ -278,31 +295,33 @@ td.ds-id:first-child {
 }
 .sw--faible,
 .sw--1 {
-  --sw: var(--ok);
+  --sw: var(--risk-low);
 }
 .sw--moyen,
 .sw--2 {
-  --sw: var(--warn);
+  --sw: var(--risk-med);
 }
 .sw--eleve,
 .sw--3 {
-  --sw: var(--accent);
+  --sw: var(--risk-high);
 }
 .sw--critique,
 .sw--4 {
-  --sw: var(--danger);
+  --sw: var(--risk-crit);
 }
 
 /* ── Chip générique (traitement, statut, catégorie) ───────────────────── */
 .ds-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 22px;
-  padding: 2px 8px;
+  justify-content: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
   border-radius: 5px;
   font-size: 11px;
-  line-height: 1.3;
+  font-weight: 500;
+  line-height: 1;
   white-space: nowrap;
   border: 1px solid var(--border);
   background: var(--surface-2);
@@ -1227,39 +1246,45 @@ input[type='file']::file-selector-button:hover {
 .ds-tabs {
   display: inline-flex;
   align-items: center;
+  min-height: var(--ctrl-h, 36px);
   flex-wrap: wrap;
-  gap: 4px;
-  padding: 4px;
+  gap: 3px;
+  padding: 3px;
   max-width: 100%;
-  background: var(--surface);
+  background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 9px;
   margin-bottom: 16px;
 }
 .ds-tab {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  height: 28px;
   gap: 7px;
-  padding: 6px 12px;
-  border-radius: 7px;
-  font-size: 12.5px;
+  padding: 0 11px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1;
   font-weight: 500;
   color: var(--text-2);
   text-decoration: none;
   border: 1px solid transparent;
   background: transparent;
   cursor: pointer;
+  white-space: nowrap;
   transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease;
 }
 .ds-tab:hover {
   color: var(--text);
-  background: var(--surface-2);
+  background: var(--surface);
   text-decoration: none;
 }
 .ds-tab[aria-current='page'],
 .ds-tab.is-active {
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-fg);
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--text);
   font-weight: 600;
 }
 .ds-tab .ds-tab-count {
@@ -1268,21 +1293,177 @@ input[type='file']::file-selector-button:hover {
   opacity: 0.85;
 }
 
-/* Badges sémantiques unifiés (compatibles thèmes sombre et clair) */
+/* Badges sémantiques unifiés (centrage vertical strict, thèmes sombre et clair) */
 .badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
-  min-height: 22px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 11px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
   font-weight: 600;
-  line-height: 1.25;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1;
   white-space: nowrap;
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text-2);
+}
+.badge--info {
+  color: var(--info);
+  border-color: color-mix(in srgb, var(--info) 42%, var(--border));
+  background: color-mix(in srgb, var(--info) 12%, transparent);
+}
+
+/* Contrôles range & color personnalisés (zéro rendu OS natif) */
+input[type='range'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--btn-primary-bg);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+input[type='range']::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--btn-primary-bg);
+  border: 2px solid var(--surface);
+  cursor: pointer;
+}
+input[type='color'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 34px;
+  height: 30px;
+  padding: 2px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+input[type='color']::-webkit-color-swatch {
+  border: none;
+  border-radius: 4px;
+}
+
+/* Actions de tableau sur une seule ligne propre (jamais de pile 2 lignes) */
+.tbl-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.tbl-menu {
+  position: relative;
+  display: inline-block;
+}
+.tbl-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-2);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+.tbl-menu-trigger:hover,
+.tbl-menu-trigger[aria-expanded='true'] {
+  background: var(--surface-2);
+  color: var(--text);
+  border-color: var(--text-3);
+}
+.tbl-menu-portal {
+  min-width: 176px;
+}
+.tbl-menu > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-2);
+  font-weight: 700;
+  cursor: pointer;
+}
+.tbl-menu > summary::before {
+  display: none;
+}
+.tbl-menu > summary:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.tbl-menu-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 30;
+  min-width: 168px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lg);
+  display: grid;
+  gap: 2px;
+}
+.tbl-menu-list button,
+.tbl-menu-list a {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+  text-align: left;
+  text-decoration: none;
+}
+.tbl-menu-list button:hover,
+.tbl-menu-list a:hover {
+  background: var(--surface-2);
+  text-decoration: none;
+}
+.tbl-menu-list button.is-danger {
+  color: var(--danger);
+}
+.tbl-menu-list button.is-danger:hover {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 .badge--ok {
   color: var(--ok);
@@ -1403,10 +1584,10 @@ input[type='file']::file-selector-button:hover {
 
 /* Cartes de formulaires & barres d'outils enterprise */
 .ent-bar {
-  padding: 14px 18px;
+  padding: 12px 16px;
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
   align-items: center;
   justify-content: space-between;
 }
@@ -1415,6 +1596,39 @@ input[type='file']::file-selector-button:hover {
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
+}
+.ent-bar select,
+.ent-bar .btn,
+.ent-bar .btn-sm,
+.ent-bar-group select,
+.ent-bar-group .btn,
+.ent-bar-group .btn-sm,
+.ds-toolbar .ds-reset-btn,
+.ent-bar .ds-reset-btn {
+  height: var(--ctrl-h, 36px);
+  min-height: var(--ctrl-h, 36px);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.ds-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  border-radius: var(--radius-m);
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease;
+}
+.ds-reset-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+  background: var(--surface-2);
 }
 .ent-form-card {
   padding: 20px 22px;

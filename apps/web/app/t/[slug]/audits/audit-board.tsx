@@ -18,7 +18,7 @@ const FTYPE_LABEL: Record<string, string> = { conforme: 'Conforme', observation:
 const FTYPE_CLASS: Record<string, string> = { conforme: 'efficace', observation: 'en_traitement', nc_mineure: 'cloturee_a_verifier', nc_majeure: 'ouverte' };
 
 function fmt(d: string | null): string {
-  if (!d) return '—';
+  if (!d) return '-';
   const [y, m, day] = d.slice(0, 10).split('-');
   return `${day}/${m}/${y}`;
 }
@@ -46,9 +46,9 @@ export function AuditBoard({ slug, canManage, canRecord, audits, frameworks, sco
                 <tr key={a.id} onClick={() => setOpenId(a.id)}>
                   <td className="ds-id">{refCode('AUD', a.id)}</td>
                   <td><div className="ds-primary">{a.title}{a.scopeName ? <small>{a.scopeName}</small> : null}</div></td>
-                  <td className="ds-muted">{a.frameworkName ?? '—'}</td>
+                  <td className="ds-muted">{a.frameworkName ?? '-'}</td>
                   <td className="ds-mono">{fmt(a.plannedAt)}</td>
-                  <td><div className="ds-owner"><span className="ds-avatar">{initials(a.leadName)}</span><span>{a.leadName ?? '—'}</span></div></td>
+                  <td><div className="ds-owner"><span className="ds-avatar">{initials(a.leadName)}</span><span>{a.leadName ?? '-'}</span></div></td>
                   <td className="ds-mono">{a.findingCount}{a.ncCount > 0 ? <span style={{ color: 'var(--danger)' }}> · {a.ncCount} NC</span> : null}</td>
                   <td><span className={`nc-status ncs--${a.status === 'clos' ? 'efficace' : a.status === 'en_cours' ? 'en_traitement' : 'ouverte'}`}>{STATUS_LABEL[a.status]}</span></td>
                 </tr>
@@ -92,7 +92,7 @@ function AuditDrawer({ slug, auditId, canManage, canRecord, onClose }: { slug: s
   return (
     <Drawer header={header} labelId="aud-title" onClose={onClose}>
       <h2 style={{ margin: '0 0 4px', fontSize: 16 }}>{d.title}</h2>
-      <div className="ds-muted" style={{ marginBottom: 12 }}>{d.frameworkName ?? '—'} · {d.scopeName ?? '—'} · auditeur {d.leadName ?? '—'}</div>
+      <div className="ds-muted" style={{ marginBottom: 12 }}>{d.frameworkName ?? '-'} · {d.scopeName ?? '-'} · auditeur {d.leadName ?? '-'}</div>
 
       {canManage ? (
         <div className="drawer-section">
@@ -114,7 +114,7 @@ function AuditDrawer({ slug, auditId, canManage, canRecord, onClose }: { slug: s
             </div>
             <div style={{ fontSize: 12.5 }}>{f.description}</div>
             {canManage && !f.actionId && (f.type === 'nc_mineure' || f.type === 'nc_majeure') ? (
-              <button className="btn btn-ghost btn-sm" style={{ marginTop: 6 }} disabled={pending} onClick={() => run(() => convertFindingAction(slug, { findingId: f.id, auditId: d.id, title: `Corriger — ${f.requirementRef ?? 'constat'} : ${f.description.slice(0, 80)}` }))}>Convertir en action corrective</button>
+              <button className="btn btn-ghost btn-sm" style={{ marginTop: 6 }} disabled={pending} onClick={() => run(() => convertFindingAction(slug, { findingId: f.id, auditId: d.id, title: `Corriger : ${f.requirementRef ?? 'constat'} : ${f.description.slice(0, 80)}` }))}>Convertir en action corrective</button>
             ) : null}
           </div>
         ))}
@@ -151,12 +151,12 @@ function CreateDialog({ slug, frameworks, scopes, members, onClose, onCreated }:
   return (
     <Dialog title="Programmer un audit" onClose={onClose}>
       <form onSubmit={keepValues(submit)}>
-        <label className="field">Intitulé<input name="title" minLength={2} required placeholder="Audit interne SMSI — S2 2026" /></label>
+        <label className="field">Intitulé<input name="title" minLength={2} required placeholder="Audit interne SMSI : S2 2026" /></label>
         <div className="risk-form-grid">
-          <label className="field">Référentiel<select name="frameworkId" defaultValue=""><option value="">—</option>{frameworks.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
-          <label className="field">Périmètre<select name="scopeId" defaultValue={scopes[0]?.id ?? ''}><option value="">—</option>{scopes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+          <label className="field">Référentiel<select name="frameworkId" defaultValue=""><option value="">-</option>{frameworks.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
+          <label className="field">Périmètre<select name="scopeId" defaultValue={scopes[0]?.id ?? ''}><option value="">-</option>{scopes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
           <label className="field">Date prévue<input type="date" name="plannedAt" /></label>
-          <label className="field">Auditeur (chef)<select name="leadAuditor" defaultValue=""><option value="">—</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>
+          <label className="field">Auditeur (chef)<select name="leadAuditor" defaultValue=""><option value="">-</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>
         </div>
         <p className="risk-mut-hint">Séparation des tâches (S5) : l’auditeur ne doit pas être responsable du périmètre audité.</p>
         {error ? <p className="form-error" role="alert">{error}</p> : null}

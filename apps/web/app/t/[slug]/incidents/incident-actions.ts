@@ -32,7 +32,7 @@ export async function createIncidentAction(slug: string, input: unknown): Promis
   const auth = await authorizeManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ title: z.string().trim().min(2).max(200), description: z.string().trim().max(4000).optional().nullable(), severity: Severity }).safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Incident invalide — un intitulé (2 caractères min) et une sévérité sont requis.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Incident invalide : un intitulé (2 caractères min) et une sévérité sont requis.') };
   const d = parsed.data;
   try {
     const id = await withTenant(appDb().db, auth.tenantId, async (tx) => {
@@ -43,7 +43,7 @@ export async function createIncidentAction(slug: string, input: unknown): Promis
     revalidatePath(`/t/${slug}/incidents`);
     return { ok: true, data: { id } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La déclaration de l’incident a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La déclaration de l’incident a échoué : réessayez.')) };
   }
 }
 
@@ -66,7 +66,7 @@ export async function qualifyIncidentAction(slug: string, input: unknown): Promi
     revalidatePath(`/t/${slug}/incidents`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_QUALIFICATION', 'La qualification a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_QUALIFICATION', 'La qualification a échoué : réessayez.')) };
   }
 }
 
@@ -81,7 +81,7 @@ export async function addEventAction(slug: string, input: unknown): Promise<Acti
     revalidatePath(`/t/${slug}/incidents`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_EVENEMENT', 'L’ajout à la timeline a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_EVENEMENT', 'L’ajout à la timeline a échoué : réessayez.')) };
   }
 }
 
@@ -99,7 +99,7 @@ export async function markNotifSentAction(slug: string, input: unknown): Promise
     revalidatePath(`/t/${slug}/incidents`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_NOTIF', 'La mise à jour a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_NOTIF', 'La mise à jour a échoué : réessayez.')) };
   }
 }
 
@@ -118,11 +118,11 @@ export async function closeIncidentAction(slug: string, input: unknown): Promise
       return res.outcome;
     });
     if (outcome === 'rex_requis') return { ok: false, error: appError('REX_REQUIS', 'Un incident important ne peut être clos sans retour d’expérience (REX).') };
-    if (outcome === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Cet incident n’existe plus — rechargez la page.') };
+    if (outcome === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Cet incident n’existe plus : rechargez la page.') };
     revalidatePath(`/t/${slug}/incidents`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CLOTURE', 'La clôture a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CLOTURE', 'La clôture a échoué : réessayez.')) };
   }
 }
 
@@ -136,6 +136,6 @@ export async function getIncidentAction(slug: string, incidentId: string): Promi
     if (!detail) return { ok: false, error: appError('INTROUVABLE', 'Incident introuvable.') };
     return { ok: true, data: detail };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture a échoué : réessayez.')) };
   }
 }

@@ -730,3 +730,144 @@ export async function listSchedulerTenants(db: Db): Promise<{ id: string; slug: 
     return [];
   }
 }
+
+// ── 8. RÔLES PERSONNALISÉS MODULAIRES ──────────────────────────────────
+
+export interface CustomRoleRow {
+  id: string;
+  name: string;
+  description: string | null;
+  permissions: Record<string, 'gestion' | 'constat' | 'lecture' | 'aucun'>;
+  createdAt: Date;
+}
+
+export async function listCustomRoles(tx: TenantTx): Promise<CustomRoleRow[]> {
+  const rows = await tx
+    .select({
+      id: schema.customRoles.id,
+      name: schema.customRoles.name,
+      description: schema.customRoles.description,
+      permissions: schema.customRoles.permissions,
+      createdAt: schema.customRoles.createdAt,
+    })
+    .from(schema.customRoles)
+    .orderBy(schema.customRoles.createdAt);
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    description: r.description,
+    permissions:
+      r.permissions && typeof r.permissions === 'object'
+        ? (r.permissions as Record<string, 'gestion' | 'constat' | 'lecture' | 'aucun'>)
+        : {},
+    createdAt: r.createdAt,
+  }));
+}
+
+export async function upsertCustomRole(
+  tx: TenantTx,
+  input: {
+    tenantId: string;
+    id?: string;
+    name: string;
+    description?: string | null;
+    permissions: Record<string, 'gestion' | 'constat' | 'lecture' | 'aucun'>;
+  },
+): Promise<string> {
+  if (input.id) {
+    const [updated] = await tx
+      .update(schema.customRoles)
+      .set({
+        name: input.name,
+        description: input.description ?? null,
+        permissions: input.permissions,
+      })
+      .where(eq(schema.customRoles.id, input.id))
+      .returning({ id: schema.customRoles.id });
+    if (!updated) throw new Error('Rôle personnalisé introuvable.');
+    return updated.id;
+  }
+  const [inserted] = await tx
+    .insert(schema.customRoles)
+    .values({
+      tenantId: input.tenantId,
+      name: input.name,
+      description: input.description ?? null,
+      permissions: input.permissions,
+    })
+    .returning({ id: schema.customRoles.id });
+  return inserted!.id;
+}
+
+export async function deleteCustomRole(tx: TenantTx, id: string): Promise<void> {
+  await tx.delete(schema.customRoles).where(eq(schema.customRoles.id, id));
+}
+
+// ── 9. MODÈLES DE QUESTIONNAIRES CRÉABLES PAR L'ENTREPRISE ──────────────
+
+export interface QuestionnaireTemplateQuestion {
+  id: string;
+  section: string;
+  label: string;
+  help?: string;
+}
+
+export interface QuestionnaireTemplateRow {
+  id: string;
+  title: string;
+  category: string;
+  description: string;
+  questions: QuestionnaireTemplateQuestion[];
+  createdAt: Date;
+}
+
+export async function listQuestionnaireTemplates(tx: TenantTx): Promise<QuestionnaireTemplateRow[]> {
+  const rows = await tx
+    .select({
+      id: schema.questionnaireTemplates.id,
+      title: schema.questionnaireTemplates.title,
+      category: schema.questionnaireTemplates.category,
+      description: schema.questionnaireTemplates.description,
+      questions: schema.questionnaireTemplates.questions,
+      createdAt: schema.questionnaireTemplates.createdAt,
+    })
+    .from(schema.questionnaireTemplates)
+    .orderBy(desc(schema.questionnaireTemplates.createdAt));
+  return rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    category: r.category,
+    description: r.description,
+    questions: Array.isArray(r.questions) ? (r.questions as QuestionnaireTemplateQuestion[]) : [],
+    createdAt: r.createdAt,
+  }));
+}
+
+export async function createQuestionnaireTemplate(
+  tx: TenantTx,
+  input: {
+    tenantId: string;
+    title: string;
+    category: string;
+    description: string;
+    questions: QuestionnaireTemplateQuestion[];
+    createdBy: string;
+  },
+): Promise<string> {
+  const [row] = await tx
+    .insert(schema.questionnaireTemplates)
+    .values({
+      tenantId: input.tenantId,
+      title: input.title,
+      category: input.category,
+      description: input.description,
+      questions: input.questions,
+      createdBy: input.createdBy,
+    })
+    .returning({ id: schema.questionnaireTemplates.id });
+  return row!.id;
+}
+
+export async function deleteQuestionnaireTemplate(tx: TenantTx, id: string): Promise<void> {
+  await tx.delete(schema.questionnaireTemplates).where(eq(schema.questionnaireTemplates.id, id));
+}

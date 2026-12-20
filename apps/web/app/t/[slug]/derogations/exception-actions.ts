@@ -36,7 +36,7 @@ const optionalNote = z.string().trim().max(2000).nullable().optional().transform
 const authorizeRequester = (slug: string) => authorizeRole(
   slug,
   canRequestException,
-  'Votre rôle est en lecture seule — demandez à un gestionnaire de saisir cette dérogation.',
+  'Votre rôle est en lecture seule : demandez à un gestionnaire de saisir cette dérogation.',
 );
 // Statuer est ouvert à tout membre authentifié ; la règle métier (rôle,
 // séparation des tâches) tranche ensuite avec un motif précis.
@@ -54,7 +54,7 @@ const ContentShape = {
   expiresOn: Day,
 };
 
-const INVALID = 'Dérogation incomplète — intitulé, règle concernée, justification (10 caractères au moins), mesures compensatoires et dates sont requis.';
+const INVALID = 'Dérogation incomplète : intitulé, règle concernée, justification (10 caractères au moins), mesures compensatoires et dates sont requis.';
 
 const RequestSchema = z.object({ ...ContentShape, renewedFromId: z.uuid().nullable().optional() });
 
@@ -104,13 +104,13 @@ export async function requestExceptionAction(slug: string, input: unknown): Prom
       await notifyAssignment(tx, { tenantId: auth.tenantId, slug, actorUserId: auth.userId, subject: 'derogation', objectId: id, objectTitle: d.title, previousOwnerId: null, nextOwnerId: ownerUserId });
       return { kind: 'ok' as const, id };
     });
-    if (res.kind === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'La dérogation à renouveler n’existe plus — rechargez la page.') };
+    if (res.kind === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'La dérogation à renouveler n’existe plus : rechargez la page.') };
     if (res.kind === 'refus') return { ok: false, error: appError('RENOUVELLEMENT_REFUSE', res.reason) };
-    if (res.kind === 'responsable') return { ok: false, error: appError('RESPONSABLE_INVALIDE', 'Le responsable choisi ne fait plus partie de l’organisation — choisissez-en un autre.') };
+    if (res.kind === 'responsable') return { ok: false, error: appError('RESPONSABLE_INVALIDE', 'Le responsable choisi ne fait plus partie de l’organisation : choisissez-en un autre.') };
     revalidatePath(`/t/${slug}/derogations`);
     return { ok: true, data: { exceptionId: res.id } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'L’enregistrement de la demande a échoué — vérifiez le contrôle et l’actif choisis, puis réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'L’enregistrement de la demande a échoué : vérifiez le contrôle et l’actif choisis, puis réessayez.')) };
   }
 }
 
@@ -158,14 +158,14 @@ export async function updateExceptionAction(slug: string, input: unknown): Promi
       await notifyAssignment(tx, { tenantId: auth.tenantId, slug, actorUserId: auth.userId, subject: 'derogation', objectId: d.exceptionId, objectTitle: d.title, previousOwnerId: ref.ownerUserId, nextOwnerId: ownerUserId });
       return { kind: 'ok' as const };
     });
-    if (res.kind === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Cette dérogation n’existe plus — rechargez la page.') };
+    if (res.kind === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Cette dérogation n’existe plus : rechargez la page.') };
     if (res.kind === 'refus') return { ok: false, error: appError('MODIFICATION_REFUSEE', res.reason) };
-    if (res.kind === 'responsable') return { ok: false, error: appError('RESPONSABLE_INVALIDE', 'Le responsable choisi ne fait plus partie de l’organisation — choisissez-en un autre.') };
-    if (res.kind === 'tranchee') return { ok: false, error: appError('DEJA_TRANCHEE', 'Cette demande vient d’être tranchée : elle ne se modifie plus — rechargez la page.') };
+    if (res.kind === 'responsable') return { ok: false, error: appError('RESPONSABLE_INVALIDE', 'Le responsable choisi ne fait plus partie de l’organisation : choisissez-en un autre.') };
+    if (res.kind === 'tranchee') return { ok: false, error: appError('DEJA_TRANCHEE', 'Cette demande vient d’être tranchée : elle ne se modifie plus : rechargez la page.') };
     revalidatePath(`/t/${slug}/derogations`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour de la demande a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour de la demande a échoué : réessayez.')) };
   }
 }
 
@@ -176,7 +176,7 @@ export async function decideExceptionAction(slug: string, input: unknown): Promi
   const auth = await authorizeMember(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = DecideSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Décision invalide — rechargez la page.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Décision invalide : rechargez la page.') };
   const d = parsed.data;
   if (!d.approve && (d.note ?? '').length < 5) {
     return { ok: false, error: appError('MOTIF_REQUIS', 'Motivez le refus : le demandeur doit savoir pourquoi l’écart n’est pas accepté.') };
@@ -205,13 +205,13 @@ export async function decideExceptionAction(slug: string, input: unknown): Promi
       });
       return { kind: 'ok' as const };
     });
-    if (res.kind === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Cette dérogation n’existe plus — rechargez la page.') };
+    if (res.kind === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Cette dérogation n’existe plus : rechargez la page.') };
     if (res.kind === 'refus') return { ok: false, error: appError('DECISION_REFUSEE', res.reason) };
-    if (res.kind === 'tranchee') return { ok: false, error: appError('DEJA_TRANCHEE', 'Cette demande vient d’être tranchée par quelqu’un d’autre — rechargez la page.') };
+    if (res.kind === 'tranchee') return { ok: false, error: appError('DEJA_TRANCHEE', 'Cette demande vient d’être tranchée par quelqu’un d’autre : rechargez la page.') };
     revalidatePath(`/t/${slug}/derogations`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_DECISION', 'L’enregistrement de la décision a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_DECISION', 'L’enregistrement de la décision a échoué : réessayez.')) };
   }
 }
 
@@ -222,7 +222,7 @@ export async function closeExceptionAction(slug: string, input: unknown): Promis
   const auth = await authorizeRequester(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = CloseSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Clôture invalide — rechargez la page.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Clôture invalide : rechargez la page.') };
   const d = parsed.data;
   try {
     const res = await withTenant(appDb().db, auth.tenantId, async (tx) => {
@@ -245,12 +245,12 @@ export async function closeExceptionAction(slug: string, input: unknown): Promis
       });
       return { kind: 'ok' as const };
     });
-    if (res.kind === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Cette dérogation n’existe plus — rechargez la page.') };
+    if (res.kind === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Cette dérogation n’existe plus : rechargez la page.') };
     if (res.kind === 'refus') return { ok: false, error: appError('CLOTURE_REFUSEE', res.reason) };
-    if (res.kind === 'close') return { ok: false, error: appError('DEJA_CLOSE', 'Cette dérogation est déjà close — rechargez la page.') };
+    if (res.kind === 'close') return { ok: false, error: appError('DEJA_CLOSE', 'Cette dérogation est déjà close : rechargez la page.') };
     revalidatePath(`/t/${slug}/derogations`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CLOTURE', 'La clôture a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CLOTURE', 'La clôture a échoué : réessayez.')) };
   }
 }

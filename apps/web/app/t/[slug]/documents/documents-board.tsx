@@ -57,7 +57,7 @@ const CLASS_TONE: Record<DocumentClassification, string> = {
 };
 
 function fmtDate(d: string | null): string {
-  if (!d) return '—';
+  if (!d) return '-';
   const [y, m, day] = d.slice(0, 10).split('-');
   return `${day}/${m}/${y}`;
 }
@@ -120,7 +120,7 @@ export function DocumentsBoard({
       <div className="ds-toolbar">
         <div className="ds-search">
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M16.5 16.5 20.5 20.5" /></svg>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher — DOC-012, titre" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher : DOC-012, titre" />
         </div>
         <select value={classFilter} onChange={(e) => setClassFilter(e.target.value as 'tous' | DocumentClassification)} aria-label="Filtrer par classification" style={{ maxWidth: 195 }}>
           <option value="tous">Toutes classifications</option>
@@ -132,7 +132,7 @@ export function DocumentsBoard({
           <select value={processFilter} onChange={(e) => setProcessFilter(e.target.value)} aria-label="Filtrer par processus" style={{ maxWidth: 205 }}>
             <option value="">Tous les processus</option>
             {processes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            <option value="__none">— Sans processus —</option>
+            <option value="__none">- Sans processus -</option>
           </select>
         ) : null}
         {archivedCount > 0 ? (
@@ -189,16 +189,16 @@ export function DocumentsBoard({
                         {DOCUMENT_CLASSIFICATION_LABEL[d.classification]}
                       </span>
                     </td>
-                    <td className="ds-muted">{d.processName ?? '—'}</td>
-                    <td className="ds-mono">{d.latestSemver ? `v${d.latestSemver}` : '—'}</td>
-                    <td>{d.latestStatus ? <span className={`doc-status doc-status--${d.latestStatus}`}>{d.latestStatus === 'publie' ? 'Publié' : d.latestStatus === 'en_revue' ? 'En approbation' : 'Brouillon'}</span> : <span className="ds-mono">—</span>}</td>
-                    <td><div className="ds-owner"><span className="ds-avatar" title={d.ownerName ?? undefined}>{initials(d.ownerName)}</span><span>{d.ownerName ?? '—'}</span></div></td>
+                    <td className="ds-muted">{d.processName ?? '-'}</td>
+                    <td className="ds-mono">{d.latestSemver ? `v${d.latestSemver}` : '-'}</td>
+                    <td>{d.latestStatus ? <span className={`doc-status doc-status--${d.latestStatus}`}>{d.latestStatus === 'publie' ? 'Publié' : d.latestStatus === 'en_revue' ? 'En approbation' : 'Brouillon'}</span> : <span className="ds-mono">-</span>}</td>
+                    <td><div className="ds-owner"><span className="ds-avatar" title={d.ownerName ?? undefined}>{initials(d.ownerName)}</span><span>{d.ownerName ?? '-'}</span></div></td>
                     <td className="ds-mono" style={{ color: d.reviewOverdue ? 'var(--danger)' : undefined, fontWeight: d.reviewOverdue ? 600 : undefined }}>{fmtDate(d.reviewDue)}{d.reviewOverdue ? ' · échue' : ''}</td>
                     <td>{d.acknowledgementRequired && d.publishedVersionId ? (
                       <span className={`ds-chip${acknowledgementProgress(d.ackCount, d.memberCount).complete ? '' : ' accent'}`} title={`Acceptations de la v${d.publishedSemver} : ${d.ackCount} sur ${d.memberCount}`}>
                         {d.ackCount}/{d.memberCount}
                       </span>
-                    ) : d.acknowledgementRequired ? <span className="ds-muted">À publier</span> : <span className="ds-mono">—</span>}</td>
+                    ) : d.acknowledgementRequired ? <span className="ds-muted">À publier</span> : <span className="ds-mono">-</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -349,9 +349,9 @@ function CreateDialog({ slug, currentUserId, scopes, members, processes, onClose
               {DOCUMENT_CLASSIFICATIONS.map((c) => <option key={c} value={c}>{DOCUMENT_CLASSIFICATION_LABEL[c]}</option>)}
             </select>
           </label>
-          <label className="field">Périmètre<select name="scopeId" defaultValue={scopes[0]?.id ?? ''}><option value="">—</option>{scopes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-          {processes.length > 0 ? <label className="field">Processus<select name="processId" defaultValue=""><option value="">— Aucun —</option>{processes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : null}
-          <label className="field">Propriétaire<select name="ownerUserId" defaultValue={currentUserId}><option value="">— Non attribué —</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>
+          <label className="field">Périmètre<select name="scopeId" defaultValue={scopes[0]?.id ?? ''}><option value="">-</option>{scopes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+          {processes.length > 0 ? <label className="field">Processus<select name="processId" defaultValue=""><option value="">Aucun</option>{processes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : null}
+          <label className="field">Propriétaire<select name="ownerUserId" defaultValue={currentUserId}><option value="">- Non attribué -</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>
           <label className="field">Date de revue<input type="date" name="reviewDue" /></label>
         </div>
         <p className="risk-mut-hint" style={{ marginTop: 0 }}>{DOCUMENT_CLASSIFICATION_HINT[classification]}</p>
@@ -482,10 +482,10 @@ function VersionsDrawer({ slug, doc, canManage, members, processes, requirements
               <span className="ds-muted" style={{ fontSize: 12 }}>Processus :</span>
               {canManage ? (
                 <select value={doc.processId ?? ''} disabled={pending} onChange={(e) => reassignProcess(e.target.value || null)} aria-label="Processus" style={{ fontSize: 12, maxWidth: 220 }}>
-                  <option value="">— Aucun —</option>
+                  <option value="">Aucun</option>
                   {processes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
-              ) : <span style={{ fontSize: 12.5 }}>{doc.processName ?? '—'}</span>}
+              ) : <span style={{ fontSize: 12.5 }}>{doc.processName ?? '-'}</span>}
             </div>
           ) : null}
           {canManage ? (
@@ -509,7 +509,7 @@ function VersionsDrawer({ slug, doc, canManage, members, processes, requirements
 
       <div className="drawer-section">
         <p className="drawer-section-label">Historique des versions ({versions?.length ?? 0})</p>
-        {versions === null ? <p className="risk-mut-hint">Chargement…</p> : versions.length === 0 ? <p className="risk-mut-hint">Aucune version — ouvrez le Studio ou téléversez un fichier.</p> : (
+        {versions === null ? <p className="risk-mut-hint">Chargement…</p> : versions.length === 0 ? <p className="risk-mut-hint">Aucune version : ouvrez le Studio ou téléversez un fichier.</p> : (
           <div className="version-list">
             {versions.map((v) => (
               <div className="version-row" key={v.id} style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
@@ -519,7 +519,7 @@ function VersionsDrawer({ slug, doc, canManage, members, processes, requirements
                     {v.status === 'publie' ? 'Publié' : v.status === 'en_revue' ? 'En approbation' : 'Brouillon'}
                   </span>
                   <span className="grow version-author">
-                    {v.createdByName ?? '—'} · {new Date(v.createdAt).toLocaleDateString('fr-FR')}
+                    {v.createdByName ?? '-'} · {new Date(v.createdAt).toLocaleDateString('fr-FR')}
                     {v.approvedByName ? ` · Approuvé par ${v.approvedByName}` : v.submittedByName && v.status === 'en_revue' ? ` · Soumis par ${v.submittedByName}` : ''}
                   </span>
                   {v.bodySha256 ? <span className="ds-mono" title={`SHA-256 : ${v.bodySha256}`}>{v.bodySha256.slice(0, 8)}</span> : null}
@@ -636,7 +636,7 @@ function DocumentForm({ slug, doc, members, onDone }: { slug: string; doc: Docum
           </select>
         </label>
         <label className="field">Propriétaire
-          <select name="ownerUserId" defaultValue={doc.ownerUserId ?? ''}><option value="">— Non attribué —</option>{formerOwner ? <option value={formerOwner}>{doc.ownerName ?? 'Propriétaire actuel'} (ancien membre)</option> : null}{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select>
+          <select name="ownerUserId" defaultValue={doc.ownerUserId ?? ''}><option value="">- Non attribué -</option>{formerOwner ? <option value={formerOwner}>{doc.ownerName ?? 'Propriétaire actuel'} (ancien membre)</option> : null}{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select>
         </label>
         <label className="field">Date de revue<input type="date" name="reviewDue" defaultValue={doc.reviewDue?.slice(0, 10) ?? ''} /></label>
       </div>

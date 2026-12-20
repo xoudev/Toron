@@ -47,7 +47,7 @@ export function CreateTenantForm({ open: initiallyOpen }: { open: boolean }) {
         </select>
       </label>
       <p className="org-help" id="org-create-kind-help">
-        Détermine les modules proposés — SMSI : incidents, actifs, EBIOS RM ; QMS : processus,
+        Détermine les modules proposés : SMSI : incidents, actifs, EBIOS RM ; QMS : processus,
         non-conformités, satisfaction client ; SMSI + QMS : tous. Modifiable ensuite dans
         Paramètres › Modules.
       </p>
@@ -59,7 +59,7 @@ export function CreateTenantForm({ open: initiallyOpen }: { open: boolean }) {
           style={{
             padding: '10px 12px',
             borderRadius: 8,
-            background: 'var(--bg-subtle)',
+            background: 'var(--surface-2)',
             border: '1px solid var(--border)',
             display: 'grid',
             gap: 6,

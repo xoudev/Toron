@@ -66,7 +66,7 @@ export async function POST(
   }
 
   const cleanHtml = hardenDocumentHtml(d.html);
-  const style = normalizeDocumentStyle(d.styleConfig, tenantData.brandColor);
+  const style = normalizeDocumentStyle(d.styleConfig, tenantData.brandColor, tenantData.docStyleConfig);
   const payload = {
     title: d.title,
     docCode: d.docCode,

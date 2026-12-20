@@ -32,12 +32,12 @@ export const dynamic = 'force-dynamic';
 /** Titre d'onglet : le nom du référentiel, pour distinguer plusieurs onglets ouverts. */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string; frameworkId: string }> }): Promise<Metadata> {
   const { slug, frameworkId } = await params;
-  const fallback: Metadata = { title: 'Référentiel — Toron' };
+  const fallback: Metadata = { title: 'Référentiel · Toron' };
   if (!z.uuid().safeParse(frameworkId).success) return fallback;
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') return fallback;
   const framework = await withTenant(appDb().db, ctx.tenantId, (tx) => getFramework(tx, frameworkId));
-  return framework ? { title: `${framework.name} — Toron` } : fallback;
+  return framework ? { title: `${framework.name} · Toron` } : fallback;
 }
 
 export default async function ReferentielDetailPage({

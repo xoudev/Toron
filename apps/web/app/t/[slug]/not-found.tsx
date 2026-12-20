@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 
 import { DashboardLink } from './dashboard-link';
 
-export const metadata: Metadata = { title: 'Page introuvable — Toron' };
+export const metadata: Metadata = { title: 'Page introuvable · Toron' };
 
 /** Page absente dans une organisation (lien périmé, élément supprimé, adresse mal saisie). */
 export default function TenantNotFound() {

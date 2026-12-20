@@ -36,6 +36,7 @@ export const tenants = pgTable(
     docFooterText: text('doc_footer_text'),
     website: text('website'),
     legalMention: text('legal_mention'),
+    docStyleConfig: jsonb('doc_style_config').notNull().default({}),
     defaultLocale: text('default_locale').notNull().default('fr'),
     weeklyDigestEnabled: boolean('weekly_digest_enabled').notNull().default(true),
     lastDigestAt: timestamp('last_digest_at', { withTimezone: true }),

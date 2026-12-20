@@ -2,7 +2,7 @@
 
 import type { MembershipRole } from '@toron/core';
 import type {
-  ApiKeyRow, AuditRow, InvitationRow, LegalEntityRow, OrganisationProfile, ScimTokenRow, ScopeDetail, SiteRow, TenantMemberDetail, TenantSsoConfigRow, WebhookRow,
+  ApiKeyRow, AuditRow, CustomRoleRow, InvitationRow, LegalEntityRow, OrganisationProfile, ScimTokenRow, ScopeDetail, SiteRow, TenantMemberDetail, TenantSsoConfigRow, WebhookRow,
 } from '@toron/db';
 
 import { SectionDonnees } from './section-donnees';
@@ -43,6 +43,7 @@ export function ParametresClient(props: {
   scopes: ScopeDetail[];
   members: TenantMemberDetail[];
   invitations: InvitationRow[];
+  customRoles: CustomRoleRow[];
   pendingInvitations: number;
   journal: JournalPage;
   exportTables: string[];
@@ -79,7 +80,7 @@ export function ParametresClient(props: {
           <SectionModules slug={slug} viewer={props.viewer} disabled={props.profile.disabledModules} />
         ) : null}
         {section === 'membres' ? (
-          <SectionMembres slug={slug} viewer={props.viewer} members={props.members} invitations={props.invitations} />
+          <SectionMembres slug={slug} viewer={props.viewer} members={props.members} invitations={props.invitations} customRoles={props.customRoles} />
         ) : null}
         {section === 'securite' ? (
           <SectionSecurite slug={slug} viewer={props.viewer} members={props.members} profile={props.profile} infra={props.infra} />

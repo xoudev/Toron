@@ -30,16 +30,25 @@ const PORTAL_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 const OPEN: SupplierRequestStatus[] = ['envoyee', 'en_cours'];
 
+export interface CustomSupplierQuestion {
+  id: string;
+  section: string;
+  label: string;
+  help?: string;
+}
+
 export interface SupplierRequestRow {
   id: string;
   supplierId: string;
   contactName: string;
   contactEmail: string;
   message: string | null;
+  templateTitle: string | null;
+  customQuestions: CustomSupplierQuestion[];
   status: SupplierRequestStatus;
   dueOn: string;
   expiresOn: string;
-  answers: Partial<SupplierAnswers>;
+  answers: Record<string, string>;
   comments: Record<string, string>;
   requestedByName: string | null;
   submittedAt: Date | null;
@@ -49,10 +58,15 @@ export interface SupplierRequestRow {
   createdAt: Date;
 }
 
+export interface AllSupplierRequestRow extends SupplierRequestRow {
+  supplierName: string;
+  supplierTier: string;
+}
+
 /** Demandes adressées à un fournisseur, les plus récentes d'abord. */
 export async function listSupplierRequests(tx: TenantTx, supplierId: string): Promise<SupplierRequestRow[]> {
   const rows = (await tx.execute(sql`
-    SELECT r.id, r.supplier_id, r.contact_name, r.contact_email, r.message, r.status,
+    SELECT r.id, r.supplier_id, r.contact_name, r.contact_email, r.message, r.template_title, r.custom_questions, r.status,
            r.due_on::text AS due_on, r.expires_on::text AS expires_on, r.answers, r.comments,
            req.name AS requested_by_name, r.submitted_at::text AS submitted_at,
            rev.name AS reviewed_by_name, r.reviewed_at::text AS reviewed_at, r.assessment_id,
@@ -64,14 +78,53 @@ export async function listSupplierRequests(tx: TenantTx, supplierId: string): Pr
      ORDER BY r.created_at DESC
   `)) as unknown as {
     id: string; supplier_id: string; contact_name: string; contact_email: string; message: string | null;
-    status: SupplierRequestStatus; due_on: string; expires_on: string; answers: Partial<SupplierAnswers>;
+    template_title: string | null; custom_questions: unknown;
+    status: SupplierRequestStatus; due_on: string; expires_on: string; answers: Record<string, string>;
     comments: Record<string, string>; requested_by_name: string | null; submitted_at: string | null;
     reviewed_by_name: string | null; reviewed_at: string | null; assessment_id: string | null; created_at: string;
   }[];
   return rows.map((r) => ({
     id: r.id, supplierId: r.supplier_id, contactName: r.contact_name, contactEmail: r.contact_email,
-    message: r.message, status: r.status, dueOn: r.due_on, expiresOn: r.expires_on, answers: r.answers,
-    comments: r.comments, requestedByName: r.requested_by_name,
+    message: r.message, templateTitle: r.template_title ?? null,
+    customQuestions: Array.isArray(r.custom_questions) ? (r.custom_questions as CustomSupplierQuestion[]) : [],
+    status: r.status, dueOn: r.due_on, expiresOn: r.expires_on, answers: r.answers ?? {},
+    comments: r.comments ?? {}, requestedByName: r.requested_by_name,
+    submittedAt: r.submitted_at ? new Date(r.submitted_at) : null, reviewedByName: r.reviewed_by_name,
+    reviewedAt: r.reviewed_at ? new Date(r.reviewed_at) : null, assessmentId: r.assessment_id,
+    createdAt: new Date(r.created_at),
+  }));
+}
+
+/** Toutes les demandes envoyées aux fournisseurs de l'organisation (écran Questionnaires). */
+export async function listAllSupplierRequests(tx: TenantTx): Promise<AllSupplierRequestRow[]> {
+  const rows = (await tx.execute(sql`
+    SELECT r.id, r.supplier_id, s.name AS supplier_name, s.tier AS supplier_tier,
+           r.contact_name, r.contact_email, r.message, r.template_title, r.custom_questions, r.status,
+           r.due_on::text AS due_on, r.expires_on::text AS expires_on, r.answers, r.comments,
+           req.name AS requested_by_name, r.submitted_at::text AS submitted_at,
+           rev.name AS reviewed_by_name, r.reviewed_at::text AS reviewed_at, r.assessment_id,
+           r.created_at::text AS created_at
+      FROM supplier_requests r
+      JOIN suppliers s ON s.id = r.supplier_id
+      LEFT JOIN users req ON req.id = r.requested_by
+      LEFT JOIN users rev ON rev.id = r.reviewed_by
+     ORDER BY r.created_at DESC
+     LIMIT 100
+  `)) as unknown as {
+    id: string; supplier_id: string; supplier_name: string; supplier_tier: string;
+    contact_name: string; contact_email: string; message: string | null;
+    template_title: string | null; custom_questions: unknown;
+    status: SupplierRequestStatus; due_on: string; expires_on: string; answers: Record<string, string>;
+    comments: Record<string, string>; requested_by_name: string | null; submitted_at: string | null;
+    reviewed_by_name: string | null; reviewed_at: string | null; assessment_id: string | null; created_at: string;
+  }[];
+  return rows.map((r) => ({
+    id: r.id, supplierId: r.supplier_id, supplierName: r.supplier_name, supplierTier: r.supplier_tier,
+    contactName: r.contact_name, contactEmail: r.contact_email,
+    message: r.message, templateTitle: r.template_title ?? null,
+    customQuestions: Array.isArray(r.custom_questions) ? (r.custom_questions as CustomSupplierQuestion[]) : [],
+    status: r.status, dueOn: r.due_on, expiresOn: r.expires_on, answers: r.answers ?? {},
+    comments: r.comments ?? {}, requestedByName: r.requested_by_name,
     submittedAt: r.submitted_at ? new Date(r.submitted_at) : null, reviewedByName: r.reviewed_by_name,
     reviewedAt: r.reviewed_at ? new Date(r.reviewed_at) : null, assessmentId: r.assessment_id,
     createdAt: new Date(r.created_at),
@@ -96,6 +149,8 @@ export interface CreateSupplierRequestInput {
   contactName: string;
   contactEmail: string;
   message: string | null;
+  templateTitle?: string | null;
+  customQuestions?: CustomSupplierQuestion[];
   dueOn: string;
   requestedBy: string;
 }
@@ -106,7 +161,10 @@ export async function createSupplierRequest(tx: TenantTx, input: CreateSupplierR
   const expiresOn = portalExpiresOn(input.dueOn);
   const [row] = await tx.insert(schema.supplierRequests).values({
     tenantId: input.tenantId, supplierId: input.supplierId, contactName: input.contactName,
-    contactEmail: input.contactEmail, message: input.message, tokenHash: hashPortalToken(token),
+    contactEmail: input.contactEmail, message: input.message,
+    templateTitle: input.templateTitle ?? null,
+    customQuestions: input.customQuestions ?? [],
+    tokenHash: hashPortalToken(token),
     dueOn: input.dueOn, expiresOn, requestedBy: input.requestedBy,
   }).returning({ id: schema.supplierRequests.id });
   return { id: row!.id, token, expiresOn };
@@ -150,14 +208,17 @@ export interface PortalRequest {
   requestId: string;
   organisationName: string;
   organisationSlug: string;
+  organisationLogo: string | null;
   supplierId: string;
   supplierName: string;
   contactName: string;
   message: string | null;
+  templateTitle: string | null;
+  customQuestions: CustomSupplierQuestion[];
   status: SupplierRequestStatus;
   dueOn: string;
   expiresOn: string;
-  answers: Partial<SupplierAnswers>;
+  answers: Record<string, string>;
   comments: Record<string, string>;
   submittedAt: Date | null;
 }
@@ -176,7 +237,9 @@ export async function resolvePortalRequest(db: Db, token: string): Promise<Porta
   if (!hit) return null;
   return withTenant(db, hit.tenant_id, async (tx) => {
     const [r] = (await tx.execute(sql`
-      SELECT t.name AS organisation_name, t.slug AS organisation_slug, s.id AS supplier_id, s.name AS supplier_name, r.contact_name, r.message,
+      SELECT t.name AS organisation_name, t.slug AS organisation_slug, t.logo_data_url AS organisation_logo,
+             s.id AS supplier_id, s.name AS supplier_name, r.contact_name, r.message,
+             r.template_title, r.custom_questions,
              r.status, r.due_on::text AS due_on, r.expires_on::text AS expires_on, r.answers, r.comments,
              r.submitted_at::text AS submitted_at
         FROM supplier_requests r
@@ -184,15 +247,20 @@ export async function resolvePortalRequest(db: Db, token: string): Promise<Porta
         JOIN tenants t ON t.id = r.tenant_id
        WHERE r.id = ${hit.request_id}
     `)) as unknown as {
-      organisation_name: string; organisation_slug: string; supplier_id: string; supplier_name: string; contact_name: string; message: string | null;
-      status: SupplierRequestStatus; due_on: string; expires_on: string; answers: Partial<SupplierAnswers>;
+      organisation_name: string; organisation_slug: string; organisation_logo: string | null;
+      supplier_id: string; supplier_name: string; contact_name: string; message: string | null;
+      template_title: string | null; custom_questions: unknown;
+      status: SupplierRequestStatus; due_on: string; expires_on: string; answers: Record<string, string>;
       comments: Record<string, string>; submitted_at: string | null;
     }[];
     if (!r) return null;
     return {
       tenantId: hit.tenant_id, requestId: hit.request_id, organisationName: r.organisation_name,
-      organisationSlug: r.organisation_slug, supplierId: r.supplier_id, supplierName: r.supplier_name, contactName: r.contact_name, message: r.message,
-      status: r.status, dueOn: r.due_on, expiresOn: r.expires_on, answers: r.answers, comments: r.comments,
+      organisationSlug: r.organisation_slug, organisationLogo: r.organisation_logo ?? null,
+      supplierId: r.supplier_id, supplierName: r.supplier_name, contactName: r.contact_name, message: r.message,
+      templateTitle: r.template_title ?? null,
+      customQuestions: Array.isArray(r.custom_questions) ? (r.custom_questions as CustomSupplierQuestion[]) : [],
+      status: r.status, dueOn: r.due_on, expiresOn: r.expires_on, answers: r.answers ?? {}, comments: r.comments ?? {},
       submittedAt: r.submitted_at ? new Date(r.submitted_at) : null,
     };
   });
@@ -202,9 +270,12 @@ export async function resolvePortalRequest(db: Db, token: string): Promise<Porta
  * Enregistre le brouillon du fournisseur, ou le soumet. Ne touche qu'une
  * demande encore ouverte dont le lien vit : sinon rien n'est écrit.
  */
-export async function savePortalDraft(tx: TenantTx, input: { requestId: string; draft: PortalDraft; submit: boolean; today: string }): Promise<boolean> {
+export async function savePortalDraft(
+  tx: TenantTx,
+  input: { requestId: string; draft: { answers: Record<string, string | undefined>; comments: Record<string, string> }; submit: boolean; today: string },
+): Promise<boolean> {
   const rows = await tx.update(schema.supplierRequests).set({
-    answers: input.draft.answers,
+    answers: input.draft.answers as Partial<SupplierAnswers>,
     comments: input.draft.comments,
     status: input.submit ? 'soumise' : 'en_cours',
     ...(input.submit ? { submittedAt: sql`now()` } : {}),

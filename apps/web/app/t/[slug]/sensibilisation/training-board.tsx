@@ -149,7 +149,7 @@ export function TrainingBoard({ slug, today, userId, canManage, sessions, leader
                         <small>{TRAINING_KIND_LABEL[s.kind]}{s.durationMinutes ? ` · ${duration(s.durationMinutes)}` : ''}</small>
                       </div>
                     </td>
-                    <td>{s.audience ?? <span className="ds-muted">—</span>}</td>
+                    <td>{s.audience ?? <span className="ds-muted">-</span>}</td>
                     <td>
                       <div className="trn-rate">
                         <span>{participation(s)}</span>
@@ -344,7 +344,7 @@ function SheetUpload({ slug, session }: { slug: string; session: TrainingSession
   return (
     <form className="trn-upload" onSubmit={keepValues(submit)}>
       <label className="field">Intitulé
-        <input name="title" required minLength={2} maxLength={200} defaultValue={`Feuille d’émargement — ${session.title}`.slice(0, 200)} />
+        <input name="title" required minLength={2} maxLength={200} defaultValue={`Feuille d’émargement : ${session.title}`.slice(0, 200)} />
       </label>
       <label className="field">Fichier (PDF, image, tableur ou document, 10 Mo au plus)
         <input name="file" type="file" required accept=".pdf,.png,.jpg,.jpeg,.csv,.xlsx,.docx,.txt" />
@@ -530,7 +530,7 @@ function SessionForm({ slug, today, userId, members, evidences, initial, session
       {upcoming ? null : (
         <label className="field">Feuille d’émargement ou attestation (coffre de preuves)
           <select name="evidenceId" defaultValue={initial.evidenceId ?? ''}>
-            <option value="">— Aucune pour l’instant —</option>
+            <option value="">- Aucune pour l’instant -</option>
             {sheetOptions.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
           </select>
         </label>

@@ -11,7 +11,7 @@ import { ImportWizard } from './import-wizard';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Importer depuis Excel — Toron' };
+export const metadata: Metadata = { title: 'Importer depuis Excel · Toron' };
 
 export default async function ImportPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -31,7 +31,7 @@ export default async function ImportPage({ params }: { params: Promise<{ slug: s
           <div>
             <h1>Importer depuis Excel</h1>
             <p className="sub">
-              Assistant de migration en 4 étapes — chaque ligne rejetée porte sa cause et sa
+              Assistant de migration en 4 étapes : chaque ligne rejetée porte sa cause et sa
               correction, jamais un « 12 erreurs » sans détail.
             </p>
           </div>

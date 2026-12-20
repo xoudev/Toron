@@ -15,7 +15,7 @@ import { TrainingBoard } from './training-board';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Sensibilisation et formation — Toron' };
+export const metadata: Metadata = { title: 'Sensibilisation et formation · Toron' };
 
 export default async function SensibilisationPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -86,12 +86,12 @@ export default async function SensibilisationPage({ params }: { params: Promise<
           </div>
           <div className="card kpi">
             <span className="kpi-label">Taux de présence</span>
-            <span className="kpi-value">{summary.attendanceRate === null ? '—' : `${summary.attendanceRate}%`}</span>
+            <span className="kpi-value">{summary.attendanceRate === null ? '-' : `${summary.attendanceRate}%`}</span>
             <span className="kpi-sub">présents rapportés aux attendus</span>
           </div>
           <div className={`card kpi ${summary.withoutSheet > 0 ? 'kpi--warn' : summary.held > 0 ? 'kpi--ok' : ''}`}>
             <span className="kpi-label">Feuilles d’émargement</span>
-            <span className="kpi-value">{summary.held === 0 ? '—' : `${sheetsOnFile}/${summary.held}`}</span>
+            <span className="kpi-value">{summary.held === 0 ? '-' : `${sheetsOnFile}/${summary.held}`}</span>
             <span className={`kpi-sub${summary.withoutSheet > 0 ? ' kpi-sub--warn' : ''}`}>
               {summary.withoutSheet > 0
                 ? `${summary.withoutSheet} à déposer au coffre de preuves`

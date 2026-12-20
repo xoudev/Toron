@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { defaultDisabledModules, normalizeDisabledModules, type OptionalModule, type ScopeKind } from '@toron/core';
+import { defaultDisabledModules, normalizeDisabledModules, normalizeDocumentStyle, type DocumentStyleConfig, type OptionalModule, type ScopeKind } from '@toron/core';
 import { eq, sql } from 'drizzle-orm';
 
 import { writeAuditEntry } from '../audit.ts';
@@ -17,6 +17,7 @@ export interface OrganisationProfile {
   docFooterText: string | null;
   website: string | null;
   legalMention: string | null;
+  docStyleConfig: DocumentStyleConfig;
   scopeCount: number; siteCount: number; entityCount: number;
 }
 
@@ -31,12 +32,17 @@ export async function getOrganisationProfile(tx: TenantTx): Promise<Organisation
     docFooterText: schema.tenants.docFooterText,
     website: schema.tenants.website,
     legalMention: schema.tenants.legalMention,
+    docStyleConfig: schema.tenants.docStyleConfig,
     scopeCount: sql<number>`(select count(*)::integer from scopes)`,
     siteCount: sql<number>`(select count(*)::integer from sites)`,
     entityCount: sql<number>`(select count(*)::integer from legal_entities)`,
   }).from(schema.tenants);
   if (!row) throw new Error('Organisation introuvable.');
-  return { ...row, disabledModules: normalizeDisabledModules(row.disabledModules) };
+  return {
+    ...row,
+    disabledModules: normalizeDisabledModules(row.disabledModules),
+    docStyleConfig: normalizeDocumentStyle(row.docStyleConfig, row.brandColor),
+  };
 }
 
 export async function updateOrganisationBranding(tx: TenantTx, input: {
@@ -45,9 +51,30 @@ export async function updateOrganisationBranding(tx: TenantTx, input: {
   docFooterText: string | null;
   website: string | null;
   legalMention: string | null;
+  docStyleConfig?: Partial<DocumentStyleConfig>;
 }): Promise<void> {
-  await tx.update(schema.tenants).set(input)
+  const patch: Record<string, unknown> = {
+    logoDataUrl: input.logoDataUrl,
+    brandColor: input.brandColor,
+    docFooterText: input.docFooterText,
+    website: input.website,
+    legalMention: input.legalMention,
+  };
+  if (input.docStyleConfig !== undefined) {
+    patch.docStyleConfig = normalizeDocumentStyle(input.docStyleConfig, input.brandColor);
+  }
+  await tx.update(schema.tenants).set(patch)
     .where(sql`${schema.tenants.id} = current_setting('app.tenant_id')::uuid`);
+}
+
+/** Applique la charte documentaire unifiée de l'entreprise à tous les documents actifs. */
+export async function applyOrgStyleToAllDocuments(tx: TenantTx, styleConfig: DocumentStyleConfig): Promise<number> {
+  const updated = await tx
+    .update(schema.documents)
+    .set({ styleConfig })
+    .where(sql`${schema.documents.archivedAt} IS NULL`)
+    .returning({ id: schema.documents.id });
+  return updated.length;
 }
 
 /** Modules masqués de l'organisation courante (liste normalisée, dépendances comprises). */

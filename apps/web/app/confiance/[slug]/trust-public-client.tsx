@@ -92,7 +92,7 @@ export function TrustPublicClient({
                   height: 34,
                   borderRadius: 8,
                   background: brandAccent,
-                  color: '#0e1116',
+                  color: 'var(--on-accent)',
                   fontWeight: 700,
                   display: 'inline-flex',
                   alignItems: 'center',

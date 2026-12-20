@@ -52,6 +52,7 @@ export async function GET(
       versionId,
       { publishedOnly: !canManageControls(ctx.role) },
       profile.brandColor,
+      profile.docStyleConfig,
     );
     if (!snapshot || !snapshot.body) return { status: 404 as const };
     const members = await listTenantMembers(tx);
@@ -59,7 +60,7 @@ export async function GET(
     return { status: 200 as const, meta, profile, snapshot, ownerName };
   });
 
-  if (res.status === 403) return new Response('Document classifié — accès refusé', { status: 403 });
+  if (res.status === 403) return new Response('Document classifié : accès refusé', { status: 403 });
   if (res.status === 404) return new Response('Version introuvable ou sans texte', { status: 404 });
 
   const payload = {

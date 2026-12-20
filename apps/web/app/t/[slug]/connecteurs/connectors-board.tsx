@@ -2,7 +2,10 @@
 
 import { CONNECTOR_KINDS, CONNECTOR_META, type ConnectorCheckItem, type ConnectorKind } from '@toron/core';
 import type { ConnectorRow, ConnectorRunRow } from '@toron/db';
+import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+
+import { RowMenu } from '@/components/row-menu';
 
 import {
   createConnectorAction,
@@ -28,6 +31,7 @@ export function ConnectorsBoard({
   connectors: ConnectorRow[];
   controls: { id: string; title: string }[];
 }) {
+  const router = useRouter();
   const [showNew, setShowNew] = useState(false);
   const [kind, setKind] = useState<ConnectorKind>('http_tls');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -63,6 +67,7 @@ export function ConnectorsBoard({
         const list = await loadConnectorRunsAction(slug, c.id);
         setSelectedId(c.id);
         setRuns(list);
+        router.refresh();
       }
     });
   }
@@ -105,7 +110,8 @@ export function ConnectorsBoard({
               else {
                 form.reset();
                 setShowNew(false);
-                setFeedback('Connecteur enregistré. Cliquez sur « Exécuter maintenant » pour lancer la première vérification.');
+                setFeedback('Connecteur enregistré. Cliquez sur « Exécuter » pour lancer la première vérification.');
+                router.refresh();
               }
             });
           }}
@@ -211,28 +217,33 @@ export function ConnectorsBoard({
                         {c.lastSummary ?? 'Lancez une vérification pour analyser la cible.'}
                       </td>
                       <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
-                        <div style={{ display: 'inline-flex', gap: 6 }}>
+                        <div className="tbl-actions">
                           {canEdit ? (
                             <button type="button" className="btn btn-primary btn-sm" disabled={pending} onClick={() => runNow(c)}>
                               Exécuter
                             </button>
                           ) : null}
-                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => openHistory(c.id)}>
-                            Historique
-                          </button>
-                          {canEdit ? (
-                            <button
-                              type="button"
-                              className="btn btn-danger-ghost btn-sm"
-                              disabled={pending}
-                              onClick={() => startTransition(async () => {
-                                await deleteConnectorAction(slug, c.id);
-                                if (selectedId === c.id) { setSelectedId(null); setRuns([]); }
-                              })}
-                            >
-                              Supprimer
-                            </button>
-                          ) : null}
+                          <RowMenu
+                            ariaLabel={`Actions pour ${c.name}`}
+                            items={[
+                              { label: 'Historique des runs', onClick: () => openHistory(c.id) },
+                              ...(canEdit
+                                ? [
+                                    {
+                                      label: 'Supprimer',
+                                      danger: true,
+                                      disabled: pending,
+                                      onClick: () =>
+                                        startTransition(async () => {
+                                          await deleteConnectorAction(slug, c.id);
+                                          if (selectedId === c.id) { setSelectedId(null); setRuns([]); }
+                                          router.refresh();
+                                        }),
+                                    },
+                                  ]
+                                : []),
+                            ]}
+                          />
                         </div>
                       </td>
                     </tr>

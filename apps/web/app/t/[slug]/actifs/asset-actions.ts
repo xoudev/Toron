@@ -42,7 +42,7 @@ export async function createAssetAction(slug: string, input: unknown): Promise<A
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = CreateSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Actif invalide — intitulé, catégorie et cotation DICP (1-4) requis.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Actif invalide : intitulé, catégorie et cotation DICP (1-4) requis.') };
   }
   const d = parsed.data;
   try {
@@ -72,7 +72,7 @@ export async function createAssetAction(slug: string, input: unknown): Promise<A
     revalidatePath(`/t/${slug}/actifs`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création de l’actif a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création de l’actif a échoué : réessayez.')) };
   }
 }
 
@@ -110,7 +110,7 @@ export async function importAssetsCsvAction(
     revalidatePath(`/t/${slug}/actifs`);
     return { ok: true, data: { imported, errors } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_IMPORT', 'L’import a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_IMPORT', 'L’import a échoué : réessayez.')) };
   }
 }
 
@@ -143,7 +143,7 @@ export async function toggleAssetRiskAction(slug: string, input: unknown): Promi
     revalidatePath(`/t/${slug}/actifs`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_LIAISON', 'La liaison au risque a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_LIAISON', 'La liaison au risque a échoué : réessayez.')) };
   }
 }
 
@@ -159,6 +159,6 @@ export async function getAssetRisksAction(
     const riskIds = await withTenant(appDb().db, auth.tenantId, (tx) => listAssetRiskIds(tx, parsed.data));
     return { ok: true, data: { riskIds } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture a échoué : réessayez.')) };
   }
 }

@@ -13,7 +13,7 @@ import { ProcessBoard } from './process-board';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Processus — Toron' };
+export const metadata: Metadata = { title: 'Processus · Toron' };
 
 export default async function ProcessusPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -44,14 +44,14 @@ export default async function ProcessusPage({ params }: { params: Promise<{ slug
             <h1>Processus</h1>
             <p className="sub">
               Cartographie des processus par famille (Management, Réalisation, Support). Chaque
-              fiche porte sa cartouche SIPOC, ses indicateurs et ses exigences — le témoin d’accentuation
+              fiche porte sa cartouche SIPOC, ses indicateurs et ses exigences : le témoin d’accentuation
               marque un contrôle ISO 27001 adossé au QMS : sécurité et qualité mutualisées.
             </p>
           </div>
         </div>
         {alerts > 0 ? (
           <div className="mut-band" style={{ marginBottom: 16 }}>
-            <p><b>{alerts} processus en alerte</b> — indicateur critique ou non-conformité ouverte. À traiter en priorité.</p>
+            <p><b>{alerts} processus en alerte</b> : indicateur critique ou non-conformité ouverte. À traiter en priorité.</p>
           </div>
         ) : null}
         <ProcessBoard slug={slug} canManage={canManage} processes={processes} risks={riskPicker} members={members} />

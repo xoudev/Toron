@@ -10,7 +10,7 @@ import { Activation2fa } from './activation-2fa';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Activer la double authentification — Toron' };
+export const metadata: Metadata = { title: 'Activer la double authentification · Toron' };
 
 /**
  * L'activation du TOTP exige une session ouverte : sinon, connexion puis retour

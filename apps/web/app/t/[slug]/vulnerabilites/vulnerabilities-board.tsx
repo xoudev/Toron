@@ -14,7 +14,10 @@ import {
   type VulnerabilityStatus,
 } from '@toron/core';
 import type { VulnerabilityRow } from '@toron/db';
+import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
+
+import { RowMenu, type RowMenuItem } from '@/components/row-menu';
 
 import {
   createActionFromVulnerability,
@@ -53,6 +56,7 @@ export function VulnerabilitiesBoard({
   risks: OptionItem[];
   members: { id: string; name: string }[];
 }) {
+  const router = useRouter();
   const [showForm, setShowForm] = useState(false);
   const [filterSeverity, setFilterSeverity] = useState<string>('toutes');
   const [filterStatus, setFilterStatus] = useState<string>('ouvertes');
@@ -89,6 +93,7 @@ export function VulnerabilitiesBoard({
         form.reset();
         setShowForm(false);
         setFeedback('Vulnérabilité enregistrée avec son échéance SLA.');
+        router.refresh();
       }
     });
   }
@@ -98,6 +103,7 @@ export function VulnerabilitiesBoard({
     startTransition(async () => {
       const res = await updateVulnerabilityStatusAction(slug, { id, status });
       if (!res.ok) setError(res.message);
+      else router.refresh();
     });
   }
 
@@ -113,7 +119,10 @@ export function VulnerabilitiesBoard({
         ownerUserId: row.ownerUserId,
       });
       if (!res.ok) setError(res.message);
-      else setFeedback('Action corrective créée dans le Plan d’action et reliée à cette vulnérabilité.');
+      else {
+        setFeedback('Action corrective créée dans le Plan d’action et reliée à cette vulnérabilité.');
+        router.refresh();
+      }
     });
   }
 
@@ -122,6 +131,7 @@ export function VulnerabilitiesBoard({
     startTransition(async () => {
       const res = await deleteVulnerabilityAction(slug, id);
       if (!res.ok) setError(res.message);
+      else router.refresh();
     });
   }
 
@@ -152,6 +162,15 @@ export function VulnerabilitiesBoard({
               <option key={s} value={s}>{VULNERABILITY_SEVERITY_LABEL[s]}</option>
             ))}
           </select>
+          {filterStatus !== 'ouvertes' || filterSeverity !== 'toutes' || query.trim() ? (
+            <button
+              type="button"
+              className="ds-reset-btn"
+              onClick={() => { setFilterStatus('ouvertes'); setFilterSeverity('toutes'); setQuery(''); }}
+            >
+              Réinitialiser · {filtered.length}/{rows.length}
+            </button>
+          ) : null}
         </div>
         {canManage ? (
           <button
@@ -275,7 +294,7 @@ export function VulnerabilitiesBoard({
                   <th style={{ width: 190 }}>Actif / Responsable</th>
                   <th style={{ width: 130 }}>SLA</th>
                   <th style={{ width: 130 }}>Statut</th>
-                  {canManage ? <th style={{ width: 260, textAlign: 'right' }}>Actions</th> : null}
+                  {canManage ? <th style={{ width: 168, textAlign: 'right' }}>Actions</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -305,11 +324,11 @@ export function VulnerabilitiesBoard({
                         ) : null}
                       </td>
                       <td>
-                        <div>{row.affectedAssetName ?? <span className="ds-muted">—</span>}</div>
+                        <div>{row.affectedAssetName ?? <span className="ds-muted">-</span>}</div>
                         <div className="ds-muted" style={{ fontSize: 12 }}>{row.ownerName ?? 'Non assigné'}</div>
                       </td>
                       <td className="ds-mono" style={{ whiteSpace: 'nowrap' }}>
-                        <div>{row.dueDate ?? '—'}</div>
+                        <div>{row.dueDate ?? '-'}</div>
                         {sla === 'en_retard' ? (
                           <span className="badge badge--danger" style={{ marginTop: 4 }}>SLA dépassé</span>
                         ) : sla === 'bientot' ? (
@@ -326,31 +345,29 @@ export function VulnerabilitiesBoard({
                       </td>
                       {canManage ? (
                         <td style={{ textAlign: 'right' }}>
-                          <div className="row-actions">
-                            {row.status === 'ouverte' ? (
-                              <button type="button" className="btn btn-ghost btn-sm" disabled={pending} onClick={() => transitionStatus(row.id, 'en_cours')}>
-                                Traiter
-                              </button>
-                            ) : null}
-                            {row.status === 'en_cours' ? (
-                              <button type="button" className="btn btn-ghost btn-sm" disabled={pending} onClick={() => transitionStatus(row.id, 'retest')}>
-                                Re-test
-                              </button>
-                            ) : null}
-                            {isVulnerabilityOpen(row.status) ? (
-                              <button type="button" className="btn btn-primary btn-sm" disabled={pending} onClick={() => transitionStatus(row.id, 'corrigee')}>
-                                Corrigée
-                              </button>
-                            ) : null}
-                            {!row.linkedActionId && isVulnerabilityOpen(row.status) ? (
-                              <button type="button" className="btn btn-ghost btn-sm" disabled={pending} onClick={() => convertToAction(row)}>
-                                + Action
-                              </button>
-                            ) : null}
-                            <button type="button" className="btn btn-danger-ghost btn-sm" disabled={pending} onClick={() => removeItem(row.id)}>
-                              Supprimer
-                            </button>
-                          </div>
+                          {(() => {
+                            const menuItems: RowMenuItem[] = [];
+                            if (row.status === 'ouverte') {
+                              menuItems.push({ label: 'Passer en cours', disabled: pending, onClick: () => transitionStatus(row.id, 'en_cours') });
+                            }
+                            if (row.status === 'en_cours') {
+                              menuItems.push({ label: 'Passer en re-test', disabled: pending, onClick: () => transitionStatus(row.id, 'retest') });
+                            }
+                            if (!row.linkedActionId && isVulnerabilityOpen(row.status)) {
+                              menuItems.push({ label: 'Créer une action corrective', disabled: pending, onClick: () => convertToAction(row) });
+                            }
+                            menuItems.push({ label: 'Supprimer', danger: true, disabled: pending, onClick: () => removeItem(row.id) });
+                            return (
+                              <div className="tbl-actions">
+                                {isVulnerabilityOpen(row.status) ? (
+                                  <button type="button" className="btn btn-primary btn-sm" disabled={pending} onClick={() => transitionStatus(row.id, 'corrigee')}>
+                                    Corrigée
+                                  </button>
+                                ) : null}
+                                <RowMenu items={menuItems} ariaLabel={`Actions pour ${row.title}`} />
+                              </div>
+                            );
+                          })()}
                         </td>
                       ) : null}
                     </tr>

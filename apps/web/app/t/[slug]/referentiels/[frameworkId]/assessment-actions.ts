@@ -28,6 +28,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 import { appDb } from '@/lib/db';
+import { sealExportNow } from '@/lib/seal-export-now';
 import { authorizeManager, isActionError, logFailure, type ActionResult } from '@/lib/action-guard';
 
 function revalidateDetail(slug: string, frameworkId: string) {
@@ -56,7 +57,7 @@ export async function createActionFromGapAction(
     })
     .safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Écart invalide — rechargez la page et réessayez.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Écart invalide : rechargez la page et réessayez.') };
   }
   const d = parsed.data;
   try {
@@ -67,7 +68,7 @@ export async function createActionFromGapAction(
       if (existing) return { outcome: 'existing' as const, actionId: existing };
       const id = await createAction(tx, {
         tenantId: auth.tenantId,
-        title: `Corriger l’écart — ${d.requirementRef} ${d.requirementTitle}`.slice(0, 200),
+        title: `Corriger l’écart : ${d.requirementRef} ${d.requirementTitle}`.slice(0, 200),
         description: `Action corrective ouverte depuis l’évaluation pour l’exigence ${d.requirementRef}.`,
         originType: 'assessment',
         originId: d.assessmentId,
@@ -90,13 +91,13 @@ export async function createActionFromGapAction(
     if (result.outcome === 'not_gap') {
       return {
         ok: false,
-        error: appError('ECART_NON_ENREGISTRE', 'Cette exigence n’est pas enregistrée en écart — enregistrez d’abord le statut « Écart », puis créez l’action.'),
+        error: appError('ECART_NON_ENREGISTRE', 'Cette exigence n’est pas enregistrée en écart : enregistrez d’abord le statut « Écart », puis créez l’action.'),
       };
     }
     if (result.outcome === 'created') revalidatePath(`/t/${slug}/plan-action`);
     return { ok: true, data: { actionId: result.actionId, existing: result.outcome === 'existing' } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création de l’action a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création de l’action a échoué : réessayez.')) };
   }
 }
 
@@ -115,7 +116,7 @@ export async function createAssessmentAction(
     })
     .safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Campagne invalide — choisissez un périmètre et un intitulé.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Campagne invalide : choisissez un périmètre et un intitulé.') };
   }
   const d = parsed.data;
   try {
@@ -152,7 +153,7 @@ export async function createAssessmentAction(
       return { outcome: 'created' as const, id };
     });
     if (result.outcome === 'not_found') {
-      return { ok: false, error: appError('REFERENTIEL_INTROUVABLE', 'Ce référentiel n’existe plus — rechargez la page.') };
+      return { ok: false, error: appError('REFERENTIEL_INTROUVABLE', 'Ce référentiel n’existe plus : rechargez la page.') };
     }
     if (result.outcome === 'entity_required') {
       return {
@@ -165,7 +166,7 @@ export async function createAssessmentAction(
   } catch (err) {
     return {
       ok: false,
-      error: logFailure(err, appError('ECHEC_CAMPAGNE', 'La création de la campagne a échoué — réessayez.')),
+      error: logFailure(err, appError('ECHEC_CAMPAGNE', 'La création de la campagne a échoué : réessayez.')),
     };
   }
 }
@@ -194,14 +195,14 @@ export async function setItemStatusAction(
     })
     .safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Statut invalide — rechargez la page et réessayez.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Statut invalide : rechargez la page et réessayez.') };
   }
   // Validation métier en amont (miroir du CHECK en base, S2) : message clair
   // avant l'aller-retour DB.
   if (!isSoaItemValid({ status: parsed.data.status, soaJustification: parsed.data.soaJustification ?? null })) {
     return {
       ok: false,
-      error: appError('JUSTIFICATION_REQUISE', 'Une exclusion (non applicable) exige une justification — saisissez-la, puis validez.'),
+      error: appError('JUSTIFICATION_REQUISE', 'Une exclusion (non applicable) exige une justification : saisissez-la, puis validez.'),
     };
   }
   // Inclusion dans la SoA et justification se déduisent du statut, pas du client.
@@ -238,18 +239,18 @@ export async function setItemStatusAction(
       return n > 0 ? ('updated' as const) : ('not_found' as const);
     });
     if (outcome === 'not_found') {
-      return { ok: false, error: appError('ITEM_INTROUVABLE', 'Cette exigence n’est pas dans la campagne — rechargez la page.') };
+      return { ok: false, error: appError('ITEM_INTROUVABLE', 'Cette exigence n’est pas dans la campagne : rechargez la page.') };
     }
     if (outcome === 'closed') {
       return {
         ok: false,
-        error: appError('CAMPAGNE_CLOTUREE', 'Cette campagne est clôturée, ses statuts sont figés — ouvrez une nouvelle campagne pour réévaluer.'),
+        error: appError('CAMPAGNE_CLOTUREE', 'Cette campagne est clôturée, ses statuts sont figés : ouvrez une nouvelle campagne pour réévaluer.'),
       };
     }
     if (outcome === 'not_excludable') {
       return {
         ok: false,
-        error: appError('EXCLUSION_INTERDITE', 'Les clauses 4 à 10 d’ISO 27001 ne peuvent pas être exclues ; seules les mesures de l’Annexe A le peuvent — choisissez un autre statut.'),
+        error: appError('EXCLUSION_INTERDITE', 'Les clauses 4 à 10 d’ISO 27001 ne peuvent pas être exclues ; seules les mesures de l’Annexe A le peuvent : choisissez un autre statut.'),
       };
     }
     revalidateDetail(slug, parsed.data.frameworkId);
@@ -257,7 +258,7 @@ export async function setItemStatusAction(
   } catch (err) {
     return {
       ok: false,
-      error: logFailure(err, appError('ECHEC_STATUT', 'L’enregistrement du statut a échoué — réessayez.')),
+      error: logFailure(err, appError('ECHEC_STATUT', 'L’enregistrement du statut a échoué : réessayez.')),
     };
   }
 }
@@ -285,6 +286,7 @@ export async function requestSoaExportAction(
         objectRef: parsed.data.assessmentId,
         requestedBy: auth.userId,
       });
+      await sealExportNow(tx, { exportId: id, type: 'soa', objectRef: parsed.data.assessmentId });
       await writeAuditEntry(tx, {
         tenantId: auth.tenantId,
         actorUserId: auth.userId,
@@ -302,7 +304,7 @@ export async function requestSoaExportAction(
   } catch (err) {
     return {
       ok: false,
-      error: logFailure(err, appError('ECHEC_EXPORT', 'La demande d’export a échoué — réessayez.')),
+      error: logFailure(err, appError('ECHEC_EXPORT', 'La demande d’export a échoué : réessayez.')),
     };
   }
 }
@@ -372,14 +374,14 @@ export async function closeAssessmentAction(
       return n;
     });
     if (closed === 0) {
-      return { ok: false, error: appError('CAMPAGNE_INTROUVABLE', 'Cette campagne n’existe plus — rechargez la page.') };
+      return { ok: false, error: appError('CAMPAGNE_INTROUVABLE', 'Cette campagne n’existe plus : rechargez la page.') };
     }
     revalidateDetail(slug, parsed.data.frameworkId);
     return { ok: true, data: undefined };
   } catch (err) {
     return {
       ok: false,
-      error: logFailure(err, appError('ECHEC_CLOTURE', 'La clôture a échoué — réessayez.')),
+      error: logFailure(err, appError('ECHEC_CLOTURE', 'La clôture a échoué : réessayez.')),
     };
   }
 }

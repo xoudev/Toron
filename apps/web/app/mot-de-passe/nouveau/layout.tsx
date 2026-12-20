@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 // La page est un composant client : le titre de l'étape (onglets, lecteurs
 // d'écran) est porté par ce layout.
-export const metadata: Metadata = { title: 'Nouveau mot de passe — Toron' };
+export const metadata: Metadata = { title: 'Nouveau mot de passe · Toron' };
 
 export default function NouveauMotDePasseLayout({ children }: { children: ReactNode }) {
   return <>{children}</>;

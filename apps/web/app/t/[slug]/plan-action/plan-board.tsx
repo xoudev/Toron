@@ -39,7 +39,7 @@ const ORIGIN_SCREEN: Partial<Record<string, string>> = {
 };
 
 function fmtDate(d: string | null): string {
-  if (!d) return '—';
+  if (!d) return '-';
   const [y, m, day] = d.slice(0, 10).split('-');
   return `${day}/${m}/${y}`;
 }
@@ -107,7 +107,7 @@ export function PlanBoard({ slug, canManage, risksEnabled, actions, members, vie
       <div className="ds-toolbar">
         <div className="ds-search">
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M16.5 16.5 20.5 20.5" /></svg>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher — ACT-142, intitulé" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher ACT-142 ou intitulé..." />
         </div>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as StatusFilter)} aria-label="Filtrer par statut">
           {STATUS_FILTERS.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
@@ -120,12 +120,12 @@ export function PlanBoard({ slug, canManage, risksEnabled, actions, members, vie
         </select>
         <select value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Filtrer par priorité">
           <option value="">Toutes priorités</option>
-          <option value="p1">P1 — haute</option>
-          <option value="p2">P2 — moyenne</option>
-          <option value="p3">P3 — basse</option>
+          <option value="p1">P1 : haute</option>
+          <option value="p2">P2 : moyenne</option>
+          <option value="p3">P3 : basse</option>
         </select>
         {filtered ? (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setStatusFilter('ouvertes'); setOwner(''); setPriority(''); setQuery(''); }}>
+          <button type="button" className="ds-reset-btn" onClick={() => { setStatusFilter('ouvertes'); setOwner(''); setPriority(''); setQuery(''); }}>
             Réinitialiser · {shown.length}/{actions.length}
           </button>
         ) : null}
@@ -163,7 +163,7 @@ function TableView({ slug, risksEnabled, actions, canManage, selected, onToggleS
           <p>
             {canManage && risksEnabled
               ? <>Pour traiter un risque, ouvrez-le dans le <a href={`/t/${slug}/risques`}>Registre des risques</a> et utilisez « + Planifier une action » : l’action y restera liée. Vous pouvez aussi créer ici une action libre.</>
-              : `Elles naîtront de vos évaluations, audits et incidents${canManage ? ' — ou créez-en une' : ''}.`}
+              : `Elles naîtront de vos évaluations, audits et incidents${canManage ? ' : ou créez-en une' : ''}.`}
           </p>
         </div>
       );
@@ -193,9 +193,9 @@ function TableView({ slug, risksEnabled, actions, canManage, selected, onToggleS
                 <td><div className="ds-primary">{a.title}</div></td>
                 <td><span className="ds-chip">{ORIGIN_LABEL[a.originType] ?? a.originType}</span></td>
                 <td><span className={`prio prio--${a.priority}`}>{PRIORITY_LABEL[a.priority]}</span></td>
-                <td><div className="ds-owner"><span className="ds-avatar" title={a.ownerName ?? undefined}>{initials(a.ownerName)}</span><span>{a.ownerName ?? '—'}</span></div></td>
+                <td><div className="ds-owner"><span className="ds-avatar" title={a.ownerName ?? undefined}>{initials(a.ownerName)}</span><span>{a.ownerName ?? '-'}</span></div></td>
                 <td className="ds-mono" style={{ color: a.effectiveStatus === 'en_retard' ? 'var(--danger)' : undefined, fontWeight: a.effectiveStatus === 'en_retard' ? 600 : undefined }}>{fmtDate(a.dueDate)}</td>
-                <td className="ds-mono">{a.subtaskTotal > 0 ? `${a.subtaskDone}/${a.subtaskTotal}` : '—'}</td>
+                <td className="ds-mono">{a.subtaskTotal > 0 ? `${a.subtaskDone}/${a.subtaskTotal}` : '-'}</td>
                 <td><StatusTag status={a.effectiveStatus} /></td>
               </tr>
             ))}
@@ -266,8 +266,8 @@ function ActionCreateDialog({ slug, risksEnabled, members, onClose }: { slug: st
         <label className="field">Intitulé<input name="title" minLength={2} required placeholder="Corriger l’écart…" /></label>
         <label className="field">Description<textarea name="description" rows={2} /></label>
         <div className="risk-form-grid">
-          <label className="field">Responsable<select name="ownerUserId" defaultValue=""><option value="">— Non attribuée —</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>
-          <label className="field">Priorité<select name="priority" defaultValue="p2"><option value="p1">P1 — haute</option><option value="p2">P2 — moyenne</option><option value="p3">P3 — basse</option></select></label>
+          <label className="field">Responsable<select name="ownerUserId" defaultValue=""><option value="">- Non attribuée -</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>
+          <label className="field">Priorité<select name="priority" defaultValue="p2"><option value="p1">P1 : haute</option><option value="p2">P2 : moyenne</option><option value="p3">P3 : basse</option></select></label>
           <label className="field">Échéance<input type="date" name="dueDate" /></label>
         </div>
         {/* Après les champs : le lien ne doit pas prendre le focus initial du Dialog. */}
@@ -325,8 +325,8 @@ function ActionDrawer({ slug, members, action, canManage, onClose }: { slug: str
         <label className="field">Intitulé<input name="title" defaultValue={action.title} minLength={2} required disabled={!canManage} /></label>
         <label className="field">Description<textarea name="description" defaultValue={action.description ?? ''} rows={2} disabled={!canManage} /></label>
         <div className="risk-form-grid">
-          <label className="field">Responsable<select name="ownerUserId" defaultValue={action.ownerUserId ?? ''} disabled={!canManage}><option value="">— Non attribuée —</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>
-          <label className="field">Priorité<select name="priority" defaultValue={action.priority} disabled={!canManage}><option value="p1">P1 — haute</option><option value="p2">P2 — moyenne</option><option value="p3">P3 — basse</option></select></label>
+          <label className="field">Responsable<select name="ownerUserId" defaultValue={action.ownerUserId ?? ''} disabled={!canManage}><option value="">- Non attribuée -</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>
+          <label className="field">Priorité<select name="priority" defaultValue={action.priority} disabled={!canManage}><option value="p1">P1 : haute</option><option value="p2">P2 : moyenne</option><option value="p3">P3 : basse</option></select></label>
           <label className="field">Échéance<input type="date" name="dueDate" defaultValue={action.dueDate?.slice(0, 10) ?? ''} disabled={!canManage} /></label>
         </div>
         {canManage ? <button type="submit" className="btn btn-ghost btn-sm" disabled={pending} style={{ marginTop: 8 }}>{pending ? 'Enregistrement…' : 'Enregistrer'}</button> : null}

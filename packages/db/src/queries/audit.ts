@@ -17,7 +17,10 @@ export interface AuditRow {
   action: string;
   objectType: string;
   objectId: string | null;
+  before: unknown;
+  after: unknown;
   ip: string | null;
+  userAgent: string | null;
 }
 
 /** Nombre total d'entrées correspondant au filtre, pour la pagination. */
@@ -43,7 +46,7 @@ export async function listAuditLog(
   const prefix = opts.actionPrefix?.trim();
   const rows = await tx.execute(sql`
     SELECT a.id, a.seq, a.prev_hash, a.hash, a.at::text AS at, u.name AS actor_name, a.action,
-           a.object_type, a.object_id, host(a.ip) AS ip
+           a.object_type, a.object_id, a.before, a.after, host(a.ip) AS ip, a.user_agent
     FROM audit_log a
     LEFT JOIN users u ON u.id = a.actor_user_id
     ${prefix ? sql`WHERE a.action LIKE ${prefix + '%'}` : sql``}
@@ -61,7 +64,10 @@ export async function listAuditLog(
       action: string;
       object_type: string;
       object_id: string | null;
+      before: unknown;
+      after: unknown;
       ip: string | null;
+      user_agent: string | null;
     }[]
   ).map((r) => ({
     id: r.id,
@@ -73,7 +79,10 @@ export async function listAuditLog(
     action: r.action,
     objectType: r.object_type,
     objectId: r.object_id,
+    before: r.before ?? null,
+    after: r.after ?? null,
     ip: r.ip,
+    userAgent: r.user_agent ?? null,
   }));
 }
 

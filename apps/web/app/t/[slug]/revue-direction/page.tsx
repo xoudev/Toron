@@ -17,7 +17,7 @@ import { ReviewBoard } from './review-board';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Revue de direction — Toron' };
+export const metadata: Metadata = { title: 'Revue de direction · Toron' };
 
 export default async function RevueDirectionPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -93,7 +93,7 @@ export default async function RevueDirectionPage({ params }: { params: Promise<{
           </div>
         </div>
         <div className="mut-band" style={{ marginBottom: 16 }}>
-          <p><b>Ordre du jour prêt</b> — {ready} des 7 entrées de la clause 9.3.2 sont déjà alimentées par vos données réelles (actions, audits, risques, indicateurs).</p>
+          <p><b>Ordre du jour prêt</b> : {ready} des 7 entrées de la clause 9.3.2 sont déjà alimentées par vos données réelles (actions, audits, risques, indicateurs).</p>
         </div>
         <ReviewBoard slug={slug} canManage={canManage} reviews={reviews} agenda={agenda} members={members} nextReviewDefault={nextReviewDefault} />
       </main>

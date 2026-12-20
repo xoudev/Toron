@@ -53,7 +53,7 @@ export function ReviewBoard({
       </div>
 
       {reviews.length === 0 ? (
-        <div className="empty-state"><h2>Aucune revue</h2><p>Programmez une revue de direction — l’ordre du jour se remplit depuis vos données.</p></div>
+        <div className="empty-state"><h2>Aucune revue</h2><p>Programmez une revue de direction : l’ordre du jour se remplit depuis vos données.</p></div>
       ) : (
         <div className="ds-table-card"><div className="ds-scroll">
           <table className="ds-table" style={{ minWidth: 820 }}>
@@ -83,7 +83,7 @@ export function ReviewBoard({
 function AgendaView({ agenda }: { agenda: AgendaSection[] }) {
   return (
     <div className="drawer-section">
-      <p className="drawer-section-label">Ordre du jour — auto-généré (clause 9.3)</p>
+      <p className="drawer-section-label">Ordre du jour : auto-généré (clause 9.3)</p>
       {agenda.map((s) => (
         <div className="rv-sec" key={s.n}>
           <span className="rv-clause">{s.clause}</span>
@@ -272,7 +272,7 @@ function CreateDialog({ slug, nextReviewDefault, onClose, onCreated }: { slug: s
   return (
     <Dialog title="Programmer une revue de direction" onClose={onClose}>
       <form onSubmit={keepValues(submit)}>
-        <label className="field">Intitulé<input name="title" minLength={2} required placeholder="Revue de direction — S2 2026" /></label>
+        <label className="field">Intitulé<input name="title" minLength={2} required placeholder="Revue de direction : S2 2026" /></label>
         <div className="risk-form-grid">
           <label className="field">Date de séance<input type="date" name="heldAt" /></label>
           <label className="field">Prochaine revue<input type="date" name="nextReviewAt" defaultValue={nextReviewDefault} /></label>

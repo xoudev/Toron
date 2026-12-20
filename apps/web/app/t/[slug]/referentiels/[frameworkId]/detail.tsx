@@ -295,7 +295,7 @@ export function ReferentielDetail({
               {mutualizedOnly
                 ? 'Aucune exigence mutualisée dans ce nœud.'
                 : !framework.isBuiltin && canManage
-                  ? 'Ce référentiel interne n’a pas encore d’exigence — ajoutez la première ci-dessous.'
+                  ? 'Ce référentiel interne n’a pas encore d’exigence : ajoutez la première ci-dessous.'
                   : 'Aucune exigence dans ce nœud.'}
             </p>
           ) : (
@@ -326,7 +326,7 @@ export function ReferentielDetail({
                         ) : null}
                         {linkedIds.slice(0, 2).map((cid) => (
                           <span className="control-chip" key={cid}>
-                            {truncate(controlsById.get(cid)?.title ?? '—', 26)}
+                            {truncate(controlsById.get(cid)?.title ?? '-', 26)}
                           </span>
                         ))}
                         {linkedIds.length > 2 ? (
@@ -590,7 +590,7 @@ function RequirementPanel({
             </p>
           ) : null}
           <p style={{ marginTop: 6, fontSize: 11, color: 'var(--text-3)' }}>
-            Campagne clôturée — statut figé.
+            Campagne clôturée : statut figé.
           </p>
         </div>
       ) : null}
@@ -600,7 +600,7 @@ function RequirementPanel({
           <div className="mut-callout">
             <span className="thread-start" aria-hidden="true" />
             <span>
-              <b>Exigence mutualisée</b> — les contrôles rattachés couvrent aussi&nbsp;:
+              <b>Exigence mutualisée</b> : les contrôles rattachés couvrent aussi&nbsp;:
             </span>
             {otherFrameworks.map((code) => (
               <span className="mut-tag" key={code}>
@@ -786,7 +786,7 @@ function DeleteControlDialog({
         if (res.ok) setImpact(res.data);
         else setError(res.error.message);
       } catch {
-        if (!cancelled) setError('L’analyse de l’impact a échoué — fermez et réessayez.');
+        if (!cancelled) setError('L’analyse de l’impact a échoué : fermez et réessayez.');
       } finally {
         if (!cancelled) setLoading(false);
       }

@@ -8,6 +8,7 @@ import { NextResponse } from 'next/server';
 
 import { authDb } from '@/lib/db';
 import { env } from '@/lib/env';
+import { logSecurityEvent } from '@/lib/logger';
 import { decryptSsoSecret, discoverOidc, getOidcConfig, verifyOidcIdToken } from '@/lib/oidc';
 import { safeInternalPath } from '@/lib/safe-path';
 
@@ -38,6 +39,7 @@ export async function GET(req: Request) {
   const rawStateCookie = cookieStore.get('toron_oidc_state')?.value;
 
   if (!code || !state || !rawStateCookie) {
+    logSecurityEvent('sso.callback_invalid_state', { route: '/api/auth/sso/callback', status: 302 }, 'warn');
     return NextResponse.redirect(new URL('/connexion?sso_err=state', baseUrl));
   }
 
@@ -101,6 +103,7 @@ export async function GET(req: Request) {
       signal: AbortSignal.timeout(8000),
     });
     if (!tokenRes.ok) {
+      logSecurityEvent('sso.token_exchange_failed', { route: '/api/auth/sso/callback', tenantSlug: tenantSlug ?? undefined, status: tokenRes.status }, 'warn');
       return NextResponse.redirect(new URL('/connexion?sso_err=token', baseUrl));
     }
     const tokens = (await tokenRes.json()) as { access_token?: string; id_token?: string };

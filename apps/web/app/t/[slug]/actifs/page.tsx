@@ -14,7 +14,7 @@ import { AssetInventory } from './asset-inventory';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Cartographie des actifs — Toron' };
+export const metadata: Metadata = { title: 'Cartographie des actifs · Toron' };
 
 export default async function ActifsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -60,7 +60,7 @@ export default async function ActifsPage({ params }: { params: Promise<{ slug: s
         {sensitive > 0 ? (
           <div className="mut-band" style={{ marginBottom: 16 }}>
             <p>
-              <b>{sensitive} actif{sensitive > 1 ? 's' : ''} critique{sensitive > 1 ? 's' : ''}</b> (sensibilité 4) — à couvrir en priorité par des contrôles et des risques traités.
+              <b>{sensitive} actif{sensitive > 1 ? 's' : ''} critique{sensitive > 1 ? 's' : ''}</b> (sensibilité 4) : à couvrir en priorité par des contrôles et des risques traités.
             </p>
           </div>
         ) : null}

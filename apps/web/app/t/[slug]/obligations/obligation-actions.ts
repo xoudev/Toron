@@ -59,7 +59,7 @@ export async function updateEntityNis2Action(slug: string, input: unknown): Prom
   const auth = await authorizeConfigurer(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = EntitySchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Qualification invalide — vérifiez l’effectif, le chiffre d’affaires et le bilan (nombres positifs).') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Qualification invalide : vérifiez l’effectif, le chiffre d’affaires et le bilan (nombres positifs).') };
   const d = parsed.data;
   if (d.override && !d.overrideReason) {
     return { ok: false, error: appError('SAISIE_INVALIDE', 'Indiquez pourquoi la qualification retenue diffère du calcul (désignation, cas particulier).') };
@@ -76,11 +76,11 @@ export async function updateEntityNis2Action(slug: string, input: unknown): Prom
       }
       return affected;
     });
-    if (n === 0) return { ok: false, error: appError('INTROUVABLE', 'Cette entité n’existe plus — rechargez la page.') };
+    if (n === 0) return { ok: false, error: appError('INTROUVABLE', 'Cette entité n’existe plus : rechargez la page.') };
     revalidatePath(`/t/${slug}/obligations`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'L’enregistrement de la qualification a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'L’enregistrement de la qualification a échoué : réessayez.')) };
   }
 }
 
@@ -98,11 +98,11 @@ export async function addSuggestedObligationsAction(slug: string, entityId: stri
       if (count > 0) await writeAuditEntry(tx, { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'obligation.suggestions', objectType: 'legal_entity', objectId: entity.id, after: { added: count, qualification: q.status }, ip: auth.ip, userAgent: auth.userAgent });
       return count;
     });
-    if (added === null) return { ok: false, error: appError('INTROUVABLE', 'Cette entité n’existe plus — rechargez la page.') };
+    if (added === null) return { ok: false, error: appError('INTROUVABLE', 'Cette entité n’existe plus : rechargez la page.') };
     revalidatePath(`/t/${slug}/obligations`);
     return { ok: true, data: { added } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'L’ajout des obligations suggérées a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'L’ajout des obligations suggérées a échoué : réessayez.')) };
   }
 }
 
@@ -128,7 +128,7 @@ export async function createObligationAction(slug: string, input: unknown): Prom
   const auth = await authorizeManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = ObligationSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Obligation invalide — un intitulé et un régime sont requis.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Obligation invalide : un intitulé et un régime sont requis.') };
   const missing = checkJustification(parsed.data);
   if (missing) return { ok: false, error: missing };
   try {
@@ -141,7 +141,7 @@ export async function createObligationAction(slug: string, input: unknown): Prom
     revalidatePath(`/t/${slug}/obligations`);
     return { ok: true, data: { id } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création de l’obligation a échoué — vérifiez l’entité choisie, puis réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création de l’obligation a échoué : vérifiez l’entité choisie, puis réessayez.')) };
   }
 }
 
@@ -149,7 +149,7 @@ export async function updateObligationAction(slug: string, input: unknown): Prom
   const auth = await authorizeManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = ObligationSchema.extend({ obligationId: z.uuid() }).safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Modifications invalides — un intitulé et un régime sont requis.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Modifications invalides : un intitulé et un régime sont requis.') };
   const { obligationId, ...d } = parsed.data;
   const missing = checkJustification(d);
   if (missing) return { ok: false, error: missing };
@@ -161,11 +161,11 @@ export async function updateObligationAction(slug: string, input: unknown): Prom
       if (affected > 0) await notifyAssignment(tx, { tenantId: auth.tenantId, slug, actorUserId: auth.userId, subject: 'obligation', objectId: obligationId, objectTitle: d.title, previousOwnerId: previousOwnerId, nextOwnerId: d.ownerUserId });
       return affected;
     });
-    if (n === 0) return { ok: false, error: appError('INTROUVABLE', 'Cette obligation n’existe plus — rechargez la page.') };
+    if (n === 0) return { ok: false, error: appError('INTROUVABLE', 'Cette obligation n’existe plus : rechargez la page.') };
     revalidatePath(`/t/${slug}/obligations`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour a échoué : réessayez.')) };
   }
 }
 
@@ -180,10 +180,10 @@ export async function deleteObligationAction(slug: string, obligationId: string)
       if (r) await writeAuditEntry(tx, { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'obligation.delete', objectType: 'obligation', objectId: parsed.data, before: { title: r.title }, ip: auth.ip, userAgent: auth.userAgent });
       return r;
     });
-    if (!removed) return { ok: false, error: appError('INTROUVABLE', 'Cette obligation a déjà été supprimée — rechargez la page.') };
+    if (!removed) return { ok: false, error: appError('INTROUVABLE', 'Cette obligation a déjà été supprimée : rechargez la page.') };
     revalidatePath(`/t/${slug}/obligations`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression a échoué : réessayez.')) };
   }
 }

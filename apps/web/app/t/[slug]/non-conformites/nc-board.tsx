@@ -23,10 +23,10 @@ const GRAVITY_LABEL: Record<string, string> = { mineure: 'Mineure', majeure: 'Ma
 const STATUS_LABEL: Record<string, string> = { ouverte: 'Ouverte', en_traitement: 'En traitement', cloturee_a_verifier: 'À vérifier', efficace: 'Efficace', rouverte: 'Rouverte' };
 
 function euro(n: number | null): string {
-  return n == null ? '—' : `${n.toLocaleString('fr-FR')} €`;
+  return n == null ? '-' : `${n.toLocaleString('fr-FR')} €`;
 }
 function frDate(d: string | null): string {
-  if (!d) return '—';
+  if (!d) return '-';
   const [y, m, day] = d.slice(0, 10).split('-');
   return `${day}/${m}/${y}`;
 }
@@ -104,7 +104,7 @@ export function NcBoard({
         </div>
         <div className={`card kpi ${kpis.effective > 0 ? 'kpi--ok' : ''}`}>
           <span className="kpi-label">CAPA efficaces</span>
-          <span className="kpi-value">{kpis.effectivePct !== null ? `${kpis.effectivePct}%` : '—'}</span>
+          <span className="kpi-value">{kpis.effectivePct !== null ? `${kpis.effectivePct}%` : '-'}</span>
           <span className="kpi-sub">{kpis.effective} non-conformité{kpis.effective > 1 ? 's' : ''} soldée{kpis.effective > 1 ? 's' : ''}</span>
         </div>
       </div>
@@ -161,7 +161,7 @@ export function NcBoard({
                 <tr key={n.id} onClick={() => setOpenId(n.id)}>
                   <td className="ds-id">{refCode('NC', n.id)}</td>
                   <td><div className="ds-primary">{n.title}<small>{SOURCE_LABEL[n.source] ?? n.source}</small></div></td>
-                  <td className="ds-muted">{n.processRef ?? '—'}</td>
+                  <td className="ds-muted">{n.processRef ?? '-'}</td>
                   <td><span className={`badge ${n.gravity === 'critique' ? 'badge--danger' : n.gravity === 'majeure' ? 'badge--warn' : ''}`}>{GRAVITY_LABEL[n.gravity] ?? n.gravity}</span></td>
                   <td className="nc-cost">{euro(n.costEstimate)}</td>
                   <td className="ds-mono">{n.correctiveActionCount}</td>
@@ -238,7 +238,7 @@ function NcDrawer({ slug, ncId, canManage, onClose }: { slug: string; ncId: stri
         ))}
       </div>
 
-      <Step n={1} title="Description & détection" done={stepDone[0]}><p className="ds-muted" style={{ margin: 0 }}>{d.description ?? '—'}</p></Step>
+      <Step n={1} title="Description & détection" done={stepDone[0]}><p className="ds-muted" style={{ margin: 0 }}>{d.description ?? '-'}</p></Step>
 
       <ImmediateStep slug={slug} nc={d} canManage={canManage} done={stepDone[1]} onDone={reload} />
       <WhysStep slug={slug} nc={d} whys={whys} canManage={canManage} done={stepDone[2]} onDone={reload} />
@@ -269,7 +269,7 @@ function NcDrawer({ slug, ncId, canManage, onClose }: { slug: string; ncId: stri
             ) : null}
           </>
         ) : d.status === 'efficace' ? (
-          <p style={{ color: 'var(--ok)', fontSize: 13, margin: 0 }}>✓ Efficacité confirmée — non-conformité soldée.</p>
+          <p style={{ color: 'var(--ok)', fontSize: 13, margin: 0 }}>✓ Efficacité confirmée : non-conformité soldée.</p>
         ) : (
           <>
             <p className="ds-muted" style={{ margin: '0 0 8px' }}>À la clôture, Toron planifie automatiquement une vérification d’efficacité à J+90.</p>
@@ -311,7 +311,7 @@ function ImmediateStep({ slug, nc, canManage, done, onDone }: { slug: string; nc
             {saved ? <span style={{ color: 'var(--ok)', fontSize: 12 }}>Enregistré.</span> : null}
           </div>
         </>
-      ) : <p className="ds-muted" style={{ margin: 0 }}>{nc.immediateAction ?? '—'}</p>}
+      ) : <p className="ds-muted" style={{ margin: 0 }}>{nc.immediateAction ?? '-'}</p>}
     </Step>
   );
 }
@@ -324,7 +324,7 @@ function WhysStep({ slug, nc, whys, canManage, done, onDone }: { slug: string; n
   const [pending, start] = useTransition();
 
   return (
-    <Step n={3} title="Analyse de cause racine — 5 Pourquoi" done={done}>
+    <Step n={3} title="Analyse de cause racine : 5 Pourquoi" done={done}>
       {canManage ? (
         <>
           <input value={problem} onChange={(e) => { setProblem(e.target.value); setSaved(false); }} placeholder="Problème constaté…" style={{ width: '100%', marginBottom: 8 }} />
@@ -416,7 +416,7 @@ function CreateDialog({
           <label className="field">Processus concerné
             {processOptions.length > 0 ? (
               <select name="processRef" defaultValue="">
-                <option value="">— Non précisé —</option>
+                <option value="">- Non précisé -</option>
                 {processOptions.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
               </select>
             ) : (

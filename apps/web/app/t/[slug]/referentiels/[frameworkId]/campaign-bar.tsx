@@ -65,7 +65,7 @@ function ExportRow({
         canManage ? (
           <>
             <span style={{ color: 'var(--danger)', fontSize: '12px' }}>
-              Échec de génération — relancez l’export ; si cela persiste, contactez le support.
+              Échec de génération : relancez l’export ; si cela persiste, contactez le support.
             </span>
             <button className="link-btn" onClick={onRetry} disabled={pending}>
               Relancer
@@ -73,7 +73,7 @@ function ExportRow({
           </>
         ) : (
           <span style={{ color: 'var(--danger)', fontSize: '12px' }}>
-            Échec de génération — demandez à un responsable de relancer l’export.
+            Échec de génération : demandez à un responsable de relancer l’export.
           </span>
         )
       ) : (
@@ -205,7 +205,7 @@ export function CampaignBar({
         </select>
       ) : (
         <span style={{ fontSize: '12.5px', color: 'var(--text-2)' }}>
-          Aucune campagne — lancez-en une pour évaluer la conformité.
+          Aucune campagne : lancez-en une pour évaluer la conformité.
         </span>
       )}
 
@@ -239,7 +239,7 @@ export function CampaignBar({
       {activeCampaign && score ? (
         <div className="campaign-metrics">
           <div className="metric">
-            <span className="metric-value">{score.scorePct === null ? '—' : `${score.scorePct}%`}</span>
+            <span className="metric-value">{score.scorePct === null ? '-' : `${score.scorePct}%`}</span>
             <span className="metric-label">conformité</span>
           </div>
           <div className="coverage-track" aria-hidden="true">
@@ -288,7 +288,7 @@ export function CampaignBar({
             <p>Une campagne pré-remplit une exigence « à évaluer » par exigence du référentiel.</p>
             <label className="field">
               Intitulé de la campagne
-              <input name="campaignLabel" placeholder="Évaluation ISO 27001 — S2 2026" minLength={2} required />
+              <input name="campaignLabel" placeholder="Évaluation ISO 27001 : S2 2026" minLength={2} required />
             </label>
             <label className="field">
               Périmètre

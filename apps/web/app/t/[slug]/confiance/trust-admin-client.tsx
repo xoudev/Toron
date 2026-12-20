@@ -168,7 +168,7 @@ export function TrustAdminClient({
                             <small className="ds-mono">{r.requesterEmail}</small>
                           </div>
                         </td>
-                        <td className="ds-muted">{r.reason || '—'}</td>
+                        <td className="ds-muted">{r.reason || '-'}</td>
                         <td className="ds-mono">{new Date(r.ndaAcceptedAt).toLocaleDateString('fr-FR')}</td>
                         <td><span className={`pill ${st.cls}`}>{st.label}</span></td>
                         {canConfigure ? (

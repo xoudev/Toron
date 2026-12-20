@@ -50,7 +50,7 @@ const WORKSHOP_HINT: Record<number, string> = {
   2: 'Atelier 2 : recensez les couples Source de risque / Objectif visé (SR/OV), retenez les plus pertinents et déclinez-les en 1 clic vers l’atelier 4.',
   3: 'Atelier 3 : évaluez la menace des parties prenantes de l’écosystème (formule ANSSI) et formalisez vos scénarios stratégiques.',
   4: 'Atelier 4 : construisez et modifiez la kill chain de chaque scénario opérationnel ; ajouter ou retirer une étape recote automatiquement la vraisemblance.',
-  5: 'Atelier 5 : choisissez la gravité et versez vos scénarios dans le registre unique des risques — détachable et réversible à tout moment.',
+  5: 'Atelier 5 : choisissez la gravité et versez vos scénarios dans le registre unique des risques : détachable et réversible à tout moment.',
 };
 
 function uid(): string {
@@ -497,7 +497,7 @@ function Workshop1View({
                   <tr key={bv.id} style={{ cursor: 'default' }}>
                     <td><span className="ds-primary">{bv.name}</span></td>
                     <td><span className="ds-chip">{bv.nature === 'processus' ? 'Processus' : 'Information'}</span></td>
-                    <td className="ds-muted">{bv.owner || '—'}</td>
+                    <td className="ds-muted">{bv.owner || '-'}</td>
                     {canManage ? (
                       <td style={{ textAlign: 'right' }}>
                         <button type="button" className="btn btn-danger-ghost btn-sm" onClick={() => onChange((p) => ({ ...p, businessValues: p.businessValues.filter((x) => x.id !== bv.id) }))}>
@@ -565,7 +565,7 @@ function Workshop1View({
                   <tr key={sa.id} style={{ cursor: 'default' }}>
                     <td><span className="ds-primary">{sa.name}</span></td>
                     <td><span className="ds-chip">{sa.category}</span></td>
-                    <td className="ds-muted">{ws.businessValues.find((b) => b.id === sa.businessValueId)?.name ?? '—'}</td>
+                    <td className="ds-muted">{ws.businessValues.find((b) => b.id === sa.businessValueId)?.name ?? '-'}</td>
                     {canManage ? (
                       <td style={{ textAlign: 'right' }}>
                         <button type="button" className="btn btn-danger-ghost btn-sm" onClick={() => onChange((p) => ({ ...p, supportingAssets: p.supportingAssets.filter((x) => x.id !== sa.id) }))}>
@@ -619,7 +619,7 @@ function Workshop1View({
                 {ws.fearedEvents.map((fe) => (
                   <tr key={fe.id} style={{ cursor: 'default' }}>
                     <td><span className="ds-primary">{fe.label}</span></td>
-                    <td className="ds-muted">{fe.impact || '—'}</td>
+                    <td className="ds-muted">{fe.impact || '-'}</td>
                     <td><span className="ds-chip">G{fe.gravity}</span></td>
                     {canManage ? (
                       <td style={{ textAlign: 'right' }}>
@@ -771,7 +771,7 @@ function Workshop3View({
   return (
     <div style={{ display: 'grid', gap: 16 }}>
       <div className="ds-table-card" style={{ padding: 16, display: 'grid', gap: 12 }}>
-        <p className="drawer-section-label" style={{ margin: 0 }}>Cartographie de l’écosystème — Parties prenantes ({ws.stakeholders.length})</p>
+        <p className="drawer-section-label" style={{ margin: 0 }}>Cartographie de l’écosystème : Parties prenantes ({ws.stakeholders.length})</p>
         {canManage ? (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <input value={stName} onChange={(e) => setStName(e.target.value)} placeholder="Ex. Infogéreur Cloud / Prestataire TMA" style={{ flex: 2, minWidth: 190 }} />
@@ -890,7 +890,7 @@ function Workshop3View({
                 {ws.strategicScenarios.map((ss) => (
                   <tr key={ss.id} style={{ cursor: 'default' }}>
                     <td><div className="ds-primary">{ss.title}<small>{ss.riskSource}</small></div></td>
-                    <td className="ds-muted">{ss.attackPath || '—'}</td>
+                    <td className="ds-muted">{ss.attackPath || '-'}</td>
                     <td><span className="ds-chip">G{ss.gravity}</span></td>
                     {canManage ? (
                       <td style={{ textAlign: 'right' }}>
@@ -1005,7 +1005,7 @@ function KillChain({
         </>
       )}
 
-      <p className="drawer-section-label">Mode opératoire — kill chain (cliquer pour modifier ou retirer une étape)</p>
+      <p className="drawer-section-label">Mode opératoire : kill chain (cliquer pour modifier ou retirer une étape)</p>
       <div className="eb-killchain">
         {KILL_CHAIN_PHASES.map((ph, i) => {
           const acts = scenario.actions.filter((a) => a.phase === ph.key);
@@ -1038,7 +1038,7 @@ function KillChain({
                 </div>
               ))}
               {canManage ? <ActionAdd slug={slug} scenarioId={scenario.id} phase={ph.key} onRun={onRun} pending={pending} /> : null}
-              {acts.length === 0 && !canManage ? <span className="ds-muted" style={{ fontSize: 11 }}>—</span> : null}
+              {acts.length === 0 && !canManage ? <span className="ds-muted" style={{ fontSize: 11 }}>-</span> : null}
             </div>
           );
         })}
@@ -1052,7 +1052,7 @@ function KillChain({
               <button type="button" className="btn btn-ghost btn-sm" disabled={pending} onClick={() => onRun(() => unlinkRiskAction(slug, { scenarioId: scenario.id }))}>
                 Délier pour réviser
               </button>
-              <span className="risk-mut-hint" style={{ margin: 0 }}>Atelier 5 — risque synchronisé dans le registre unique.</span>
+              <span className="risk-mut-hint" style={{ margin: 0 }}>Atelier 5 : risque synchronisé dans le registre unique.</span>
             </>
           ) : (
             <>
@@ -1071,7 +1071,7 @@ function KillChain({
               >
                 Générer le risque dans le registre
               </button>
-              <span id={hintId} className="risk-mut-hint" style={{ margin: 0 }}>{blocker ?? 'Atelier 5 — le risque rejoint le registre unique (source EBIOS).'}</span>
+              <span id={hintId} className="risk-mut-hint" style={{ margin: 0 }}>{blocker ?? 'Atelier 5 : le risque rejoint le registre unique (source EBIOS).'}</span>
             </>
           )}
         </div>
@@ -1156,7 +1156,7 @@ function Workshop5View({
           </thead>
           <tbody>
             {scenarios.length === 0 ? (
-              <tr><td colSpan={6} className="ds-empty">Aucun scénario opérationnel — construisez-les à l’Atelier 4.</td></tr>
+              <tr><td colSpan={6} className="ds-empty">Aucun scénario opérationnel : construisez-les à l’Atelier 4.</td></tr>
             ) : scenarios.map((s) => {
               const g = gravByScn[s.id] ?? s.gravity ?? 0;
               return (
@@ -1332,7 +1332,7 @@ function CreateDialog({ slug, scopes, onClose, onCreated }: { slug: string; scop
     <Dialog title="Nouvelle étude EBIOS RM" onClose={onClose}>
       <form onSubmit={keepValues(submit)}>
         <label className="field">Intitulé de l’étude<input name="title" minLength={2} required placeholder="Ex. SI Exploitation & Plateforme Cloud 2026" /></label>
-        <label className="field">Périmètre rattaché<select name="scopeId" defaultValue={scopes[0]?.id ?? ''}><option value="">— Aucun —</option>{scopes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <label className="field">Périmètre rattaché<select name="scopeId" defaultValue={scopes[0]?.id ?? ''}><option value="">Aucun</option>{scopes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <div className="dialog-actions">
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Annuler</button>
@@ -1357,7 +1357,7 @@ function EditStudyDialog({ slug, study, scopes, onClose, onSaved }: { slug: stri
     <Dialog title="Modifier l’étude EBIOS RM" onClose={onClose}>
       <form onSubmit={keepValues(submit)}>
         <label className="field">Intitulé<input name="title" defaultValue={study.title} minLength={2} required /></label>
-        <label className="field">Périmètre<select name="scopeId" defaultValue={study.scopeId ?? ''}><option value="">— Aucun —</option>{scopes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <label className="field">Périmètre<select name="scopeId" defaultValue={study.scopeId ?? ''}><option value="">Aucun</option>{scopes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <div className="dialog-actions">
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Annuler</button>

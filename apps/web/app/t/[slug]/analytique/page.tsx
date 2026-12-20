@@ -21,7 +21,7 @@ import { AnalyticsBoard } from './analytics-board';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Analytique 12 mois & Consolidation — Toron' };
+export const metadata: Metadata = { title: 'Analytique 12 mois & Consolidation · Toron' };
 
 export default async function AnalyticsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;

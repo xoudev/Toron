@@ -17,7 +17,7 @@ import { SatisfactionBoard } from './satisfaction-board';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Satisfaction client — Toron' };
+export const metadata: Metadata = { title: 'Satisfaction client · Toron' };
 
 const TREND_WORD = { hausse: 'en hausse', baisse: 'en baisse', stable: 'stable' } as const;
 
@@ -55,7 +55,7 @@ export default async function SatisfactionPage({ params }: { params: Promise<{ s
           <div>
             <h1>Satisfaction client</h1>
             <p className="sub">
-              Les mesures de satisfaction — baromètres NPS, questionnaires CSAT — avec leur objectif et leur tendance, et
+              Les mesures de satisfaction : baromètres NPS, questionnaires CSAT : avec leur objectif et leur tendance, et
               les réclamations clients des douze derniers mois. Résultats agrégés uniquement : aucun client n’est nommé.
             </p>
           </div>
@@ -63,7 +63,7 @@ export default async function SatisfactionPage({ params }: { params: Promise<{ s
         <div className="sat-kpis">
           <div className={`card kpi ${nps ? (nps.verdict === 'sous_objectif' ? 'kpi--warn' : 'kpi--ok') : ''}`}>
             <span className="kpi-label">Dernier NPS</span>
-            <span className="kpi-value">{nps ? formatScore('nps', nps.score) : '—'}</span>
+            <span className="kpi-value">{nps ? formatScore('nps', nps.score) : '-'}</span>
             <span className="kpi-sub">
               {nps
                 ? [nps.target !== null ? `objectif ${formatScore('nps', nps.target)}` : null, nps.trend ? TREND_WORD[nps.trend] : null, frDate(nps.closedOn)].filter(Boolean).join(' · ')
@@ -72,7 +72,7 @@ export default async function SatisfactionPage({ params }: { params: Promise<{ s
           </div>
           <div className={`card kpi ${csat ? (csat.verdict === 'sous_objectif' ? 'kpi--warn' : 'kpi--ok') : ''}`}>
             <span className="kpi-label">Dernier CSAT</span>
-            <span className="kpi-value">{csat ? formatScore('csat', csat.score) : '—'}</span>
+            <span className="kpi-value">{csat ? formatScore('csat', csat.score) : '-'}</span>
             <span className="kpi-sub">
               {csat
                 ? [csat.target !== null ? `objectif ${formatScore('csat', csat.target)}` : null, csat.trend ? TREND_WORD[csat.trend] : null, frDate(csat.closedOn)].filter(Boolean).join(' · ')
@@ -90,7 +90,7 @@ export default async function SatisfactionPage({ params }: { params: Promise<{ s
           </div>
           <div className={`card kpi ${summary.belowTarget > 0 ? 'kpi--warn' : summary.surveys > 0 ? 'kpi--ok' : ''}`}>
             <span className="kpi-label">Enquêtes sous l’objectif</span>
-            <span className="kpi-value">{summary.surveys === 0 ? '—' : `${summary.belowTarget}/${summary.surveys}`}</span>
+            <span className="kpi-value">{summary.surveys === 0 ? '-' : `${summary.belowTarget}/${summary.surveys}`}</span>
             <span className={`kpi-sub${summary.surveys === 0 ? ' kpi-sub--warn' : ''}`}>{summary.surveys === 0 ? 'aucune enquête sur douze mois' : 'sur douze mois'}</span>
           </div>
         </div>

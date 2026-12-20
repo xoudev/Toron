@@ -15,7 +15,7 @@ import { ControlLibrary } from './control-library';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Contrôles internes — Toron' };
+export const metadata: Metadata = { title: 'Contrôles internes · Toron' };
 
 export default async function ControlesPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;

@@ -21,10 +21,11 @@ import { z } from 'zod';
 
 import { authorizeRole, isActionError, logFailure, type ActionResult } from '@/lib/action-guard';
 import { appDb } from '@/lib/db';
+import { sealExportNow } from '@/lib/seal-export-now';
 
 export type { ActionResult };
 
-const REVIEW_REFUSAL = 'La revue de direction est pilotée par la direction, le RSSI et le responsable qualité — votre rôle la consulte.';
+const REVIEW_REFUSAL = 'La revue de direction est pilotée par la direction, le RSSI et le responsable qualité : votre rôle la consulte.';
 const authorizeReviewManager = (slug: string) => authorizeRole(slug, (r) => canEditModule(r, 'revue_direction'), REVIEW_REFUSAL);
 // Consulter une revue et son ordre du jour est ouvert à tout membre.
 const authorizeReader = (slug: string) => authorizeRole(slug, () => true, 'Accès refusé.');
@@ -41,7 +42,7 @@ export async function createReviewAction(slug: string, input: unknown): Promise<
       nextReviewAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
     })
     .safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Revue invalide — un intitulé est requis.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Revue invalide : un intitulé est requis.') };
   const d = parsed.data;
   try {
     const id = await withTenant(appDb().db, auth.tenantId, async (tx) => {
@@ -52,7 +53,7 @@ export async function createReviewAction(slug: string, input: unknown): Promise<
     revalidatePath(`/t/${slug}/revue-direction`);
     return { ok: true, data: { id } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création de la revue a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création de la revue a échoué : réessayez.')) };
   }
 }
 
@@ -143,13 +144,14 @@ export async function requestPvExportAction(slug: string, input: unknown): Promi
   try {
     const exportId = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const id = await createExport(tx, { tenantId: auth.tenantId, type: 'pv', objectRef: parsed.data.reviewId, requestedBy: auth.userId });
+      await sealExportNow(tx, { exportId: id, type: 'pv', objectRef: parsed.data.reviewId });
       await writeAuditEntry(tx, { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'export.request', objectType: 'export', objectId: id, after: { type: 'pv', reviewId: parsed.data.reviewId }, ip: auth.ip, userAgent: auth.userAgent });
       return id;
     });
     revalidatePath(`/t/${slug}/revue-direction`);
     return { ok: true, data: { exportId } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_EXPORT', 'La demande de procès-verbal a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_EXPORT', 'La demande de procès-verbal a échoué : réessayez.')) };
   }
 }
 

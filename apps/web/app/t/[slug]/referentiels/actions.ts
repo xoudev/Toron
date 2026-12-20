@@ -51,7 +51,7 @@ export async function createControlAction(
   if (!parsed.success) {
     return {
       ok: false,
-      error: appError('SAISIE_INVALIDE', 'Intitulé de contrôle invalide — 2 à 200 caractères attendus.'),
+      error: appError('SAISIE_INVALIDE', 'Intitulé de contrôle invalide : 2 à 200 caractères attendus.'),
     };
   }
 
@@ -82,7 +82,7 @@ export async function createControlAction(
   } catch (err) {
     return {
       ok: false,
-      error: logFailure(err, appError('ECHEC_CREATION', 'La création du contrôle a échoué — réessayez dans un instant.')),
+      error: logFailure(err, appError('ECHEC_CREATION', 'La création du contrôle a échoué : réessayez dans un instant.')),
     };
   }
 }
@@ -95,7 +95,7 @@ export async function mapControlAction(
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = UuidSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Références invalides — rechargez la page et réessayez.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Références invalides : rechargez la page et réessayez.') };
   }
   try {
     await withTenant(appDb().db, auth.tenantId, async (tx) => {
@@ -116,7 +116,7 @@ export async function mapControlAction(
   } catch (err) {
     return {
       ok: false,
-      error: logFailure(err, appError('ECHEC_MAPPING', 'Le rattachement a échoué — vérifiez que le contrôle et l’exigence existent toujours.')),
+      error: logFailure(err, appError('ECHEC_MAPPING', 'Le rattachement a échoué : vérifiez que le contrôle et l’exigence existent toujours.')),
     };
   }
 }
@@ -129,7 +129,7 @@ export async function unmapControlAction(
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = UuidSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Références invalides — rechargez la page et réessayez.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Références invalides : rechargez la page et réessayez.') };
   }
   try {
     await withTenant(appDb().db, auth.tenantId, async (tx) => {
@@ -150,7 +150,7 @@ export async function unmapControlAction(
   } catch (err) {
     return {
       ok: false,
-      error: logFailure(err, appError('ECHEC_DEMAPPING', 'Le retrait du mapping a échoué — réessayez.')),
+      error: logFailure(err, appError('ECHEC_DEMAPPING', 'Le retrait du mapping a échoué : réessayez.')),
     };
   }
 }
@@ -174,7 +174,7 @@ export async function getControlDeleteImpactAction(
   } catch (err) {
     return {
       ok: false,
-      error: logFailure(err, appError('ECHEC_ANALYSE_IMPACT', 'L’analyse de l’impact a échoué — réessayez.')),
+      error: logFailure(err, appError('ECHEC_ANALYSE_IMPACT', 'L’analyse de l’impact a échoué : réessayez.')),
     };
   }
 }
@@ -218,17 +218,17 @@ export async function deleteControlAction(
       return { outcome: 'deleted' as const };
     });
     if (result.outcome === 'blocked') {
-      return { ok: false, error: appError('CONFIRMATION_REQUISE', 'Confirmation requise — ce contrôle couvre des exigences.') };
+      return { ok: false, error: appError('CONFIRMATION_REQUISE', 'Confirmation requise : ce contrôle couvre des exigences.') };
     }
     if (result.outcome === 'not_found') {
-      return { ok: false, error: appError('CONTROLE_INTROUVABLE', 'Ce contrôle n’existe plus — rechargez la page.') };
+      return { ok: false, error: appError('CONTROLE_INTROUVABLE', 'Ce contrôle n’existe plus : rechargez la page.') };
     }
     revalidatePath(`/t/${slug}/referentiels`, 'layout');
     return { ok: true, data: undefined };
   } catch (err) {
     return {
       ok: false,
-      error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression a échoué — réessayez.')),
+      error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression a échoué : réessayez.')),
     };
   }
 }
@@ -273,7 +273,7 @@ export async function activateFrameworkAction(
     .object({ frameworkId: z.uuid(), scopeId: z.uuid() })
     .safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Sélection invalide — choisissez un périmètre.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Sélection invalide : choisissez un périmètre.') };
   }
   try {
     await withTenant(appDb().db, auth.tenantId, async (tx) => {
@@ -301,7 +301,7 @@ export async function activateFrameworkAction(
   } catch (err) {
     return {
       ok: false,
-      error: logFailure(err, appError('ECHEC_ACTIVATION', 'L’activation a échoué — réessayez.')),
+      error: logFailure(err, appError('ECHEC_ACTIVATION', 'L’activation a échoué : réessayez.')),
     };
   }
 }
@@ -352,7 +352,7 @@ export async function createCustomFrameworkAction(
   if (!parsed.success) {
     return {
       ok: false,
-      error: appError('SAISIE_INVALIDE', 'Référentiel invalide — code (minuscules/chiffres/_), version et nom sont requis.'),
+      error: appError('SAISIE_INVALIDE', 'Référentiel invalide : code (minuscules/chiffres/_), version et nom sont requis.'),
     };
   }
   try {
@@ -380,7 +380,7 @@ export async function createCustomFrameworkAction(
   } catch (err) {
     return {
       ok: false,
-      error: logFailure(err, appError('ECHEC_CREATION', 'La création du référentiel a échoué — le code existe peut-être déjà.')),
+      error: logFailure(err, appError('ECHEC_CREATION', 'La création du référentiel a échoué : le code existe peut-être déjà.')),
     };
   }
 }
@@ -400,7 +400,7 @@ export async function addCustomRequirementAction(
     })
     .safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Exigence invalide — un identifiant et un intitulé (2 caractères min) sont requis.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Exigence invalide : un identifiant et un intitulé (2 caractères min) sont requis.') };
   }
   try {
     const result = await withTenant(appDb().db, auth.tenantId, async (tx) => {
@@ -436,7 +436,7 @@ export async function addCustomRequirementAction(
       return { blocked: false as const, id };
     });
     if (result.blocked) {
-      return { ok: false, error: appError('REFERENTIEL_IMMUABLE', 'Ce référentiel ne peut pas être modifié — seuls vos référentiels internes acceptent de nouvelles exigences.') };
+      return { ok: false, error: appError('REFERENTIEL_IMMUABLE', 'Ce référentiel ne peut pas être modifié : seuls vos référentiels internes acceptent de nouvelles exigences.') };
     }
     revalidatePath(`/t/${slug}/referentiels/${parsed.data.frameworkId}`, 'page');
     revalidatePath(`/t/${slug}/referentiels`, 'layout');
@@ -445,12 +445,12 @@ export async function addCustomRequirementAction(
     if (isDuplicateRef(err)) {
       return {
         ok: false,
-        error: appError('REFERENCE_EXISTANTE', `La référence « ${parsed.data.ref} » existe déjà dans ce référentiel — choisissez-en une autre.`),
+        error: appError('REFERENCE_EXISTANTE', `La référence « ${parsed.data.ref} » existe déjà dans ce référentiel : choisissez-en une autre.`),
       };
     }
     return {
       ok: false,
-      error: logFailure(err, appError('ECHEC_CREATION', 'L’ajout de l’exigence a échoué — réessayez.')),
+      error: logFailure(err, appError('ECHEC_CREATION', 'L’ajout de l’exigence a échoué : réessayez.')),
     };
   }
 }

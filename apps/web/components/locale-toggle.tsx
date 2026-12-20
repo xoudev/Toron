@@ -1,19 +1,17 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import type { ToronLocale } from '@/lib/i18n';
 
 export function LocaleToggle({ current }: { current: ToronLocale }) {
-  const router = useRouter();
   const [locale, setLocale] = useState<ToronLocale>(current);
 
   function select(next: ToronLocale) {
     if (next === locale) return;
     document.cookie = `toron-locale=${next}; path=/; max-age=31536000; SameSite=Lax`;
     setLocale(next);
-    router.refresh();
+    window.location.reload();
   }
 
   return (
@@ -48,8 +46,8 @@ export function LocaleToggle({ current }: { current: ToronLocale }) {
               borderRadius: 'calc(var(--radius-s) - 2px)',
               border: 'none',
               cursor: 'pointer',
-              background: active ? 'var(--accent)' : 'transparent',
-              color: active ? '#0e1116' : 'var(--text-2)',
+              background: active ? 'var(--btn-primary-bg)' : 'transparent',
+              color: active ? 'var(--btn-primary-fg)' : 'var(--text-2)',
             }}
           >
             {code.toUpperCase()}

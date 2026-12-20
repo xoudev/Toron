@@ -14,7 +14,7 @@ import { ExceptionBoard } from './exception-board';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Dérogations — Toron' };
+export const metadata: Metadata = { title: 'Dérogations · Toron' };
 
 export default async function DerogationsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -44,7 +44,7 @@ export default async function DerogationsPage({ params }: { params: Promise<{ sl
           <div>
             <h1>Dérogations</h1>
             <p className="sub">
-              Les écarts tolérés à une règle — politique, contrôle, procédure — avec leur justification, leurs mesures
+              Les écarts tolérés à une règle : politique, contrôle, procédure : avec leur justification, leurs mesures
               compensatoires et une échéance. Une autre personne que le demandeur statue ; au-delà de douze mois, on
               renouvelle et on statue à nouveau.
             </p>

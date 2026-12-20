@@ -14,7 +14,7 @@ import { NcBoard } from './nc-board';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Non-conformités & CAPA — Toron' };
+export const metadata: Metadata = { title: 'Non-conformités & CAPA · Toron' };
 
 export default async function NonConformitesPage({
   params,
@@ -59,7 +59,7 @@ export default async function NonConformitesPage({
         </div>
         {toVerify > 0 ? (
           <div className="mut-band" style={{ marginBottom: 16 }}>
-            <p><b>{toVerify} vérification{toVerify > 1 ? 's' : ''} d’efficacité échue{toVerify > 1 ? 's' : ''}</b> — confirmez l’efficacité ou rouvrez la NC.</p>
+            <p><b>{toVerify} vérification{toVerify > 1 ? 's' : ''} d’efficacité échue{toVerify > 1 ? 's' : ''}</b> : confirmez l’efficacité ou rouvrez la NC.</p>
           </div>
         ) : null}
         <NcBoard

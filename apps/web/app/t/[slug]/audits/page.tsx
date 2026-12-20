@@ -4,6 +4,7 @@ import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
+import { PageGuide } from '@/components/page-guide';
 import { appDb } from '@/lib/db';
 import { ModuleDisabled } from '@/components/module-disabled';
 import { getOrganisationOverview } from '@/lib/organisation-overview';
@@ -14,7 +15,7 @@ import { PbcPanel } from './pbc-panel';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Audits internes — Toron' };
+export const metadata: Metadata = { title: 'Audits internes · Toron' };
 
 export default async function AuditsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -39,11 +40,29 @@ export default async function AuditsPage({ params }: { params: Promise<{ slug: s
   return (
     <>
       <Topbar
-        crumbRoot="Système de management"
+        crumbRoot="Conformité & Preuves"
         crumbCurrent="Audits internes"
         actions={
           <>
-            <span className="topbar-crumb" style={{ marginRight: 4 }}>{audits.length} AUDIT{audits.length > 1 ? 'S' : ''}</span>
+            <PageGuide
+              id="audits"
+              title="Préparer un audit et gérer la Data Room PBC"
+              summary="Centralisez vos audits internes/externes, constats et pièces attendues par l’auditeur."
+              steps={[
+                {
+                  title: '1. Planifier l’audit',
+                  body: 'Créez un audit sur un périmètre et un référentiel. L’auditeur dispose de droits séparés pour consigner ses constats sans modifier les objets audités.',
+                },
+                {
+                  title: '2. Alimenter la Data Room PBC',
+                  body: 'Ajoutez les demandes de preuves PBC de l’auditeur, rattachez directement une preuve SHA-256 ou un document publié, puis soumettez pour validation.',
+                },
+                {
+                  title: '3. Exporter le Pack d’audit (.zip)',
+                  body: 'Téléchargez le Pack d’audit en 1 clic : il regroupe registres CSV, attestations et synthèse.',
+                },
+              ]}
+            />
             <a className="btn btn-primary btn-sm" href={`/t/${slug}/audits/pack`}>Pack d’audit (.zip)</a>
             <ThemeToggle />
           </>
@@ -52,16 +71,15 @@ export default async function AuditsPage({ params }: { params: Promise<{ slug: s
       <main className="app-page">
         <div className="page-head">
           <div>
-            <h1>Audits internes</h1>
+            <h1>Audits internes &amp; Data Room PBC</h1>
             <p className="sub">
-              Programme d’audit, constats et séparation des tâches (RM §5.8). Chaque
-              non-conformité relevée se convertit en action corrective — un seul plan d’action.
+              Programme d’audit, constats convertibles en actions correctives et suivi des pièces PBC.
             </p>
           </div>
         </div>
         {openNc > 0 ? (
           <div className="mut-band" style={{ marginBottom: 16 }}>
-            <p><b>{openNc} non-conformité{openNc > 1 ? 's' : ''}</b> relevée{openNc > 1 ? 's' : ''} en audit — à convertir en action corrective si ce n’est pas déjà fait.</p>
+            <p><b>{openNc} non-conformité{openNc > 1 ? 's' : ''}</b> relevée{openNc > 1 ? 's' : ''} en audit : à convertir en action corrective si ce n’est pas déjà fait.</p>
           </div>
         ) : null}
         <AuditBoard slug={slug} canManage={canManage} canRecord={canRecord} audits={audits} frameworks={frameworks} scopes={scopes} members={members} />

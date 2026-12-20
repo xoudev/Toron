@@ -13,7 +13,7 @@ import { ObligationBoard, type EntityView } from './obligation-board';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Obligations réglementaires — Toron' };
+export const metadata: Metadata = { title: 'Obligations réglementaires · Toron' };
 
 export default async function ObligationsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -47,7 +47,7 @@ export default async function ObligationsPage({ params }: { params: Promise<{ sl
           <div>
             <h1>Obligations réglementaires</h1>
             <p className="sub">
-              Ce qui s’impose à chaque entité — NIS 2, RGPD, exigences sectorielles et contractuelles — avec un
+              Ce qui s’impose à chaque entité : NIS 2, RGPD, exigences sectorielles et contractuelles : avec un
               responsable, un statut et une échéance. La qualification NIS 2 est indicative : l’enregistrement
               auprès de l’ANSSI fait foi.
             </p>

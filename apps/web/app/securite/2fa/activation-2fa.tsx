@@ -54,12 +54,12 @@ export function Activation2fa({ suite, retour }: { suite: string; retour: string
     if (error || !data) {
       setErreur(
         error?.code === 'TOTP_ALREADY_ENABLED'
-          ? 'La double authentification est déjà active sur votre compte — rechargez la page pour continuer.'
+          ? 'La double authentification est déjà active sur votre compte : rechargez la page pour continuer.'
           : error?.code === 'INVALID_PASSWORD'
-            ? 'Mot de passe incorrect — saisissez celui de votre compte Toron puis réessayez.'
+            ? 'Mot de passe incorrect : saisissez celui de votre compte Toron puis réessayez.'
             : error?.status === 429
-              ? 'Trop de tentatives — patientez jusqu’à une minute puis réessayez.'
-              : 'Activation impossible pour le moment — réessayez dans quelques instants.',
+              ? 'Trop de tentatives : patientez jusqu’à une minute puis réessayez.'
+              : 'Activation impossible pour le moment : réessayez dans quelques instants.',
       );
       return;
     }
@@ -86,10 +86,10 @@ export function Activation2fa({ suite, retour }: { suite: string; retour: string
     if (error) {
       setErreur(
         error.status === 429
-          ? 'Trop de tentatives — patientez jusqu’à une minute puis réessayez.'
+          ? 'Trop de tentatives : patientez jusqu’à une minute puis réessayez.'
           : error.status === 400 || error.status === 401
-            ? 'Code refusé — vérifiez que l’heure de votre téléphone est automatique, puis saisissez le code affiché à l’instant. Si vous avez scanné un QR code précédent, supprimez cette entrée et scannez celui-ci.'
-            : 'Vérification impossible pour le moment — réessayez dans quelques instants.',
+            ? 'Code refusé : vérifiez que l’heure de votre téléphone est automatique, puis saisissez le code affiché à l’instant. Si vous avez scanné un QR code précédent, supprimez cette entrée et scannez celui-ci.'
+            : 'Vérification impossible pour le moment : réessayez dans quelques instants.',
       );
       return;
     }
@@ -102,7 +102,7 @@ export function Activation2fa({ suite, retour }: { suite: string; retour: string
   }
 
   function telechargerCodes() {
-    const contenu = `Codes de secours Toron — à usage unique, à conserver hors ligne.\n\n${backupCodes.join('\n')}\n`;
+    const contenu = `Codes de secours Toron : à usage unique, à conserver hors ligne.\n\n${backupCodes.join('\n')}\n`;
     const url = URL.createObjectURL(new Blob([contenu], { type: 'text/plain;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;

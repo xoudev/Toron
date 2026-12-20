@@ -1,5 +1,15 @@
 'use client';
 
+import {
+  DOCUMENT_FONT_LABELS,
+  DOCUMENT_LAYOUT_LABELS,
+  DOCUMENT_MARGIN_LABELS,
+  type DocumentFontPreset,
+  type DocumentLayoutPreset,
+  type DocumentLogoPosition,
+  type DocumentMarginPreset,
+  type DocumentStyleConfig,
+} from '@toron/core';
 import type { LegalEntityRow, OrganisationProfile, SiteRow } from '@toron/db';
 import { Dialog, Drawer } from '@toron/ui';
 import { useRouter } from 'next/navigation';
@@ -7,7 +17,15 @@ import { useState, useTransition } from 'react';
 
 import { keepValues } from '@/lib/forms';
 
-import { deleteEntityAction, deleteSiteAction, saveEntityAction, saveSiteAction, updateOrganisationAction, updateOrganisationBrandingAction } from './actions';
+import {
+  applyOrgDocStyleToAllAction,
+  deleteEntityAction,
+  deleteSiteAction,
+  saveEntityAction,
+  saveSiteAction,
+  updateOrganisationAction,
+  updateOrganisationBrandingAction,
+} from './actions';
 import type { Viewer } from './parametres-client';
 
 export function SectionOrganisation({ slug, viewer, profile, entities, sites }: {
@@ -30,8 +48,9 @@ function BrandingCard({ slug, viewer, profile }: { slug: string; viewer: Viewer;
   const [docFooterText, setDocFooterText] = useState<string>(profile.docFooterText ?? '');
   const [website, setWebsite] = useState<string>(profile.website ?? '');
   const [legalMention, setLegalMention] = useState<string>(profile.legalMention ?? '');
+  const [docStyle, setDocStyle] = useState<DocumentStyleConfig>(profile.docStyleConfig);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
   function onLogoFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -56,17 +75,46 @@ function BrandingCard({ slug, viewer, profile }: { slug: string; viewer: Viewer;
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    setSaved(false);
+    setSaved(null);
+    const validColor = /^#[0-9a-fA-F]{6}$/.test(brandColor) ? brandColor : null;
     start(async () => {
       const res = await updateOrganisationBrandingAction(slug, {
         logoDataUrl,
-        brandColor: /^#[0-9a-fA-F]{6}$/.test(brandColor) ? brandColor : null,
+        brandColor: validColor,
         docFooterText: docFooterText.trim() || null,
         website: website.trim() || null,
         legalMention: legalMention.trim() || null,
+        docStyleConfig: { ...docStyle, accentColor: validColor ?? docStyle.accentColor, footerText: docFooterText.trim() },
       });
       if (res.ok) {
-        setSaved(true);
+        setSaved('Identité visuelle et charte documentaire enregistrées.');
+        router.refresh();
+      } else {
+        setError(res.error.message);
+      }
+    });
+  }
+
+  function syncAllDocuments() {
+    setError(null);
+    setSaved(null);
+    const validColor = /^#[0-9a-fA-F]{6}$/.test(brandColor) ? brandColor : null;
+    start(async () => {
+      const saveRes = await updateOrganisationBrandingAction(slug, {
+        logoDataUrl,
+        brandColor: validColor,
+        docFooterText: docFooterText.trim() || null,
+        website: website.trim() || null,
+        legalMention: legalMention.trim() || null,
+        docStyleConfig: { ...docStyle, accentColor: validColor ?? docStyle.accentColor, footerText: docFooterText.trim() },
+      });
+      if (!saveRes.ok) {
+        setError(saveRes.error.message);
+        return;
+      }
+      const res = await applyOrgDocStyleToAllAction(slug);
+      if (res.ok) {
+        setSaved(`Charte appliquée uniformément à ${res.data.updatedCount} document${res.data.updatedCount > 1 ? 's' : ''}.`);
         router.refresh();
       } else {
         setError(res.error.message);
@@ -154,7 +202,7 @@ function BrandingCard({ slug, viewer, profile }: { slug: string; viewer: Viewer;
           </label>
           <label className="field">
             Pied de page par défaut des documents
-            <input value={docFooterText} onChange={(e) => setDocFooterText(e.target.value)} maxLength={240} placeholder="Ex. Propriété exclusive de Meridiane Logistics — reproduction interdite" disabled={!viewer.canConfigure} />
+            <input value={docFooterText} onChange={(e) => setDocFooterText(e.target.value)} maxLength={240} placeholder="Ex. Propriété exclusive de Meridiane Logistics : reproduction interdite" disabled={!viewer.canConfigure} />
           </label>
           <label className="field">
             Mention légale / en-tête corporate (facultatif)
@@ -162,12 +210,125 @@ function BrandingCard({ slug, viewer, profile }: { slug: string; viewer: Viewer;
           </label>
         </div>
 
+        <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14, display: 'grid', gap: 12 }}>
+          <div>
+            <strong style={{ fontSize: 13 }}>Charte documentaire uniforme (Studio, PDF et Word)</strong>
+            <p className="hint" style={{ margin: '2px 0 0' }}>
+              Tous les documents créés héritent de cette mise en page, police, taille et emplacement de logo pour garantir des livrables homogènes.
+            </p>
+          </div>
+          <div className="settings-grid">
+            <label className="field">
+              Mise en page par défaut
+              <select
+                value={docStyle.layout}
+                onChange={(e) => setDocStyle((s) => ({ ...s, layout: e.target.value as DocumentLayoutPreset }))}
+                disabled={!viewer.canConfigure}
+              >
+                {(Object.keys(DOCUMENT_LAYOUT_LABELS) as DocumentLayoutPreset[]).map((k) => (
+                  <option key={k} value={k}>{DOCUMENT_LAYOUT_LABELS[k]}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              Police par défaut
+              <select
+                value={docStyle.fontFamily}
+                onChange={(e) => setDocStyle((s) => ({ ...s, fontFamily: e.target.value as DocumentFontPreset }))}
+                disabled={!viewer.canConfigure}
+              >
+                {(Object.keys(DOCUMENT_FONT_LABELS) as DocumentFontPreset[]).map((k) => (
+                  <option key={k} value={k}>{DOCUMENT_FONT_LABELS[k]}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              Taille de corps (pt)
+              <select
+                value={String(docStyle.fontSizePt)}
+                onChange={(e) => setDocStyle((s) => ({ ...s, fontSizePt: Number(e.target.value) }))}
+                disabled={!viewer.canConfigure}
+              >
+                {[9.5, 10, 10.5, 11, 11.5, 12].map((pt) => (
+                  <option key={pt} value={pt}>{pt} pt</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              Marges A4
+              <select
+                value={docStyle.margins}
+                onChange={(e) => setDocStyle((s) => ({ ...s, margins: e.target.value as DocumentMarginPreset }))}
+                disabled={!viewer.canConfigure}
+              >
+                {(Object.keys(DOCUMENT_MARGIN_LABELS) as DocumentMarginPreset[]).map((k) => (
+                  <option key={k} value={k}>{DOCUMENT_MARGIN_LABELS[k]}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              Position du logo dans le cartouche
+              <select
+                value={docStyle.logoPosition}
+                onChange={(e) => setDocStyle((s) => ({ ...s, logoPosition: e.target.value as DocumentLogoPosition }))}
+                disabled={!viewer.canConfigure}
+              >
+                <option value="gauche">À gauche</option>
+                <option value="centre">Centré</option>
+                <option value="droite">À droite</option>
+              </select>
+            </label>
+            <label className="field">
+              En-tête d’organisation (facultatif)
+              <input
+                value={docStyle.headerNote}
+                onChange={(e) => setDocStyle((s) => ({ ...s, headerNote: e.target.value }))}
+                maxLength={140}
+                placeholder="Ex. Direction Sécurité & Qualité"
+                disabled={!viewer.canConfigure}
+              />
+            </label>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
+            <label className="ent-inline-check" style={{ minHeight: 28 }}>
+              <input
+                type="checkbox"
+                checked={docStyle.showCartouche}
+                onChange={(e) => setDocStyle((s) => ({ ...s, showCartouche: e.target.checked }))}
+                disabled={!viewer.canConfigure}
+              />
+              <span>Cartouche ISO en tête</span>
+            </label>
+            <label className="ent-inline-check" style={{ minHeight: 28 }}>
+              <input
+                type="checkbox"
+                checked={docStyle.showClassificationBanner}
+                onChange={(e) => setDocStyle((s) => ({ ...s, showClassificationBanner: e.target.checked }))}
+                disabled={!viewer.canConfigure}
+              />
+              <span>Badge de classification</span>
+            </label>
+            <label className="ent-inline-check" style={{ minHeight: 28 }}>
+              <input
+                type="checkbox"
+                checked={docStyle.showPageNumbers}
+                onChange={(e) => setDocStyle((s) => ({ ...s, showPageNumbers: e.target.checked }))}
+                disabled={!viewer.canConfigure}
+              />
+              <span>Numérotation de pages</span>
+            </label>
+          </div>
+        </div>
+
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         {viewer.canConfigure ? (
           <div className="settings-actions">
-            {saved ? <span className="status" role="status">Identité visuelle enregistrée.</span> : null}
+            {saved ? <span className="status" role="status">{saved}</span> : null}
+            <button className="btn btn-ghost btn-sm" type="button" disabled={pending} onClick={syncAllDocuments}>
+              Appliquer à tous les documents existants
+            </button>
             <button className="btn btn-primary btn-sm" type="submit" disabled={pending}>
-              {pending ? 'Enregistrement…' : 'Enregistrer la marque'}
+              {pending ? 'Enregistrement…' : 'Enregistrer la charte'}
             </button>
           </div>
         ) : null}
@@ -227,7 +388,7 @@ function ProfileCard({ slug, viewer, profile }: { slug: string; viewer: Viewer; 
             <button className="btn btn-primary btn-sm" type="submit" disabled={pending}>{pending ? 'Enregistrement…' : 'Enregistrer'}</button>
           </div>
         ) : (
-          <p className="hint">Lecture seule — la configuration est réservée au propriétaire, à la direction, au RSSI et au responsable qualité.</p>
+          <p className="hint">Lecture seule : la configuration est réservée au propriétaire, à la direction, au RSSI et au responsable qualité.</p>
         )}
       </form>
     </article>
@@ -259,7 +420,7 @@ function EntitiesCard({ slug, viewer, entities }: { slug: string; viewer: Viewer
         {viewer.canConfigure ? <button className="btn btn-ghost btn-sm" onClick={() => setEditing('new')}>+ Ajouter une entité</button> : null}
       </div>
       {entities.length === 0 ? (
-        <p className="ds-empty">Aucune entité enregistrée — ajoutez la société principale : elle porte vos sites et sa qualification NIS 2.</p>
+        <p className="ds-empty">Aucune entité enregistrée : ajoutez la société principale : elle porte vos sites et sa qualification NIS 2.</p>
       ) : (
         <div className="ds-table-card"><div className="ds-scroll">
           <table className="ds-table" style={{ minWidth: 520 }}>
@@ -268,7 +429,7 @@ function EntitiesCard({ slug, viewer, entities }: { slug: string; viewer: Viewer
               {entities.map((e) => (
                 <tr key={e.id} style={{ cursor: 'default' }}>
                   <td><span className="ds-primary">{e.name}</span></td>
-                  <td className="ds-mono">{e.siren ?? '—'}</td>
+                  <td className="ds-mono">{e.siren ?? '-'}</td>
                   <td className="ds-mono">{e.siteCount}</td>
                   {viewer.canConfigure ? (
                     <td style={{ textAlign: 'right' }}>
@@ -348,14 +509,14 @@ function SitesCard({ slug, viewer, entities, sites }: { slug: string; viewer: Vi
       <div className="settings-card-head">
         <div>
           <h2>Sites</h2>
-          <p className="hint">Lieux physiques (siège, entrepôts, agences) — ils délimitent vos périmètres et vos audits.</p>
+          <p className="hint">Lieux physiques (siège, entrepôts, agences) : ils délimitent vos périmètres et vos audits.</p>
         </div>
         {viewer.canConfigure ? (
           <button className="btn btn-ghost btn-sm" onClick={() => setEditing('new')} disabled={entities.length === 0} title={entities.length === 0 ? 'Créez d’abord une entité juridique' : undefined}>+ Ajouter un site</button>
         ) : null}
       </div>
       {sites.length === 0 ? (
-        <p className="ds-empty">{entities.length === 0 ? 'Ajoutez d’abord une entité juridique, puis ses sites.' : 'Aucun site enregistré — ajoutez le siège et les sites opérationnels.'}</p>
+        <p className="ds-empty">{entities.length === 0 ? 'Ajoutez d’abord une entité juridique, puis ses sites.' : 'Aucun site enregistré : ajoutez le siège et les sites opérationnels.'}</p>
       ) : (
         <div className="ds-table-card"><div className="ds-scroll">
           <table className="ds-table" style={{ minWidth: 560 }}>
@@ -365,7 +526,7 @@ function SitesCard({ slug, viewer, entities, sites }: { slug: string; viewer: Vi
                 <tr key={s.id} style={{ cursor: 'default' }}>
                   <td><span className="ds-primary">{s.name}</span></td>
                   <td className="ds-muted">{s.entityName}</td>
-                  <td className="ds-muted">{s.address ?? '—'}</td>
+                  <td className="ds-muted">{s.address ?? '-'}</td>
                   {viewer.canConfigure ? (
                     <td style={{ textAlign: 'right' }}>
                       <div className="row-actions">

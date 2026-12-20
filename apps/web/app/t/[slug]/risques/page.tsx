@@ -13,6 +13,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
 import { ExportCsvLink } from '@/components/export-csv-link';
+import { PageGuide } from '@/components/page-guide';
 import { appDb } from '@/lib/db';
 import { ModuleDisabled } from '@/components/module-disabled';
 import { getOrganisationOverview } from '@/lib/organisation-overview';
@@ -22,7 +23,7 @@ import { RiskRegister } from './risk-register';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Registre des risques — Toron' };
+export const metadata: Metadata = { title: 'Registre des risques · Toron' };
 
 export default async function RisquesPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -65,6 +66,25 @@ export default async function RisquesPage({ params }: { params: Promise<{ slug: 
             <span className="topbar-crumb" style={{ marginRight: 4 }}>
               {risks.length} RISQUE{risks.length > 1 ? 'S' : ''}
             </span>
+            <PageGuide
+              id="risques"
+              title="Utiliser le registre et personnaliser la matrice"
+              summary="Adaptez l’échelle de risques à la méthodologie de votre entreprise et reliez vos contrôles."
+              steps={[
+                {
+                  title: '1. Personnaliser la matrice de l’entreprise',
+                  body: 'Cliquez sur « Configurer la matrice » pour choisir 3×3, 4×4 (EBIOS RM) ou 5×5 (ISO 27005), renommer les axes et cliquer sur chaque case pour ajuster son seuil.',
+                },
+                {
+                  title: '2. Filtrer par cellule ou par niveau',
+                  body: 'Cliquez directement sur une case colorée de la matrice ou un niveau de la légende pour isoler les risques correspondants.',
+                },
+                {
+                  title: '3. Planifier le traitement',
+                  body: 'Ouvrez un risque pour lier des contrôles atténuants, recoter le risque net ou planifier une action dans le Plan d’action.',
+                },
+              ]}
+            />
             <ExportCsvLink slug={slug} registre="risques" />
             <ThemeToggle />
           </>
@@ -75,8 +95,7 @@ export default async function RisquesPage({ params }: { params: Promise<{ slug: 
           <div>
             <h1>Registre des risques</h1>
             <p className="sub">
-              Cotation brute et nette sur une matrice versionnée, options de traitement et
-              acceptations formelles signées — chaque risque accepté porte son signataire.
+              Matrice personnalisable, cotation brute et nette, options de traitement et acceptations formelles.
             </p>
           </div>
         </div>
@@ -87,7 +106,7 @@ export default async function RisquesPage({ params }: { params: Promise<{ slug: 
               <b>
                 {attention} risque{attention > 1 ? 's' : ''}
               </b>{' '}
-              en acceptation à traiter — à remonter en revue de direction.
+              en acceptation à traiter : à remonter en revue de direction.
             </p>
           </div>
         ) : null}

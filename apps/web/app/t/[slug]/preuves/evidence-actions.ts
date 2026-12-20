@@ -80,7 +80,7 @@ export async function createEvidenceAction(
       requirementId: String(formData.get('requirementId') ?? '') || null,
     });
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Preuve invalide — intitulé, type, date de collecte et récurrence sont requis.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Preuve invalide : intitulé, type, date de collecte et récurrence sont requis.') };
   }
   const upload = checkUpload(formData.get('file'));
   if (!upload.ok) return { ok: false, error: upload.error };
@@ -125,7 +125,7 @@ export async function createEvidenceAction(
     revalidatePath(`/t/${slug}/preuves`);
     return { ok: true, data: { evidenceId } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_INGESTION', 'Le dépôt de la preuve a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_INGESTION', 'Le dépôt de la preuve a échoué : réessayez.')) };
   }
 }
 
@@ -159,7 +159,7 @@ export async function toggleEvidenceControlAction(slug: string, input: unknown):
     revalidatePath(`/t/${slug}/referentiels`, 'layout');
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_LIAISON', 'La liaison a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_LIAISON', 'La liaison a échoué : réessayez.')) };
   }
 }
 
@@ -215,7 +215,7 @@ export async function getEvidenceDetailAction(
     }));
     return { ok: true, data };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture a échoué : réessayez.')) };
   }
 }
 
@@ -235,7 +235,7 @@ export async function renewEvidenceAction(slug: string, formData: FormData): Pro
       validUntil: String(formData.get('validUntil') ?? '') || null,
     });
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', parsed.error.issues[0]?.message ?? 'Renouvellement invalide — vérifiez les dates.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', parsed.error.issues[0]?.message ?? 'Renouvellement invalide : vérifiez les dates.') };
   }
   const upload = checkUpload(formData.get('file'));
   if (!upload.ok) return { ok: false, error: upload.error };
@@ -259,11 +259,11 @@ export async function renewEvidenceAction(slug: string, formData: FormData): Pro
       }
       return r;
     });
-    if (result.outcome === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Cette preuve n’existe plus — rechargez la page.') };
-    if (result.outcome === 'deja_remplacee') return { ok: false, error: appError('DEJA_REMPLACEE', 'Cette preuve a déjà été renouvelée — ouvrez la version en vigueur.') };
+    if (result.outcome === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Cette preuve n’existe plus : rechargez la page.') };
+    if (result.outcome === 'deja_remplacee') return { ok: false, error: appError('DEJA_REMPLACEE', 'Cette preuve a déjà été renouvelée : ouvrez la version en vigueur.') };
     revalidatePath(`/t/${slug}`, 'layout');
     return { ok: true, data: { evidenceId: result.evidenceId } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_RENOUVELLEMENT', 'Le renouvellement a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_RENOUVELLEMENT', 'Le renouvellement a échoué : réessayez.')) };
   }
 }

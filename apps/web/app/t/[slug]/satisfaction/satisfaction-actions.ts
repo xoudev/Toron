@@ -23,7 +23,7 @@ export type { ActionResult };
 const authorizeSatisfactionManager = (slug: string) => authorizeRole(
   slug,
   canManageSatisfaction,
-  'Votre rôle est en lecture seule — demandez au responsable qualité de consigner cette enquête.',
+  'Votre rôle est en lecture seule : demandez au responsable qualité de consigner cette enquête.',
 );
 
 const count = z.number().int().min(0).max(10000000).nullable();
@@ -46,9 +46,9 @@ const SurveySchema = z.object({
   ownerUserId: z.uuid().nullable(),
 });
 
-const INVALID = 'Enquête incomplète — intitulé, méthode, date de clôture et nombre de répondants sont requis.';
-const GONE = 'Cette enquête n’existe plus — rechargez la page.';
-const NOT_MEMBER = 'Le responsable choisi ne fait plus partie de l’organisation — choisissez-en un autre.';
+const INVALID = 'Enquête incomplète : intitulé, méthode, date de clôture et nombre de répondants sont requis.';
+const GONE = 'Cette enquête n’existe plus : rechargez la page.';
+const NOT_MEMBER = 'Le responsable choisi ne fait plus partie de l’organisation : choisissez-en un autre.';
 
 /** Ne garde que les résultats de la méthode choisie. */
 function results<T extends z.infer<typeof SurveySchema>>(d: T): T {
@@ -84,7 +84,7 @@ export async function createCustomerSurveyAction(slug: string, input: unknown): 
     revalidatePath(`/t/${slug}/satisfaction`);
     return { ok: true, data: { surveyId: res.id } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'L’enregistrement de l’enquête a échoué — vérifiez le rapport choisi, puis réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'L’enregistrement de l’enquête a échoué : vérifiez le rapport choisi, puis réessayez.')) };
   }
 }
 
@@ -116,7 +116,7 @@ export async function updateCustomerSurveyAction(slug: string, input: unknown): 
     revalidatePath(`/t/${slug}/satisfaction`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour de l’enquête a échoué — vérifiez le rapport choisi, puis réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour de l’enquête a échoué : vérifiez le rapport choisi, puis réessayez.')) };
   }
 }
 
@@ -126,7 +126,7 @@ export async function deleteCustomerSurveyAction(slug: string, input: unknown): 
   const auth = await authorizeSatisfactionManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = RefSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Suppression invalide — rechargez la page.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Suppression invalide : rechargez la page.') };
   try {
     const res = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ref = await getCustomerSurveyRef(tx, parsed.data.surveyId);
@@ -141,7 +141,7 @@ export async function deleteCustomerSurveyAction(slug: string, input: unknown): 
     revalidatePath(`/t/${slug}/satisfaction`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression de l’enquête a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression de l’enquête a échoué : réessayez.')) };
   }
 }
 
@@ -152,7 +152,7 @@ export async function attachSurveyReportAction(slug: string, input: unknown): Pr
   const auth = await authorizeSatisfactionManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = ReportSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Rapport invalide — rechargez la page.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Rapport invalide : rechargez la page.') };
   const { surveyId, evidenceId } = parsed.data;
   try {
     const res = await withTenant(appDb().db, auth.tenantId, async (tx) => {
@@ -168,6 +168,6 @@ export async function attachSurveyReportAction(slug: string, input: unknown): Pr
     revalidatePath(`/t/${slug}/satisfaction`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_RATTACHEMENT', 'Le rattachement du rapport a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_RATTACHEMENT', 'Le rattachement du rapport a échoué : réessayez.')) };
   }
 }

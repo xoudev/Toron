@@ -13,7 +13,7 @@ import { ActivateFrameworkButton, CreateFrameworkButton, DeactivateFrameworkButt
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Référentiels — Toron' };
+export const metadata: Metadata = { title: 'Référentiels · Toron' };
 
 const FRAMEWORK_SUBTITLE: Record<string, string> = {
   iso27001: 'SMSI · Annexe A',
@@ -99,7 +99,7 @@ export default async function ReferentielsPage({
           <div>
             <h1>Référentiels</h1>
             <p className="sub">
-              Un contrôle, une preuve, un document peuvent satisfaire plusieurs référentiels — le
+              Un contrôle, une preuve, un document peuvent satisfaire plusieurs référentiels : le
               cross-mapping les mutualise.
             </p>
           </div>
@@ -257,12 +257,12 @@ export default async function ReferentielsPage({
                   {mutualizedCount} contrôle{mutualizedCount > 1 ? 's' : ''} mutualisé
                   {mutualizedCount > 1 ? 's' : ''}
                 </b>{' '}
-                {mutualizedCount > 1 ? 'couvrent' : 'couvre'} 2 référentiels ou plus — prouvés une
+                {mutualizedCount > 1 ? 'couvrent' : 'couvre'} 2 référentiels ou plus : prouvés une
                 seule fois.
               </p>
             ) : (
               <p>
-                Aucun contrôle mutualisé pour l’instant — rattachez un même contrôle à deux
+                Aucun contrôle mutualisé pour l’instant : rattachez un même contrôle à deux
                 référentiels pour le prouver une seule fois.
               </p>
             )}

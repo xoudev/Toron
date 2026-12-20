@@ -340,3 +340,145 @@ export function parseCustomRequirementsImport(raw: string): ParsedCustomRequirem
   }
   return out;
 }
+
+// ── 7. Modèles prêts à l'emploi de questionnaires (fournisseurs & audits) ──
+
+export interface QuestionnaireTemplateQuestionDef {
+  id: string;
+  section: string;
+  label: string;
+  help?: string;
+}
+
+export interface BuiltinQuestionnaireTemplate {
+  key: string;
+  title: string;
+  category: 'Sécurité classique' | 'ISO 27001' | 'Conformité & RGPD' | 'Droits des travailleurs & ESG' | 'Cloud & Continuité' | 'NIS 2';
+  description: string;
+  questions: readonly QuestionnaireTemplateQuestionDef[];
+}
+
+export const BUILTIN_QUESTIONNAIRE_TEMPLATES: readonly BuiltinQuestionnaireTemplate[] = [
+  {
+    key: 'securite_classique',
+    title: 'Sécurité informatique classique (PME / ETI)',
+    category: 'Sécurité classique',
+    description: 'Socle d’hygiène cyber essentiel (ANSSI) : MFA, sauvegardes, mises à jour, chiffrement, accès distants et incidents.',
+    questions: [
+      { id: 'sec_01', section: 'Identités & Accès', label: 'L’authentification multifacteur (MFA) est-elle activée sur la messagerie, le VPN et les comptes administrateurs ?' },
+      { id: 'sec_02', section: 'Identités & Accès', label: 'Les comptes sont-ils nominatifs et révoqués dès le départ d’un collaborateur ou prestataire ?' },
+      { id: 'sec_03', section: 'Identités & Accès', label: 'Les comptes d’administration sont-ils séparés des comptes bureautiques quotidiens ?' },
+      { id: 'sec_04', section: 'Postes & Serveurs', label: 'Les postes de travail et serveurs sont-ils protégés par un antivirus/EDR centralisé et à jour ?' },
+      { id: 'sec_05', section: 'Postes & Serveurs', label: 'Les correctifs de sécurité critiques sont-ils appliqués dans un délai maîtrisé (inférieur à 30 jours) ?' },
+      { id: 'sec_06', section: 'Données & Chiffrement', label: 'Les disques des ordinateurs portables et les échanges réseau (HTTPS/TLS) sont-ils chiffrés ?' },
+      { id: 'sec_07', section: 'Sauvegardes', label: 'Des sauvegardes régulières sont-elles stockées hors ligne ou immuables (règle 3-2-1) ?' },
+      { id: 'sec_08', section: 'Sauvegardes', label: 'La restauration complète des sauvegardes a-t-elle été testée au cours des 12 derniers mois ?' },
+      { id: 'sec_09', section: 'Réseau', label: 'Les accès d’administration à distance passent-ils uniquement par un VPN chiffré ou un bastion ?' },
+      { id: 'sec_10', section: 'Détection', label: 'Les journaux d’accès et d’administration sont-ils conservés et surveillés ?' },
+      { id: 'sec_11', section: 'Humain', label: 'Les collaborateurs reçoivent-ils une sensibilisation annuelle à la cybersécurité et au phishing ?' },
+      { id: 'sec_12', section: 'Incidents', label: 'Disposez-vous d’une procédure d’alerte et d’un contact sécurité joignable en cas d’incident ?' },
+    ],
+  },
+  {
+    key: 'iso27001',
+    title: 'Conformité ISO/IEC 27001:2022',
+    category: 'ISO 27001',
+    description: 'Évaluation alignée sur les domaines organisationnels, humains, physiques et technologiques de l’Annexe A 2022.',
+    questions: [
+      { id: 'iso_01', section: 'Gouvernance (A.5)', label: 'Disposez-vous d’une Politique de Sécurité des Systèmes d’Information (PSSI) approuvée par la direction et revue annuellement ?' },
+      { id: 'iso_02', section: 'Gouvernance (A.5)', label: 'Un responsable sécurité (RSSI ou équivalent) est-il formellement nommé avec des responsabilités documentées ?' },
+      { id: 'iso_03', section: 'Risques & Actifs (A.5)', label: 'Un inventaire des actifs et une appréciation des risques SSI sont-ils mis à jour au moins une fois par an ?' },
+      { id: 'iso_04', section: 'Classification (A.5)', label: 'Les informations clients sont-elles classifiées et manipulées selon des règles de confidentialité documentées ?' },
+      { id: 'iso_05', section: 'Ressources humaines (A.6)', label: 'Les contrats de travail et de sous-traitance comportent-ils des clauses de confidentialité et de sécurité ?' },
+      { id: 'iso_06', section: 'Sécurité physique (A.7)', label: 'L’accès physique aux locaux sensibles et salles serveurs est-il contrôlé et tracé ?' },
+      { id: 'iso_07', section: 'Contrôle d’accès (A.8)', label: 'Une revue périodique des habilitations et des comptes à privilèges est-elle réalisée et documentée ?' },
+      { id: 'iso_08', section: 'Vulnérabilités (A.8)', label: 'Réalisez-vous des scans de vulnérabilités réguliers et un test d’intrusion annuel indépendant ?' },
+      { id: 'iso_09', section: 'Développement sûr (A.8)', label: 'Les environnements de développement, test et production sont-ils cloisonnés avec revue de code avant mise en production ?' },
+      { id: 'iso_10', section: 'Journalisation (A.8)', label: 'Les journaux d’audit sont-ils centralisés, protégés contre l’altération et synchronisés sur une source de temps fiable ?' },
+      { id: 'iso_11', section: 'Continuité (A.5.30)', label: 'La préparation TIC à la continuité d’activité (PCA/PRA) est-elle formalisée et testée chaque année ?' },
+      { id: 'iso_12', section: 'Audits & Tiers (A.5)', label: 'Êtes-vous certifié ISO/IEC 27001 ou soumis à des audits de sécurité indépendants (SOC 2, audit interne) ?' },
+    ],
+  },
+  {
+    key: 'rgpd_dpa',
+    title: 'RGPD & Sous-traitance (DPA Art. 28)',
+    category: 'Conformité & RGPD',
+    description: 'Vérification complète des obligations d’un sous-traitant de données personnelles au sens du RGPD.',
+    questions: [
+      { id: 'rgpd_01', section: 'Gouvernance', label: 'Un Délégué à la Protection des Données (DPO) ou référent RGPD est-il désigné et joignable ?' },
+      { id: 'rgpd_02', section: 'Registre', label: 'Tenez-vous à jour un registre des catégories d’activités de traitement réalisées pour vos clients (art. 30.2) ?' },
+      { id: 'rgpd_03', section: 'Localisation', label: 'Les données personnelles confiées sont-elles hébergées et traitées exclusivement au sein de l’Espace Économique Européen ?' },
+      { id: 'rgpd_04', section: 'Transferts hors UE', label: 'En cas de transfert hors UE, des garanties appropriées (Clauses Contractuelles Types, décision d’adéquation, TIA) sont-elles en place ?' },
+      { id: 'rgpd_05', section: 'Sous-traitance ultérieure', label: 'Maintenez-vous une liste transparente de vos sous-traitants ultérieurs avec préavis contractuel avant tout changement ?' },
+      { id: 'rgpd_06', section: 'Sécurité (Art. 32)', label: 'Les données personnelles sont-elles chiffrées en transit et au repos avec un cloisonnement strict par client ?' },
+      { id: 'rgpd_07', section: 'Violations (Art. 33)', label: 'Vous engagez-vous à notifier toute violation de données personnelles dans un délai maximal de 24 à 48 heures ?' },
+      { id: 'rgpd_08', section: 'Droits des personnes', label: 'Êtes-vous en mesure d’assister le responsable de traitement pour répondre aux demandes d’accès, rectification ou effacement (DSAR) ?' },
+      { id: 'rgpd_09', section: 'Durées de conservation', label: 'Des mécanismes automatisés ou documentés garantissent-ils la purge des données à l’expiration de la durée convenue ?' },
+      { id: 'rgpd_10', section: 'Réversibilité', label: 'En fin de contrat, fournissez-vous la restitution des données puis un certificat de destruction sécurisée ?' },
+    ],
+  },
+  {
+    key: 'droits_travailleurs_esg',
+    title: 'Droits des travailleurs, Éthique & ESG',
+    category: 'Droits des travailleurs & ESG',
+    description: 'Évaluation sociale, respect des conventions OIT, conditions de travail, éthique des affaires et responsabilité environnementale.',
+    questions: [
+      { id: 'esg_01', section: 'Droits fondamentaux', label: 'Votre organisation interdit-elle strictement le travail des enfants, le travail forcé et toute forme d’exploitation (conventions OIT) ?' },
+      { id: 'esg_02', section: 'Conditions de travail', label: 'Les contrats de travail, durées légales, repos hebdomadaires et rémunérations minimales sont-ils pleinement respectés sur l’ensemble des sites ?' },
+      { id: 'esg_03', section: 'Santé & Sécurité', label: 'Disposez-vous d’une politique documentée de santé et sécurité au travail (DUERP, équipements de protection, suivi des accidents) ?' },
+      { id: 'esg_04', section: 'Égalité & Inclusion', label: 'Avez-vous mis en place une politique de non-discrimination, d’égalité professionnelle et de prévention du harcèlement ?' },
+      { id: 'esg_05', section: 'Dialogue social', label: 'La liberté d’association et le droit à la représentation collective des salariés sont-ils garantis conformément à la loi ?' },
+      { id: 'esg_06', section: 'Alerte éthique', label: 'Les collaborateurs et tiers disposent-ils d’un canal de signalement confidentiel et protégé contre les représailles (lanceurs d’alerte) ?' },
+      { id: 'esg_07', section: 'Éthique & Anticorruption', label: 'Une charte éthique ou un programme de lutte contre la corruption et les conflits d’intérêts (type Sapin II) est-il appliqué ?' },
+      { id: 'esg_08', section: 'Chaîne d’approvisionnement', label: 'Exigez-vous de vos propres fournisseurs le respect de standards équivalents en matière de droits humains et sociaux ?' },
+      { id: 'esg_09', section: 'Environnement', label: 'Mesurez-vous votre empreinte environnementale (bilan carbone, consommation énergétique, gestion des déchets DEEE) ?' },
+      { id: 'esg_10', section: 'Démarche durable', label: 'Possédez-vous une évaluation ou certification RSE reconnue (EcoVadis, ISO 14001, ISO 45001, B Corp ou équivalent) ?' },
+    ],
+  },
+  {
+    key: 'continuite_cloud',
+    title: 'Continuité d’activité & Résilience Cloud',
+    category: 'Cloud & Continuité',
+    description: 'Disponibilité, engagements RTO/RPO, tests de reprise, isolation cloud et réversibilité des prestations critiques.',
+    questions: [
+      { id: 'cld_01', section: 'Disponibilité', label: 'L’infrastructure repose-t-elle sur une architecture redondante multi-zones de disponibilité (Multi-AZ) avec SLA contractualisé ?' },
+      { id: 'cld_02', section: 'Objectifs PRA', label: 'Les objectifs de durée maximale d’interruption (RTO) et de perte de données maximale (RPO) sont-ils formalisés et mesurés ?' },
+      { id: 'cld_03', section: 'Tests PRA', label: 'Un exercice de bascule ou de restauration sur site de secours est-il mené au moins une fois par an avec compte rendu ?' },
+      { id: 'cld_04', section: 'Isolation', label: 'Les données et traitements des différents clients sont-ils strictement cloisonnés (base, stockage, clés de chiffrement) ?' },
+      { id: 'cld_05', section: 'Hébergeur', label: 'Votre hébergeur dispose-t-il de certifications reconnues (ISO 27001, HDS, SecNumCloud ou Tier III/IV) ?' },
+      { id: 'cld_06', section: 'Supervision', label: 'Une supervision continue 24/7 avec astreinte et page de statut publique est-elle opérationnelle ?' },
+      { id: 'cld_07', section: 'Changements', label: 'Les mises en production suivent-elles un processus maîtrisé avec fenêtres de maintenance et procédure de retour arrière (rollback) ?' },
+      { id: 'cld_08', section: 'DDoS & Résilience', label: 'Des protections anti-DDoS et pare-feu applicatifs (WAF) protègent-ils les services exposés ?' },
+      { id: 'cld_09', section: 'Gestion de crise', label: 'Une cellule de crise et un plan de communication client sont-ils définis en cas d’indisponibilité majeure ?' },
+      { id: 'cld_10', section: 'Réversibilité', label: 'Un plan de réversibilité documenté permet-il d’exporter intégralement les données dans un format standard ouvert ?' },
+    ],
+  },
+  {
+    key: 'nis2_supply_chain',
+    title: 'NIS 2 : Sécurité de la chaîne d’approvisionnement',
+    category: 'NIS 2',
+    description: 'Exigences issues de l’article 21(2)(d) de la directive NIS 2 et du référentiel ReCyF de l’ANSSI pour les prestataires critiques.',
+    questions: [
+      { id: 'nis_01', section: 'Notification 24 h', label: 'Vous engagez-vous à nous notifier sous 24 heures tout incident cyber significatif susceptible d’affecter notre service ?' },
+      { id: 'nis_02', section: 'Accès privilégiés', label: 'Les accès techniques à nos environnements utilisent-ils une authentification forte résistante au phishing et un principe de moindre privilège ?' },
+      { id: 'nis_03', section: 'Vulnérabilités & SBOM', label: 'Assurez-vous une veille active des vulnérabilités (CVE/CERT-FR) et le suivi des composants logiciels tiers (SBOM) ?' },
+      { id: 'nis_04', section: 'Chiffrement', label: 'Les algorithmes cryptographiques utilisés sont-ils conformes aux recommandations ANSSI (TLS 1.2+, AES-256, SHA-256+) ?' },
+      { id: 'nis_05', section: 'Sauvegardes hors ligne', label: 'Les sauvegardes des systèmes supportant la prestation sont-elles isolées contre les rançongiciels ?' },
+      { id: 'nis_06', section: 'Formation', label: 'Les équipes intervenant sur la prestation suivent-elles des formations sécurité adaptées à leur fonction ?' },
+      { id: 'nis_07', section: 'Sous-traitants rang 2', label: 'Évaluez-vous la posture de cybersécurité de vos propres fournisseurs et hébergeurs critiques ?' },
+      { id: 'nis_08', section: 'Détection & Réponse', label: 'Disposez-vous de capacités de détection d’intrusion (SIEM/SOC/EDR) avec conservation des traces d’au moins 6 mois ?' },
+      { id: 'nis_09', section: 'Droit d’audit', label: 'Le contrat prévoit-il un droit d’audit sécurité ou la communication annuelle de rapports d’audit indépendants ?' },
+      { id: 'nis_10', section: 'Durcissement', label: 'Vos serveurs et équipements sont-ils durcis selon des guides reconnus (CIS Benchmarks / ANSSI) ?' },
+    ],
+  },
+] as const;
+
+export const QUESTIONNAIRE_TEMPLATE_CATEGORIES = [
+  'Sécurité classique',
+  'ISO 27001',
+  'Conformité & RGPD',
+  'Droits des travailleurs & ESG',
+  'Cloud & Continuité',
+  'NIS 2',
+  'Personnalisé',
+] as const;

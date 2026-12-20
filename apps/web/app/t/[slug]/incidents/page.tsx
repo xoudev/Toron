@@ -14,7 +14,7 @@ import { IncidentsBoard } from './incidents-board';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Incidents — Toron' };
+export const metadata: Metadata = { title: 'Incidents · Toron' };
 
 export default async function IncidentsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -44,7 +44,7 @@ export default async function IncidentsPage({ params }: { params: Promise<{ slug
           <div>
             <h1>Incidents</h1>
             <p className="sub">
-              Chronologie réglementaire NIS 2 — alerte 24 h, notification 72 h, rapport J+30. Les
+              Chronologie réglementaire NIS 2 : alerte 24 h, notification 72 h, rapport J+30. Les
               échéances se calculent à la qualification ; la timeline est immuable.
             </p>
           </div>

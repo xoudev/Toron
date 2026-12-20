@@ -153,7 +153,7 @@ function IncidentDetailPanel({ slug, incidentId, canManage }: { slug: string; in
         <>
           <div className={`nis2-banner${d.nis2Important ? '' : ' plain'}`}>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M12 3.5 19 6.2v4.8c0 4-3 6.8-7 8-4-1.2-7-4-7-8V6.2z" /><path d="M9 11.2l2 2 4-4" /></svg>
-            <div>{d.nis2Important ? <><b>Incident important — NIS 2</b> · qualifié le {d.qualifiedAt ? fmtDateTime(d.qualifiedAt) : '—'}</> : <>Qualifié — <b>non important</b> au sens NIS 2</>}</div>
+            <div>{d.nis2Important ? <><b>Incident important : NIS 2</b> · qualifié le {d.qualifiedAt ? fmtDateTime(d.qualifiedAt) : '-'}</> : <>Qualifié : <b>non important</b> au sens NIS 2</>}</div>
           </div>
 
           {d.nis2Criteria ? (
@@ -189,7 +189,7 @@ function IncidentDetailPanel({ slug, incidentId, canManage }: { slug: string; in
                   );
                 })}
               </div>
-              {d.gdprBreach ? <div className="rgpd-panel"><b>Volet violation de données — RGPD.</b> Données personnelles concernées : l’échéance CNIL 72 h court en parallèle de la chronologie NIS 2.</div> : null}
+              {d.gdprBreach ? <div className="rgpd-panel"><b>Volet violation de données : RGPD.</b> Données personnelles concernées : l’échéance CNIL 72 h court en parallèle de la chronologie NIS 2.</div> : null}
             </div>
           ) : null}
         </>
@@ -202,7 +202,7 @@ function IncidentDetailPanel({ slug, incidentId, canManage }: { slug: string; in
             <div className="tl-event" key={i}>
               <p className="tl-kind">{EVENT_KIND_LABEL[e.kind] ?? e.kind}</p>
               <div className="tl-desc">{e.description}</div>
-              <span className="tl-when">{fmtDateTime(e.at)} · {e.authorName ?? '—'}</span>
+              <span className="tl-when">{fmtDateTime(e.at)} · {e.authorName ?? '-'}</span>
             </div>
           ))}
         </div>
@@ -212,7 +212,7 @@ function IncidentDetailPanel({ slug, incidentId, canManage }: { slug: string; in
       {d.status !== 'clos' && canManage ? (
         <CloseForm slug={slug} incidentId={d.id} nis2Important={d.nis2Important} onDone={() => run(async () => ({ ok: true }))} />
       ) : d.status === 'clos' ? (
-        <div className="drawer-section"><p className="drawer-section-label">Retour d’expérience</p><p className="ds-muted">{d.rex ?? '—'}</p></div>
+        <div className="drawer-section"><p className="drawer-section-label">Retour d’expérience</p><p className="ds-muted">{d.rex ?? '-'}</p></div>
       ) : null}
 
       {error ? <p className="form-error" role="alert">{error}</p> : null}
@@ -226,7 +226,7 @@ function QualifyForm({ slug, incidentId, canManage, onDone }: { slug: string; in
   const [gdpr, setGdpr] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  if (!canManage) return <p className="ds-muted">Incident ouvert — en attente de qualification.</p>;
+  if (!canManage) return <p className="ds-muted">Incident ouvert : en attente de qualification.</p>;
 
   function submit() {
     setError(null);

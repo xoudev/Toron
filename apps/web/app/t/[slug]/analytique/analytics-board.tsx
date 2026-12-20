@@ -127,7 +127,7 @@ export function AnalyticsBoard({
       <section className="card settings-card">
         <div className="settings-card-head">
           <div>
-            <h2>Évolution 12 mois — Conformité & Fraîcheur des preuves</h2>
+            <h2>Évolution 12 mois : Conformité & Fraîcheur des preuves</h2>
             <p className="hint">
               Courbe historique alimentée par les instantanés périodiques (worker planifié ou capture manuelle ci-contre).
             </p>
@@ -186,7 +186,7 @@ export function AnalyticsBoard({
             {compPts.map((p, idx) => (
               <g key={`c-${idx}`}>
                 <circle cx={p.x} cy={p.y} r="4.5" fill="var(--accent)" />
-                <title>{`${p.label} — Conformité : ${p.val}%`}</title>
+                <title>{`${p.label} : Conformité : ${p.val}%`}</title>
                 <text x={p.x} y={H - 10} textAnchor="middle" fontSize="10.5" fill="var(--text-2)">
                   {p.label.slice(5)}
                 </text>
@@ -195,7 +195,7 @@ export function AnalyticsBoard({
             {freshPts.map((p, idx) => (
               <g key={`f-${idx}`}>
                 <circle cx={p.x} cy={p.y} r="3.8" fill="#38bdf8" />
-                <title>{`${p.label} — Fraîcheur preuves : ${p.val}%`}</title>
+                <title>{`${p.label} : Fraîcheur preuves : ${p.val}%`}</title>
               </g>
             ))}
           </svg>

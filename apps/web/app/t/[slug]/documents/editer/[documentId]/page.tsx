@@ -19,7 +19,7 @@ import { DocumentEditor } from './document-editor';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Studio documentaire — Toron' };
+export const metadata: Metadata = { title: 'Studio documentaire · Toron' };
 
 export default async function DocumentEditorPage({
   params,
@@ -38,7 +38,7 @@ export default async function DocumentEditorPage({
 
   const data = await withTenant(appDb().db, ctx.tenantId, async (tx) => {
     const profile = await getOrganisationProfile(tx);
-    const doc = (await listDocuments(tx, { includeArchived: true, tenantBrandColor: profile.brandColor })).find(
+    const doc = (await listDocuments(tx, { includeArchived: true, tenantBrandColor: profile.brandColor, orgDocStyle: profile.docStyleConfig })).find(
       (d) => d.id === documentId,
     );
     if (!doc) return null;
@@ -90,6 +90,7 @@ export default async function DocumentEditorPage({
       tenantBrandColor={data.profile.brandColor}
       tenantFooterText={data.profile.docFooterText}
       tenantLegalMention={data.profile.legalMention}
+      orgDefaultStyle={data.profile.docStyleConfig}
       initialStyle={data.doc.styleConfig}
       initialBody={initial}
       versions={data.versions}

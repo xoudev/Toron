@@ -1,6 +1,6 @@
 export { createDb, type Db, type DbHandle } from './client.ts';
 export {
-  getOrganisationProfile, updateOrganisationProfile, updateOrganisationBranding, setDisabledModules,
+  getOrganisationProfile, updateOrganisationProfile, updateOrganisationBranding, applyOrgStyleToAllDocuments, setDisabledModules,
   listLegalEntities, saveLegalEntity, deleteLegalEntity,
   listSites, saveSite, deleteSite,
   listScopeDetails, saveOrganisationScope, deleteOrganisationScope,
@@ -100,6 +100,7 @@ export {
 export {
   getActiveScale,
   ensureDefaultScale,
+  saveCustomRiskScale,
   createRisk,
   updateRiskRating,
   updateRiskDetails,
@@ -220,8 +221,8 @@ export {
 } from './queries/suppliers.ts';
 export {
   cancelSupplierRequest, createSupplierRequest, getSupplierRequestRef, hashPortalToken, listSupplierRequests,
-  markSupplierRequestValidated, notifySupplierResponse, renewSupplierRequestLink, resolvePortalRequest, savePortalDraft,
-  type CreateSupplierRequestInput, type PortalRequest, type SupplierRequestRow,
+  markSupplierRequestValidated, notifySupplierResponse, renewSupplierRequestLink, resolvePortalRequest, savePortalDraft, listAllSupplierRequests,
+  type AllSupplierRequestRow, type CreateSupplierRequestInput, type CustomSupplierQuestion, type PortalRequest, type SupplierRequestRow,
 } from './queries/supplier-requests.ts';
 export {
   activeFrameworkCoverage, adoptControlTemplates, listAdoptedTemplateKeys, syncTemplateMappings,
@@ -534,6 +535,12 @@ export {
   listComplianceSnapshots,
   captureComplianceSnapshot,
   listSchedulerTenants,
+  listCustomRoles,
+  upsertCustomRole,
+  deleteCustomRole,
+  listQuestionnaireTemplates,
+  createQuestionnaireTemplate,
+  deleteQuestionnaireTemplate,
   type TrustCenterConfigRow,
   type TrustAccessRequestRow,
   type PublicTrustCenterPayload,
@@ -546,4 +553,7 @@ export {
   type ScimTokenRow,
   type ObjectCommentRow,
   type ComplianceSnapshotRow,
+  type CustomRoleRow,
+  type QuestionnaireTemplateQuestion,
+  type QuestionnaireTemplateRow,
 } from './queries/enterprise-suite.ts';

@@ -39,7 +39,7 @@ const AGREEMENT_LABEL: Record<ProcessorAgreementState, string> = {
 };
 
 function fmt(d: string | null): string {
-  if (!d) return '—';
+  if (!d) return '-';
   const [y, m, day] = d.slice(0, 10).split('-');
   return `${day}/${m}/${y}`;
 }
@@ -83,9 +83,9 @@ export function ProcessingBoard({ slug, today, canManage, items, suppliers, memb
                     <td className="ds-id">{refCode('TRT', p.id)}</td>
                     <td><div className="ds-primary">{p.name}<small>{p.purpose}</small></div></td>
                     <td><span className="ds-chip">{SHORT_BASIS[p.legalBasis]}</span></td>
-                    <td><div className="ds-refchips">{p.dataSubjects.length ? p.dataSubjects.map((x, i) => <span className="ds-refchip" key={i}><span className="dot" />{x}</span>) : <span className="ds-muted">—</span>}</div></td>
+                    <td><div className="ds-refchips">{p.dataSubjects.length ? p.dataSubjects.map((x, i) => <span className="ds-refchip" key={i}><span className="dot" />{x}</span>) : <span className="ds-muted">-</span>}</div></td>
                     <td>
-                      {p.processors.length === 0 ? <span className="ds-muted">—</span> : (
+                      {p.processors.length === 0 ? <span className="ds-muted">-</span> : (
                         <ul className="trt-processors">
                           {p.processors.map((x) => {
                             const state = processorAgreementState(x, today);
@@ -95,7 +95,7 @@ export function ProcessingBoard({ slug, today, canManage, items, suppliers, memb
                       )}
                     </td>
                     <td>{gaps.length === 0 ? <span className="obl-status obl-status--conforme">Complète</span> : <span className="obl-status obl-status--a_evaluer trt-gaps">{gaps.length} manque{gaps.length > 1 ? 's' : ''}</span>}</td>
-                    <td><div className="ds-owner"><span className="ds-avatar">{initials(p.ownerName)}</span><span>{p.ownerName ?? '—'}</span></div></td>
+                    <td><div className="ds-owner"><span className="ds-avatar">{initials(p.ownerName)}</span><span>{p.ownerName ?? '-'}</span></div></td>
                     <td className={`ds-mono${due && due < today ? ' obl-due--en_retard' : ''}`}>{due ? fmt(due) : <span className="ds-muted">À relire</span>}</td>
                   </tr>
                 );
@@ -178,14 +178,14 @@ function ProcessingDrawer({ slug, today, item, suppliers, members, entities, can
         <label className="field">Finalité<textarea rows={2} required maxLength={2000} {...text('purpose')} /></label>
         <div className="risk-form-grid">
           <label className="field">Base légale<select value={f.legalBasis} onChange={(e) => set('legalBasis')(e.target.value as LegalBasis)} disabled={!canManage}>{LEGAL_BASES.map((b) => <option key={b} value={b}>{LEGAL_BASIS_LABEL[b]}</option>)}</select></label>
-          <label className="field">Responsable<select name="ownerUserId" defaultValue={item?.ownerUserId ?? ''} disabled={!canManage}><option value="">— Non attribué —</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>
+          <label className="field">Responsable<select name="ownerUserId" defaultValue={item?.ownerUserId ?? ''} disabled={!canManage}><option value="">- Non attribué -</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>
         </div>
         {f.legalBasis === 'interet_legitime' ? <label className="field">Intérêt légitime poursuivi<textarea rows={2} maxLength={2000} {...text('legalBasisDetail')} /></label> : null}
 
         <p className="drawer-section-label">Personnes et données</p>
         <label className="field">Personnes concernées (séparées par des virgules)<input placeholder="Salariés, Clients, Visiteurs…" {...text('dataSubjects')} /></label>
         <label className="field">Catégories de données (séparées par des virgules)<input placeholder="Identité, Coordonnées, Données bancaires…" {...text('dataCategories')} /></label>
-        <label className="trt-check-line"><input type="checkbox" checked={f.sensitiveData} onChange={(e) => set('sensitiveData')(e.target.checked)} disabled={!canManage} /> Données sensibles (santé, opinions, biométrie… — art. 9)</label>
+        <label className="trt-check-line"><input type="checkbox" checked={f.sensitiveData} onChange={(e) => set('sensitiveData')(e.target.checked)} disabled={!canManage} /> Données sensibles (santé, opinions, biométrie… : art. 9)</label>
 
         <p className="drawer-section-label">Destinataires et transferts</p>
         <label className="field">Destinataires<textarea rows={2} maxLength={2000} placeholder="Services internes, partenaires, autorités…" {...text('recipients')} /></label>
@@ -200,7 +200,7 @@ function ProcessingDrawer({ slug, today, item, suppliers, members, entities, can
             return (
               <label key={s.id} className="trt-check-line">
                 <input type="checkbox" checked={processors.has(s.id)} onChange={(e) => setProcessors((prev) => { const next = new Set(prev); if (e.target.checked) next.add(s.id); else next.delete(s.id); return next; })} />
-                {s.name}{state && state !== 'couvert' ? <span className={`trt-agreement-note trt-agreement--${state}`}> — {AGREEMENT_LABEL[state]}</span> : null}
+                {s.name}{state && state !== 'couvert' ? <span className={`trt-agreement-note trt-agreement--${state}`}> : {AGREEMENT_LABEL[state]}</span> : null}
               </label>
             );
           })}

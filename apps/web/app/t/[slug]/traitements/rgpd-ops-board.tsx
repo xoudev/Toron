@@ -19,6 +19,8 @@ import {
 import type { DpiaRow, DsarRow } from '@toron/db';
 import { useState, useTransition } from 'react';
 
+import { RowMenu, type RowMenuItem } from '@/components/row-menu';
+
 import {
   createDpiaAction,
   createDsarAction,
@@ -99,7 +101,7 @@ export function DpiaBoard({
           <div className="ent-form-grid">
             <label className="field field--full">
               Intitulé de l’AIPD *
-              <input name="title" required placeholder="Ex. AIPD — Vidéoprotection des entrepôts / IA recrutement" />
+              <input name="title" required placeholder="Ex. AIPD : Vidéoprotection des entrepôts / IA recrutement" />
             </label>
             <label className="field">
               Traitement Art. 30 associé
@@ -272,7 +274,7 @@ export function DsarBoard({
             </label>
             <label className="field">
               Demandeur (initiales ou réf. client) *
-              <input name="requesterLabel" required placeholder="Ex. Client #4821 — M. Dupont" />
+              <input name="requesterLabel" required placeholder="Ex. Client #4821 : M. Dupont" />
             </label>
             <label className="field">
               Droit exercé
@@ -362,38 +364,38 @@ export function DsarBoard({
                       <td><span className="badge">{DSAR_STATUS_LABEL[r.status]}</span></td>
                       {canManage ? (
                         <td style={{ textAlign: 'right' }}>
-                          <div className="row-actions">
-                            {!r.identityVerified && isDsarOpen(r.status) ? (
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-sm"
-                                disabled={pending}
-                                onClick={() => startTransition(async () => { await updateDsarAction(slug, { id: r.id, identityVerified: true, status: 'en_cours' }); })}
-                              >
-                                Valider ID
-                              </button>
-                            ) : null}
-                            {!r.extendedDueAt && isDsarOpen(r.status) ? (
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-sm"
-                                disabled={pending}
-                                onClick={() => startTransition(async () => { await updateDsarAction(slug, { id: r.id, extendTwoMonthsFrom: r.dueAt }); })}
-                              >
-                                +2 mois
-                              </button>
-                            ) : null}
-                            {isDsarOpen(r.status) ? (
-                              <button
-                                type="button"
-                                className="btn btn-primary btn-sm"
-                                disabled={pending}
-                                onClick={() => startTransition(async () => { await updateDsarAction(slug, { id: r.id, status: 'cloturee' }); })}
-                              >
-                                Clôturer
-                              </button>
-                            ) : null}
-                          </div>
+                          {(() => {
+                            const items: RowMenuItem[] = [];
+                            if (!r.identityVerified && isDsarOpen(r.status)) {
+                              items.push({
+                                label: 'Valider identité',
+                                disabled: pending,
+                                onClick: () => startTransition(async () => { await updateDsarAction(slug, { id: r.id, identityVerified: true, status: 'en_cours' }); }),
+                              });
+                            }
+                            if (!r.extendedDueAt && isDsarOpen(r.status)) {
+                              items.push({
+                                label: 'Prolonger (+2 mois)',
+                                disabled: pending,
+                                onClick: () => startTransition(async () => { await updateDsarAction(slug, { id: r.id, extendTwoMonthsFrom: r.dueAt }); }),
+                              });
+                            }
+                            return (
+                              <div className="tbl-actions">
+                                {isDsarOpen(r.status) ? (
+                                  <button
+                                    type="button"
+                                    className="btn btn-primary btn-sm"
+                                    disabled={pending}
+                                    onClick={() => startTransition(async () => { await updateDsarAction(slug, { id: r.id, status: 'cloturee' }); })}
+                                  >
+                                    Clôturer
+                                  </button>
+                                ) : null}
+                                {items.length > 0 ? <RowMenu items={items} ariaLabel={`Actions pour ${r.requesterLabel}`} /> : null}
+                              </div>
+                            );
+                          })()}
                         </td>
                       ) : null}
                     </tr>

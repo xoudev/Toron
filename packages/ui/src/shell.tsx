@@ -2,19 +2,20 @@ import {
   Alert02Icon,
   Analytics01Icon,
   Audit01Icon,
+  BookOpen01Icon,
   Bug01Icon,
   Building03Icon,
   Calendar03Icon,
+  CheckmarkSquare02Icon,
   ClipboardIcon,
   CubeIcon,
   DangerIcon,
-  BookOpen01Icon,
-  CheckmarkSquare02Icon,
   DashboardSquare01Icon,
   File02Icon,
   FileCheckIcon,
   FileSecurityIcon,
   Flowchart01Icon,
+  Link02Icon,
   Presentation01Icon,
   RefreshIcon,
   Settings01Icon,
@@ -34,6 +35,7 @@ import { BrandMark } from './brand.tsx';
 import { NavToggle } from './nav-toggle.tsx';
 import { NotificationsTrigger } from './notifications-trigger.tsx';
 import { SearchTrigger } from './search-trigger.tsx';
+import { TopbarCrumb } from './topbar-crumb.tsx';
 
 export interface NavItem {
   label: string;
@@ -61,6 +63,9 @@ export function AppShell({ sidebar, children }: { sidebar: ReactNode; children: 
 export function Sidebar({
   tenantName,
   tenantDetail,
+  tenantLogoUrl,
+  tenantBrandColor,
+  envStatusLabel = 'AUTO-HÉBERGÉ · RLS ACTIF',
   groups,
   userName,
   userRole,
@@ -68,6 +73,9 @@ export function Sidebar({
 }: {
   tenantName: string;
   tenantDetail: string;
+  tenantLogoUrl?: string | null;
+  tenantBrandColor?: string | null;
+  envStatusLabel?: string;
   groups: NavGroup[];
   userName: string;
   userRole: string;
@@ -85,7 +93,18 @@ export function Sidebar({
         </div>
 
         <div className="sidebar-tenant">
-          <span className="sidebar-tenant-avatar">{tenantName.charAt(0).toUpperCase()}</span>
+          {tenantLogoUrl ? (
+            <span className="sidebar-tenant-logo-box">
+              <img src={tenantLogoUrl} alt={tenantName} />
+            </span>
+          ) : (
+            <span
+              className="sidebar-tenant-avatar"
+              style={tenantBrandColor ? { background: tenantBrandColor, color: '#ffffff' } : undefined}
+            >
+              {tenantName.charAt(0).toUpperCase()}
+            </span>
+          )}
           <span className="sidebar-tenant-meta">
             <b className="sidebar-tenant-name">{tenantName}</b>
             <small className="sidebar-tenant-detail">{tenantDetail}</small>
@@ -121,7 +140,7 @@ export function Sidebar({
       <div className="sidebar-foot">
         <div className="eu-note">
           <span className="eu-note-dot" />
-          <span>AUTO-HÉBERGÉ · RLS ACTIF</span>
+          <span>{envStatusLabel}</span>
         </div>
         <div className="sidebar-user">
           <span className="sidebar-user-avatar">{initials(userName)}</span>
@@ -137,7 +156,7 @@ export function Sidebar({
 }
 
 function SidebarItem({ item }: { item: NavItem }) {
-  const icon = <NavigationIcon label={item.label} />;
+  const icon = <NavigationIcon href={item.href} />;
   const badge = item.badge ? <span className="nav-badge">{item.badge}</span> : null;
 
   if (item.disabled) {
@@ -158,35 +177,40 @@ function SidebarItem({ item }: { item: NavItem }) {
   );
 }
 
-function NavigationIcon({ label }: { label: string }) {
+function NavigationIcon({ href }: { href: string }) {
+  const seg = href.split('/').filter(Boolean)[2] ?? '';
   const icon =
-    label === 'Tableau de bord' ? DashboardSquare01Icon :
-    label === 'Mon travail' ? Task01Icon :
-    label === 'Calendrier SMSI' ? Calendar03Icon :
-    label === 'Référentiels' ? BookOpen01Icon :
-    label === 'Contrôles internes' ? CheckmarkSquare02Icon :
-    label === 'Obligations' ? ClipboardIcon :
-    label === 'Traitements RGPD' ? UserAccountIcon :
-    label === 'Rapport de direction' ? Analytics01Icon :
-    label === 'Plan d’action' ? TaskEdit01Icon :
-    label === 'Registre des risques' ? DangerIcon :
-    label === 'Ateliers EBIOS RM' ? WorkflowCircle06Icon :
-    label === 'Vulnérabilités' ? Bug01Icon :
-    label === 'Incidents' ? Alert02Icon :
-    label === 'Continuité d’activité' ? RefreshIcon :
-    label === 'Cartographie des actifs' ? CubeIcon :
-    label === 'Documents' ? File02Icon :
-    label === 'Preuves' ? FileSecurityIcon :
-    label === 'Dérogations' ? Shield02Icon :
-    label === 'Audits internes' ? Audit01Icon :
-    label === 'Fournisseurs' ? Building03Icon :
-    label === 'Sensibilisation' ? UserGroupIcon :
-    label === 'Revue de direction' ? Presentation01Icon :
-    label === 'Processus' ? Flowchart01Icon :
-    label === 'Non-conformités' ? FileCheckIcon :
-    label === 'Satisfaction client' ? SmileIcon :
-    label === 'Importer depuis Excel' ? Upload04Icon :
-    label === 'Paramètres' ? Settings01Icon :
+    seg === '' ? DashboardSquare01Icon :
+    seg === 'mon-travail' ? Task01Icon :
+    seg === 'analytique' ? Analytics01Icon :
+    seg === 'calendrier' ? Calendar03Icon :
+    seg === 'referentiels' ? BookOpen01Icon :
+    seg === 'controles' ? CheckmarkSquare02Icon :
+    seg === 'obligations' ? ClipboardIcon :
+    seg === 'traitements' ? UserAccountIcon :
+    seg === 'questionnaires' ? FileCheckIcon :
+    seg === 'confiance' ? Shield02Icon :
+    seg === 'rapport' ? Presentation01Icon :
+    seg === 'plan-action' ? TaskEdit01Icon :
+    seg === 'risques' ? DangerIcon :
+    seg === 'ebios' ? WorkflowCircle06Icon :
+    seg === 'vulnerabilites' ? Bug01Icon :
+    seg === 'incidents' ? Alert02Icon :
+    seg === 'continuite' ? RefreshIcon :
+    seg === 'actifs' ? CubeIcon :
+    seg === 'documents' ? File02Icon :
+    seg === 'preuves' ? FileSecurityIcon :
+    seg === 'derogations' ? Shield02Icon :
+    seg === 'audits' ? Audit01Icon :
+    seg === 'fournisseurs' ? Building03Icon :
+    seg === 'sensibilisation' ? UserGroupIcon :
+    seg === 'revue-direction' ? Presentation01Icon :
+    seg === 'processus' ? Flowchart01Icon :
+    seg === 'non-conformites' ? FileCheckIcon :
+    seg === 'satisfaction' ? SmileIcon :
+    seg === 'connecteurs' ? Link02Icon :
+    seg === 'import' ? Upload04Icon :
+    seg === 'parametres' ? Settings01Icon :
     DashboardSquare01Icon;
   return <HugeiconsIcon icon={icon} className="nav-item-icon" size={16} strokeWidth={1.75} aria-hidden="true" />;
 }
@@ -194,20 +218,18 @@ function NavigationIcon({ label }: { label: string }) {
 export function Topbar({
   crumbRoot,
   crumbCurrent,
+  crumbRootHref,
   actions,
 }: {
   crumbRoot: string;
   crumbCurrent: string;
+  crumbRootHref?: string;
   actions?: ReactNode;
 }) {
   return (
     <header className="topbar">
       <NavToggle />
-      <div className="topbar-crumb">
-        <span className="topbar-crumb-root">{crumbRoot}</span>
-        <span className="topbar-crumb-sep" aria-hidden="true">/</span>
-        <b>{crumbCurrent}</b>
-      </div>
+      <TopbarCrumb crumbRoot={crumbRoot} crumbCurrent={crumbCurrent} crumbRootHref={crumbRootHref} />
       <div className="topbar-actions">
         <SearchTrigger />
         <NotificationsTrigger />

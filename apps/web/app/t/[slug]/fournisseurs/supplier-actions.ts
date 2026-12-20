@@ -62,7 +62,7 @@ export async function createSupplierAction(slug: string, input: unknown): Promis
   const auth = await authorizeManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object(Shape).safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Fournisseur invalide — un nom et un niveau sont requis.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Fournisseur invalide : un nom et un niveau sont requis.') };
   const d = parsed.data;
   try {
     const id = await withTenant(appDb().db, auth.tenantId, async (tx) => {
@@ -74,7 +74,7 @@ export async function createSupplierAction(slug: string, input: unknown): Promis
     revalidatePath(`/t/${slug}/fournisseurs`);
     return { ok: true, data: { id } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création du fournisseur a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création du fournisseur a échoué : réessayez.')) };
   }
 }
 
@@ -92,11 +92,11 @@ export async function updateSupplierAction(slug: string, input: unknown): Promis
       if (affected > 0) await notifyAssignment(tx, { tenantId: auth.tenantId, slug, actorUserId: auth.userId, subject: 'fournisseur', objectId: d.supplierId, objectTitle: d.name, previousOwnerId: previousOwnerId, nextOwnerId: d.ownerUserId ?? null });
       return affected;
     });
-    if (n === 0) return { ok: false, error: appError('INTROUVABLE', 'Ce fournisseur n’existe plus — rechargez la page.') };
+    if (n === 0) return { ok: false, error: appError('INTROUVABLE', 'Ce fournisseur n’existe plus : rechargez la page.') };
     revalidatePath(`/t/${slug}/fournisseurs`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour a échoué : réessayez.')) };
   }
 }
 
@@ -112,10 +112,10 @@ export async function getSupplierDetailAction(slug: string, supplierId: string):
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };
   try {
     const d = await withTenant(appDb().db, auth.tenantId, (tx) => getSupplierDetail(tx, parsed.data));
-    if (!d) return { ok: false, error: appError('INTROUVABLE', 'Ce fournisseur n’existe plus — rechargez la page.') };
+    if (!d) return { ok: false, error: appError('INTROUVABLE', 'Ce fournisseur n’existe plus : rechargez la page.') };
     return { ok: true, data: d };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture du fournisseur a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture du fournisseur a échoué : réessayez.')) };
   }
 }
 
@@ -131,13 +131,13 @@ const AssessmentSchema = z.object({
 /** Réponse déjà validée par quelqu'un d'autre entre-temps : l'évaluation est annulée avec la transaction. */
 class RequestAlreadyClosed extends Error {}
 
-const REQUEST_CLOSED = 'Cette réponse a déjà été examinée ou la demande a été annulée — rechargez la fiche.';
+const REQUEST_CLOSED = 'Cette réponse a déjà été examinée ou la demande a été annulée : rechargez la fiche.';
 
 export async function recordSupplierAssessmentAction(slug: string, input: unknown): Promise<ActionResult<{ score: number }>> {
   const auth = await authorizeManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = AssessmentSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Évaluation incomplète — répondez à chaque question (« Sans objet » si elle ne s’applique pas).') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Évaluation incomplète : répondez à chaque question (« Sans objet » si elle ne s’applique pas).') };
   const d = parsed.data;
   if (d.assessedOn > todayParis() || d.assessedOn < '2000-01-01') {
     return { ok: false, error: appError('SAISIE_INVALIDE', 'La date d’évaluation ne peut pas être dans le futur.') };
@@ -165,25 +165,34 @@ export async function recordSupplierAssessmentAction(slug: string, input: unknow
       }
       return result;
     });
-    if (res === null) return { ok: false, error: appError('INTROUVABLE', 'Ce fournisseur n’existe plus — rechargez la page.') };
+    if (res === null) return { ok: false, error: appError('INTROUVABLE', 'Ce fournisseur n’existe plus : rechargez la page.') };
     if (res === 'demande_close') return { ok: false, error: appError('DEMANDE_CLOSE', REQUEST_CLOSED) };
-    if (!res.ok) return { ok: false, error: appError('SAISIE_INVALIDE', res.reason === 'sans_objet' ? 'Au moins une question doit s’appliquer à ce fournisseur.' : 'Évaluation incomplète — répondez à chaque question.') };
+    if (!res.ok) return { ok: false, error: appError('SAISIE_INVALIDE', res.reason === 'sans_objet' ? 'Au moins une question doit s’appliquer à ce fournisseur.' : 'Évaluation incomplète : répondez à chaque question.') };
     revalidatePath(`/t/${slug}/fournisseurs`);
     return { ok: true, data: { score: res.score } };
   } catch (err) {
     if (err instanceof RequestAlreadyClosed) return { ok: false, error: appError('DEMANDE_CLOSE', REQUEST_CLOSED) };
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'L’enregistrement de l’évaluation a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'L’enregistrement de l’évaluation a échoué : réessayez.')) };
   }
 }
 
 // ── Portail fournisseur : demandes de réponse ──────────────────────────
 
+const CustomQuestionSchema = z.object({
+  id: z.string().trim().min(1).max(60),
+  section: z.string().trim().min(1).max(120),
+  label: z.string().trim().min(3).max(500),
+  help: z.string().trim().max(400).optional(),
+});
+
 const RequestSchema = z.object({
   supplierId: z.uuid(),
-  contactName: z.string().trim().min(2, 'Nom du contact trop court — 2 caractères minimum.').max(160, 'Nom du contact trop long — 160 caractères maximum.'),
-  contactEmail: z.string().trim().toLowerCase().pipe(z.email('Adresse e-mail du contact invalide — vérifiez sa saisie.').max(254)),
+  contactName: z.string().trim().min(2, 'Nom du contact trop court (2 caractères minimum).').max(160, 'Nom du contact trop long (160 caractères maximum).'),
+  contactEmail: z.string().trim().toLowerCase().pipe(z.email('Adresse e-mail du contact invalide.').max(254)),
   dueOn: Day,
-  message: z.string().trim().max(2000, 'Message trop long — 2 000 caractères maximum.').optional().nullable(),
+  message: z.string().trim().max(2000, 'Message trop long (2 000 caractères maximum).').optional().nullable(),
+  templateTitle: z.string().trim().max(180).optional().nullable(),
+  customQuestions: z.array(CustomQuestionSchema).max(100).optional(),
 });
 
 function portalLink(token: string): string {
@@ -194,7 +203,7 @@ export async function createSupplierRequestAction(slug: string, input: unknown):
   const auth = await authorizeManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = RequestSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', parsed.error.issues[0]?.message ?? 'Demande invalide — vérifiez le contact et l’échéance.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', parsed.error.issues[0]?.message ?? 'Demande invalide : vérifiez le contact et l’échéance.') };
   const d = parsed.data;
   const dueError = supplierRequestError({ dueOn: d.dueOn, today: todayParis() });
   if (dueError) return { ok: false, error: appError('SAISIE_INVALIDE', dueError) };
@@ -203,16 +212,20 @@ export async function createSupplierRequestAction(slug: string, input: unknown):
       if (!(await getSupplierRef(tx, d.supplierId))) return null;
       const r = await createSupplierRequest(tx, {
         tenantId: auth.tenantId, supplierId: d.supplierId, contactName: d.contactName, contactEmail: d.contactEmail,
-        message: d.message || null, dueOn: d.dueOn, requestedBy: auth.userId,
+        message: d.message || null,
+        templateTitle: d.templateTitle || null,
+        customQuestions: d.customQuestions ?? [],
+        dueOn: d.dueOn, requestedBy: auth.userId,
       });
-      await writeAuditEntry(tx, { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'supplier.request_create', objectType: 'supplier_request', objectId: r.id, after: { supplierId: d.supplierId, dueOn: d.dueOn, expiresOn: r.expiresOn }, ip: auth.ip, userAgent: auth.userAgent });
+      await writeAuditEntry(tx, { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'supplier.request_create', objectType: 'supplier_request', objectId: r.id, after: { supplierId: d.supplierId, templateTitle: d.templateTitle ?? 'Standard', dueOn: d.dueOn, expiresOn: r.expiresOn }, ip: auth.ip, userAgent: auth.userAgent });
       return r;
     });
-    if (!created) return { ok: false, error: appError('INTROUVABLE', 'Ce fournisseur n’existe plus — rechargez la page.') };
+    if (!created) return { ok: false, error: appError('INTROUVABLE', 'Ce fournisseur n’existe plus.') };
     revalidatePath(`/t/${slug}/fournisseurs`);
+    revalidatePath(`/t/${slug}/questionnaires`);
     return { ok: true, data: { link: portalLink(created.token), expiresOn: created.expiresOn } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La demande n’a pas pu être créée — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La demande n’a pas pu être créée : réessayez.')) };
   }
 }
 
@@ -220,7 +233,7 @@ export async function renewSupplierRequestLinkAction(slug: string, input: unknow
   const auth = await authorizeManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ requestId: z.uuid(), dueOn: Day }).safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Échéance invalide — choisissez une date.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Échéance invalide : choisissez une date.') };
   const d = parsed.data;
   const dueError = supplierRequestError({ dueOn: d.dueOn, today: todayParis() });
   if (dueError) return { ok: false, error: appError('SAISIE_INVALIDE', dueError) };
@@ -230,11 +243,11 @@ export async function renewSupplierRequestLinkAction(slug: string, input: unknow
       if (r) await writeAuditEntry(tx, { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'supplier.request_renew', objectType: 'supplier_request', objectId: d.requestId, after: { dueOn: d.dueOn, expiresOn: r.expiresOn }, ip: auth.ip, userAgent: auth.userAgent });
       return r;
     });
-    if (!renewed) return { ok: false, error: appError('DEMANDE_CLOSE', 'Cette demande n’attend plus de réponse : le fournisseur a répondu ou elle a été annulée — rechargez la fiche.') };
+    if (!renewed) return { ok: false, error: appError('DEMANDE_CLOSE', 'Cette demande n’attend plus de réponse : le fournisseur a répondu ou elle a été annulée : rechargez la fiche.') };
     revalidatePath(`/t/${slug}/fournisseurs`);
     return { ok: true, data: { link: portalLink(renewed.token), expiresOn: renewed.expiresOn } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'Le nouveau lien n’a pas pu être créé — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'Le nouveau lien n’a pas pu être créé : réessayez.')) };
   }
 }
 
@@ -249,11 +262,11 @@ export async function cancelSupplierRequestAction(slug: string, input: unknown):
       if (ok) await writeAuditEntry(tx, { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'supplier.request_cancel', objectType: 'supplier_request', objectId: parsed.data.requestId, ip: auth.ip, userAgent: auth.userAgent });
       return ok;
     });
-    if (!done) return { ok: false, error: appError('DEMANDE_CLOSE', 'Cette demande est déjà close — rechargez la fiche.') };
+    if (!done) return { ok: false, error: appError('DEMANDE_CLOSE', 'Cette demande est déjà close : rechargez la fiche.') };
     revalidatePath(`/t/${slug}/fournisseurs`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'L’annulation a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'L’annulation a échoué : réessayez.')) };
   }
 }
 
@@ -269,10 +282,10 @@ export async function addSupplierAttestationAction(slug: string, input: unknown)
   const auth = await authorizeManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = AttestationSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Attestation invalide — choisissez un type et des dates au format JJ/MM/AAAA.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Attestation invalide : choisissez un type et des dates au format JJ/MM/AAAA.') };
   const d = parsed.data;
   if (d.issuedOn && d.validUntil && d.validUntil < d.issuedOn) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'La fin de validité précède la date de délivrance — vérifiez les deux dates.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'La fin de validité précède la date de délivrance : vérifiez les deux dates.') };
   }
   try {
     const ok = await withTenant(appDb().db, auth.tenantId, async (tx) => {
@@ -281,11 +294,11 @@ export async function addSupplierAttestationAction(slug: string, input: unknown)
       await writeAuditEntry(tx, { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'supplier.attestation.add', objectType: 'supplier', objectId: d.supplierId, after: { attestationId: id, kind: d.kind, validUntil: d.validUntil ?? null }, ip: auth.ip, userAgent: auth.userAgent });
       return true;
     });
-    if (!ok) return { ok: false, error: appError('INTROUVABLE', 'Ce fournisseur n’existe plus — rechargez la page.') };
+    if (!ok) return { ok: false, error: appError('INTROUVABLE', 'Ce fournisseur n’existe plus : rechargez la page.') };
     revalidatePath(`/t/${slug}/fournisseurs`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'L’ajout de l’attestation a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'L’ajout de l’attestation a échoué : réessayez.')) };
   }
 }
 
@@ -300,11 +313,11 @@ export async function removeSupplierAttestationAction(slug: string, attestationI
       if (r) await writeAuditEntry(tx, { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'supplier.attestation.remove', objectType: 'supplier', objectId: r.supplierId, before: { attestationId: parsed.data, kind: r.kind }, ip: auth.ip, userAgent: auth.userAgent });
       return r;
     });
-    if (!removed) return { ok: false, error: appError('INTROUVABLE', 'Cette attestation a déjà été retirée — rechargez la page.') };
+    if (!removed) return { ok: false, error: appError('INTROUVABLE', 'Cette attestation a déjà été retirée : rechargez la page.') };
     revalidatePath(`/t/${slug}/fournisseurs`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'Le retrait de l’attestation a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'Le retrait de l’attestation a échoué : réessayez.')) };
   }
 }
 
@@ -319,7 +332,7 @@ export async function requestSupplierActionAction(slug: string, input: unknown):
     const res = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ref = await getSupplierRef(tx, supplierId);
       if (!ref) return { kind: 'introuvable' as const };
-      const title = `${ref.name} — ${question.correctiveAction}`;
+      const title = `${ref.name} : ${question.correctiveAction}`;
       const detail = await getSupplierDetail(tx, supplierId);
       if (detail?.actions.some((a) => a.title === title && a.status !== 'termine')) return { kind: 'doublon' as const };
       const { priority, dueDate } = supplierCorrectiveDefaults(question, ref.tier, todayParis());
@@ -328,12 +341,12 @@ export async function requestSupplierActionAction(slug: string, input: unknown):
       await notifyAssignment(tx, { tenantId: auth.tenantId, slug, actorUserId: auth.userId, subject: 'action', objectId: id, objectTitle: title, previousOwnerId: null, nextOwnerId: ref.ownerUserId ?? auth.userId });
       return { kind: 'ok' as const, id };
     });
-    if (res.kind === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Ce fournisseur n’existe plus — rechargez la page.') };
+    if (res.kind === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Ce fournisseur n’existe plus : rechargez la page.') };
     if (res.kind === 'doublon') return { ok: false, error: appError('DEJA_DEMANDEE', 'Cette action est déjà ouverte dans le plan d’action.') };
     revalidatePath(`/t/${slug}/fournisseurs`);
     revalidatePath(`/t/${slug}/plan-action`);
     return { ok: true, data: { id: res.id } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_ACTION', 'La création de l’action corrective a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_ACTION', 'La création de l’action corrective a échoué : réessayez.')) };
   }
 }

@@ -11,7 +11,7 @@ import { getTenantContext } from '@/lib/tenant-context-cache';
 import { CalendarView } from './calendar-view';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Calendrier annuel SMSI — Toron' };
+export const metadata: Metadata = { title: 'Calendrier annuel SMSI · Toron' };
 
 export default async function CalendrierPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;

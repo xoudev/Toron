@@ -13,7 +13,7 @@ import { WorkList } from './work-list';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Mon travail — Toron' };
+export const metadata: Metadata = { title: 'Mon travail · Toron' };
 
 export default async function MonTravailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;

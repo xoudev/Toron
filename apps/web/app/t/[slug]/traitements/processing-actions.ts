@@ -49,13 +49,13 @@ function businessError(d: Parsed) {
   return null;
 }
 
-const SAVE_FAILED = 'L’enregistrement de la fiche a échoué — vérifiez les sous-traitants et l’entité choisis, puis réessayez.';
+const SAVE_FAILED = 'L’enregistrement de la fiche a échoué : vérifiez les sous-traitants et l’entité choisis, puis réessayez.';
 
 export async function createProcessingAction(slug: string, input: unknown): Promise<ActionResult<{ id: string }>> {
   const auth = await authorizeManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = ProcessingSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Fiche invalide — un nom, une finalité et une base légale sont requis.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Fiche invalide : un nom, une finalité et une base légale sont requis.') };
   const invalid = businessError(parsed.data);
   if (invalid) return { ok: false, error: invalid };
   const { supplierIds, ...data } = parsed.data;
@@ -77,7 +77,7 @@ export async function updateProcessingAction(slug: string, input: unknown): Prom
   const auth = await authorizeManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = ProcessingSchema.extend({ processingId: z.uuid() }).safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Fiche invalide — un nom, une finalité et une base légale sont requis.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Fiche invalide : un nom, une finalité et une base légale sont requis.') };
   const invalid = businessError(parsed.data);
   if (invalid) return { ok: false, error: invalid };
   const { processingId, supplierIds, ...data } = parsed.data;
@@ -89,7 +89,7 @@ export async function updateProcessingAction(slug: string, input: unknown): Prom
       if (affected > 0) await notifyAssignment(tx, { tenantId: auth.tenantId, slug, actorUserId: auth.userId, subject: 'traitement', objectId: processingId, objectTitle: data.name, previousOwnerId: previousOwnerId, nextOwnerId: data.ownerUserId });
       return affected;
     });
-    if (n === 0) return { ok: false, error: appError('INTROUVABLE', 'Cette fiche n’existe plus — rechargez la page.') };
+    if (n === 0) return { ok: false, error: appError('INTROUVABLE', 'Cette fiche n’existe plus : rechargez la page.') };
     revalidatePath(`/t/${slug}/traitements`);
     return { ok: true, data: undefined };
   } catch (err) {
@@ -108,10 +108,10 @@ export async function deleteProcessingAction(slug: string, processingId: string)
       if (r) await writeAuditEntry(tx, { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'processing.delete', objectType: 'processing_activity', objectId: parsed.data, before: { name: r.name }, ip: auth.ip, userAgent: auth.userAgent });
       return r;
     });
-    if (!removed) return { ok: false, error: appError('INTROUVABLE', 'Cette fiche a déjà été supprimée — rechargez la page.') };
+    if (!removed) return { ok: false, error: appError('INTROUVABLE', 'Cette fiche a déjà été supprimée : rechargez la page.') };
     revalidatePath(`/t/${slug}/traitements`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression a échoué : réessayez.')) };
   }
 }

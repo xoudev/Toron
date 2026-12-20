@@ -39,7 +39,7 @@ const authorizeReader = (slug: string) => authorizeRole(slug, () => true, 'Accè
 const authorizeReviewer = (slug: string) => authorizeRole(
   slug,
   canRecordControlReview,
-  'Votre rôle est en lecture seule — demandez au responsable du contrôle ou à un auditeur de consigner la revue.',
+  'Votre rôle est en lecture seule : demandez au responsable du contrôle ou à un auditeur de consigner la revue.',
 );
 
 export async function getControlDetailAction(slug: string, controlId: string): Promise<ActionResult<ControlDetail>> {
@@ -49,10 +49,10 @@ export async function getControlDetailAction(slug: string, controlId: string): P
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence de contrôle invalide.') };
   try {
     const detail = await withTenant(appDb().db, auth.tenantId, (tx) => getControlDetail(tx, parsed.data));
-    if (!detail) return { ok: false, error: appError('INTROUVABLE', 'Ce contrôle n’existe plus — rechargez la page.') };
+    if (!detail) return { ok: false, error: appError('INTROUVABLE', 'Ce contrôle n’existe plus : rechargez la page.') };
     return { ok: true, data: detail };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture du contrôle a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture du contrôle a échoué : réessayez.')) };
   }
 }
 
@@ -70,7 +70,7 @@ export async function updateControlAction(slug: string, input: unknown): Promise
   const auth = await authorizeManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = UpdateSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Fiche invalide — un intitulé de 2 caractères au moins est requis.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Fiche invalide : un intitulé de 2 caractères au moins est requis.') };
   const d = parsed.data;
   try {
     const res = await withTenant(appDb().db, auth.tenantId, async (tx) => {
@@ -85,12 +85,12 @@ export async function updateControlAction(slug: string, input: unknown): Promise
       await notifyAssignment(tx, { tenantId: auth.tenantId, slug, actorUserId: auth.userId, subject: 'controle', objectId: d.controlId, objectTitle: d.title, previousOwnerId: ref.ownerUserId, nextOwnerId: d.ownerUserId });
       return 'ok' as const;
     });
-    if (res === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Ce contrôle n’existe plus — rechargez la page.') };
-    if (res === 'responsable') return { ok: false, error: appError('RESPONSABLE_INVALIDE', 'Le responsable choisi ne fait plus partie de l’organisation — choisissez-en un autre.') };
+    if (res === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Ce contrôle n’existe plus : rechargez la page.') };
+    if (res === 'responsable') return { ok: false, error: appError('RESPONSABLE_INVALIDE', 'Le responsable choisi ne fait plus partie de l’organisation : choisissez-en un autre.') };
     revalidatePath(`/t/${slug}/controles`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour du contrôle a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour du contrôle a échoué : réessayez.')) };
   }
 }
 
@@ -112,7 +112,7 @@ export async function recordControlReviewAction(slug: string, input: unknown): P
   const auth = await authorizeReviewer(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = ReviewSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Revue invalide — date, méthode et résultat sont requis.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Revue invalide : date, méthode et résultat sont requis.') };
   const d = parsed.data;
   const today = todayParis();
   const invalid = controlReviewError(d, today);
@@ -150,13 +150,13 @@ export async function recordControlReviewAction(slug: string, input: unknown): P
       }
       return { kind: 'ok' as const, reviewId, actionId };
     });
-    if (res.kind === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Ce contrôle n’existe plus — rechargez la page.') };
-    if (res.kind === 'preuve') return { ok: false, error: appError('PREUVE_INVALIDE', 'Cette preuve n’est pas rattachée au contrôle — choisissez-en une de la liste.') };
+    if (res.kind === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Ce contrôle n’existe plus : rechargez la page.') };
+    if (res.kind === 'preuve') return { ok: false, error: appError('PREUVE_INVALIDE', 'Cette preuve n’est pas rattachée au contrôle : choisissez-en une de la liste.') };
     revalidatePath(`/t/${slug}/controles`);
     if (res.actionId) revalidatePath(`/t/${slug}/plan-action`);
     return { ok: true, data: { reviewId: res.reviewId, actionId: res.actionId } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_REVUE', 'L’enregistrement de la revue a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_REVUE', 'L’enregistrement de la revue a échoué : réessayez.')) };
   }
 }
 
@@ -189,6 +189,6 @@ export async function adoptControlTemplatesAction(slug: string, input: unknown):
     revalidatePath(`/t/${slug}`, 'layout');
     return { ok: true, data: { created: res.created.length, mappings: res.mappings } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'Les contrôles types n’ont pas pu être repris — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'Les contrôles types n’ont pas pu être repris : réessayez.')) };
   }
 }

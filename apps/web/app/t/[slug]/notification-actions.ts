@@ -18,7 +18,7 @@ export async function listMyNotificationsAction(slug: string): Promise<ActionRes
     const rows = await withTenant(appDb().db, auth.tenantId, (tx) => listMyNotifications(tx, auth.userId));
     return { ok: true, data: rows };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'Les notifications n’ont pas pu être chargées — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'Les notifications n’ont pas pu être chargées : réessayez.')) };
   }
 }
 
@@ -34,6 +34,6 @@ export async function markNotificationsReadAction(slug: string, ids?: unknown): 
     });
     return { ok: true, data: { unread } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'Le marquage comme lu a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'Le marquage comme lu a échoué : réessayez.')) };
   }
 }

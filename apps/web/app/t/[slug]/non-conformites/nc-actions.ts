@@ -40,7 +40,7 @@ export async function createNcAction(slug: string, input: unknown): Promise<Acti
     processRef: z.string().trim().max(200).optional().nullable(),
     costEstimate: z.number().nonnegative().max(1e9).optional().nullable(),
   }).safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Non-conformité invalide — un intitulé, une source et une gravité sont requis.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Non-conformité invalide : un intitulé, une source et une gravité sont requis.') };
   const d = parsed.data;
   try {
     const id = await withTenant(appDb().db, auth.tenantId, async (tx) => {
@@ -51,7 +51,7 @@ export async function createNcAction(slug: string, input: unknown): Promise<Acti
     revalidatePath(`/t/${slug}/non-conformites`);
     return { ok: true, data: { id } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La déclaration de la NC a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La déclaration de la NC a échoué : réessayez.')) };
   }
 }
 
@@ -79,11 +79,11 @@ export async function updateNcAction(slug: string, input: unknown): Promise<Acti
       if (affected > 0) await writeAuditEntry(tx, { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'nc.update', objectType: 'nonconformity', objectId: d.ncId, ip: auth.ip, userAgent: auth.userAgent });
       return affected;
     });
-    if (n === 0) return { ok: false, error: appError('INTROUVABLE', 'Cette NC n’existe plus — rechargez la page.') };
+    if (n === 0) return { ok: false, error: appError('INTROUVABLE', 'Cette NC n’existe plus : rechargez la page.') };
     revalidatePath(`/t/${slug}/non-conformites`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour a échoué : réessayez.')) };
   }
 }
 
@@ -102,7 +102,7 @@ export async function createCorrectiveActionAction(slug: string, input: unknown)
     revalidatePath(`/t/${slug}/plan-action`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_ACTION', 'La création de l’action corrective a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_ACTION', 'La création de l’action corrective a échoué : réessayez.')) };
   }
 }
 
@@ -124,7 +124,7 @@ export async function transitionNcAction(slug: string, input: unknown): Promise<
     revalidatePath(`/t/${slug}/non-conformites`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_TRANSITION', 'L’opération a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_TRANSITION', 'L’opération a échoué : réessayez.')) };
   }
 }
 
@@ -138,6 +138,6 @@ export async function getNcAction(slug: string, ncId: string): Promise<ActionRes
     if (!d) return { ok: false, error: appError('INTROUVABLE', 'NC introuvable.') };
     return { ok: true, data: d };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture a échoué : réessayez.')) };
   }
 }

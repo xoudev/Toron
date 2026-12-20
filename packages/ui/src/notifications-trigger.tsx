@@ -34,7 +34,7 @@ export function useNotificationsCount(): NotificationsState | null {
 export function NotificationsTrigger() {
   const state = useNotificationsCount();
   if (!state) return null;
-  const label = state.unread > 0 ? `Notifications — ${state.unread} non lue${state.unread > 1 ? 's' : ''}` : 'Notifications';
+  const label = state.unread > 0 ? `Notifications : ${state.unread} non lue${state.unread > 1 ? 's' : ''}` : 'Notifications';
   return (
     <button
       type="button"

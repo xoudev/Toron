@@ -214,12 +214,12 @@ export function ProcessBoard({
                     <td className="ds-id">{refCode('PRC', p.id)}</td>
                     <td><span className="ds-primary">{p.name}</span></td>
                     <td><span className="ds-chip">{PROCESS_FAMILY_LABEL[p.family]}</span></td>
-                    <td><div className="ds-owner"><span className="ds-avatar">{initials(p.pilotName)}</span><span>{p.pilotName ?? '—'}</span></div></td>
+                    <td><div className="ds-owner"><span className="ds-avatar">{initials(p.pilotName)}</span><span>{p.pilotName ?? '-'}</span></div></td>
                     <td className="ds-mono">{p.version}</td>
                     <td><span className={`nc-status ncs--${WF_CLASS[p.workflow]}`}>{WORKFLOW_LABEL[p.workflow]}</span></td>
                     <td><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }}><span className={`pr-health h--${p.health}`} />{PROCESS_HEALTH_LABEL[p.health]}</span></td>
                     <td className="ds-mono">{p.riskCount}</td>
-                    <td className="ds-mono" style={{ color: p.mutualizedCount > 0 ? 'var(--accent)' : 'var(--text-3)' }}>{p.mutualizedCount > 0 ? `⟡ ${p.mutualizedCount}` : '—'}</td>
+                    <td className="ds-mono" style={{ color: p.mutualizedCount > 0 ? 'var(--accent)' : 'var(--text-3)' }}>{p.mutualizedCount > 0 ? `⟡ ${p.mutualizedCount}` : '-'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -240,7 +240,7 @@ function Cartouche({ sipoc }: { sipoc: Sipoc }) {
       {SIPOC_COLUMNS.map((c) => (
         <div className="sipoc-col" key={c.key}>
           <h4>{c.label}</h4>
-          <ul>{(sipoc[c.key] ?? []).map((it, i) => <li key={i}>{it}</li>)}{(sipoc[c.key] ?? []).length === 0 ? <li style={{ color: 'var(--text-3)' }}>—</li> : null}</ul>
+          <ul>{(sipoc[c.key] ?? []).map((it, i) => <li key={i}>{it}</li>)}{(sipoc[c.key] ?? []).length === 0 ? <li style={{ color: 'var(--text-3)' }}>-</li> : null}</ul>
         </div>
       ))}
     </div>
@@ -306,7 +306,7 @@ function ProcessDrawer({
       <div style={{ display: 'grid', gap: 10, marginBottom: 14 }}>
         <div>
           <h2 style={{ margin: '0 0 4px', fontSize: 16 }}>{d.name}</h2>
-          <div className="ds-muted">{PROCESS_FAMILY_LABEL[d.family as ProcessFamily]} · pilote {d.pilotName ?? '—'} · {PROCESS_HEALTH_LABEL[d.health]}</div>
+          <div className="ds-muted">{PROCESS_FAMILY_LABEL[d.family as ProcessFamily]} · pilote {d.pilotName ?? '-'} · {PROCESS_HEALTH_LABEL[d.health]}</div>
         </div>
         {canManage && !editing ? (
           <div className="row-actions" style={{ justifyContent: 'flex-start' }}>
@@ -356,7 +356,7 @@ function ProcessDrawer({
                   <span className={`exig ${e.mutualized ? 'mut' : ''}`} key={i}>{e.mutualized ? <span className="fil" /> : null}{e.framework} {e.code}</span>
                 ))}
               </div>
-              {d.mutualizedCount > 0 ? <p className="risk-mut-hint" style={{ marginTop: 6 }}>Le témoin d’accentuation indique qu’un contrôle ISO 27001 s’adosse à ce processus — sécurité et qualité mutualisées.</p> : null}
+              {d.mutualizedCount > 0 ? <p className="risk-mut-hint" style={{ marginTop: 6 }}>Le témoin d’accentuation indique qu’un contrôle ISO 27001 s’adosse à ce processus : sécurité et qualité mutualisées.</p> : null}
             </div>
           ) : null}
         </>
@@ -440,7 +440,7 @@ function EditForm({
         <label className="field">Intitulé<input value={name} onChange={(e) => setName(e.target.value)} minLength={2} required /></label>
         <div className="risk-form-grid">
           <label className="field">Famille<select value={family} onChange={(e) => setFamily(e.target.value as ProcessFamily)}>{PROCESS_FAMILIES.map((f) => <option key={f} value={f}>{PROCESS_FAMILY_LABEL[f]}</option>)}</select></label>
-          <label className="field">Pilote<select value={pilotUserId} onChange={(e) => setPilotUserId(e.target.value)}><option value="">— Non attribué —</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>
+          <label className="field">Pilote<select value={pilotUserId} onChange={(e) => setPilotUserId(e.target.value)}><option value="">- Non attribué -</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>
           <label className="field">Version<input value={version} onChange={(e) => setVersion(e.target.value)} placeholder="v1.0" /></label>
         </div>
       </div>
@@ -550,7 +550,7 @@ function CreateDialog({ slug, members, onClose, onCreated }: { slug: string; mem
       <label className="field">Intitulé<input value={name} onChange={(e) => setName(e.target.value)} minLength={2} required placeholder="Ressources humaines" /></label>
       <div className="risk-form-grid">
         <label className="field">Famille<select value={family} onChange={(e) => setFamily(e.target.value as ProcessFamily)}>{PROCESS_FAMILIES.map((f) => <option key={f} value={f}>{PROCESS_FAMILY_LABEL[f]}</option>)}</select></label>
-        <label className="field">Pilote<select value={pilotUserId} onChange={(e) => setPilotUserId(e.target.value)}><option value="">—</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>
+        <label className="field">Pilote<select value={pilotUserId} onChange={(e) => setPilotUserId(e.target.value)}><option value="">-</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>
         <label className="field">Version<input value={version} onChange={(e) => setVersion(e.target.value)} placeholder="v1.0" /></label>
       </div>
       {error ? <p className="form-error" role="alert">{error}</p> : null}

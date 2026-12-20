@@ -261,9 +261,12 @@
   background: var(--surface-2);
   color: var(--text);
 }
-.doc-outline-item.lvl-1 { font-weight: 600; color: var(--text); }
-.doc-outline-item.lvl-2 { padding-left: 16px; }
-.doc-outline-item.lvl-3 { padding-left: 26px; font-size: 11.5px; color: var(--text-3); }
+.doc-outline-item.lvl-1,
+.doc-outline-item.is-l1 { font-weight: 600; color: var(--text); }
+.doc-outline-item.lvl-2,
+.doc-outline-item.is-l2 { padding-left: 16px; }
+.doc-outline-item.lvl-3,
+.doc-outline-item.is-l3 { padding-left: 26px; font-size: 11.5px; color: var(--text-3); }
 
 .doc-block-grid {
   display: grid;
@@ -296,6 +299,16 @@
 .doc-rail-kv dt { color: var(--text-3); }
 .doc-rail-kv dd { color: var(--text); margin: 0; min-width: 0; overflow-wrap: anywhere; }
 
+.doc-paper-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  padding: 20px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow-x: auto;
+}
 .doc-a4-frame {
   width: 100%;
   max-width: 790px;
@@ -532,6 +545,26 @@
   margin-top: 0;
   height: 6px;
 }
+.ack-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.ack-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.ack-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+  border-radius: 999px;
+}
 .ack-done {
   font-size: 12.5px;
   color: var(--ok);
@@ -762,6 +795,16 @@
 }
 
 /* Feuille A4 dynamique + 4 mises en page personnalisables */
+.doc-paper-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  padding: 20px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow-x: auto;
+}
 .doc-a4-frame {
   position: relative;
   font-family: var(--doc-font, 'IBM Plex Sans', sans-serif);

@@ -29,7 +29,7 @@ import { DpiaBoard, DsarBoard } from './rgpd-ops-board';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Conformité RGPD (Registre, AIPD, DSAR) — Toron' };
+export const metadata: Metadata = { title: 'Conformité RGPD (Registre, AIPD, DSAR) · Toron' };
 
 export default async function TraitementsPage({
   params,
@@ -124,16 +124,16 @@ export default async function TraitementsPage({
           <>
             {incomplete > 0 || uncovered.size > 0 || obligation ? (
               <div className="mut-band" style={{ marginBottom: 16 }}>
-                {incomplete > 0 ? <p><b>{incomplete} fiche{incomplete > 1 ? 's' : ''} incomplète{incomplete > 1 ? 's' : ''}</b> au regard de l’article 30 — les rubriques manquantes sont indiquées dans chaque fiche.</p> : null}
+                {incomplete > 0 ? <p><b>{incomplete} fiche{incomplete > 1 ? 's' : ''} incomplète{incomplete > 1 ? 's' : ''}</b> au regard de l’article 30 : les rubriques manquantes sont indiquées dans chaque fiche.</p> : null}
                 {uncovered.size > 0 ? (
                   <p>
                     <b>Sans accord de traitement valide :</b>{' '}
                     {[...uncovered].map(([id, name], i) => <span key={id}>{i > 0 ? ', ' : ''}<a href={`/t/${slug}/fournisseurs?ouvrir=${id}`}>{name}</a></span>)}
-                    {' '}— ajoutez l’accord dans les attestations du fournisseur.
+                    {' '}- ajoutez l’accord dans les attestations du fournisseur.
                   </p>
                 ) : null}
                 {obligation ? (
-                  <p>Obligation liée : <a href={`/t/${slug}/obligations?ouvrir=${obligation.id}`}>{refCode('OBL', obligation.id)} · {obligation.title}</a> — {OBLIGATION_STATUS_LABEL[obligation.status]}.</p>
+                  <p>Obligation liée : <a href={`/t/${slug}/obligations?ouvrir=${obligation.id}`}>{refCode('OBL', obligation.id)} · {obligation.title}</a> : {OBLIGATION_STATUS_LABEL[obligation.status]}.</p>
                 ) : null}
               </div>
             ) : null}

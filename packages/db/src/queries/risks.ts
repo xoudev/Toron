@@ -82,6 +82,46 @@ export async function ensureDefaultScale(tx: TenantTx, tenantId: string): Promis
   return { id: row!.id, version: 1, scale: def };
 }
 
+/**
+ * Enregistre une nouvelle version de la matrice des risques propre à l'organisation
+ * (3×3, 4×4 ou 5×5, libellés personnalisés et seuils de criticité par cellule).
+ * Ajuste automatiquement les cotations hors borne si la taille diminue.
+ */
+export async function saveCustomRiskScale(
+  tx: TenantTx,
+  tenantId: string,
+  scale: RiskScale,
+): Promise<StoredScale> {
+  const current = await getActiveScale(tx);
+  const nextVersion = (current?.version ?? 0) + 1;
+
+  // Si la nouvelle taille est plus petite, borne les cotations existantes pour préserver la cohérence.
+  if (current && scale.size < current.scale.size) {
+    await tx.execute(sql`
+      UPDATE risks
+         SET gross_g = LEAST(gross_g, ${scale.size}),
+             gross_v = LEAST(gross_v, ${scale.size}),
+             net_g = LEAST(net_g, ${scale.size}),
+             net_v = LEAST(net_v, ${scale.size})
+       WHERE tenant_id = ${tenantId}::uuid
+    `);
+  }
+
+  const [row] = await tx
+    .insert(schema.riskScales)
+    .values({
+      tenantId,
+      version: nextVersion,
+      size: scale.size,
+      gLabels: scale.gLabels,
+      vLabels: scale.vLabels,
+      bands: scale.bands,
+    })
+    .returning({ id: schema.riskScales.id });
+
+  return { id: row!.id, version: nextVersion, scale };
+}
+
 function bandOrThrow(g: number, v: number, scale: RiskScale): RiskBand {
   const band = riskBand(g, v, scale);
   if (band === null) {

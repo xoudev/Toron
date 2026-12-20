@@ -76,7 +76,7 @@ export function SectionModules({ slug, viewer, disabled }: { slug: string; viewe
           <button className="btn btn-primary btn-sm" disabled={!dirty || pending} onClick={save}>{pending ? 'Enregistrement…' : 'Enregistrer'}</button>
         </div>
       ) : (
-        <p className="hint">Lecture seule — la configuration est réservée au propriétaire, à la direction, au RSSI et au responsable qualité.</p>
+        <p className="hint">Lecture seule : la configuration est réservée au propriétaire, à la direction, au RSSI et au responsable qualité.</p>
       )}
     </article>
   );

@@ -19,6 +19,7 @@ import {
   planRiskActionAction,
   rateRiskAction,
   saveRiskDetailsAction,
+  saveRiskScaleAction,
   toggleRiskControlAction,
 } from './risk-actions';
 
@@ -64,7 +65,7 @@ type Facet =
   | { kind: 'plan'; value: TreatmentPlanState };
 
 function fmtDate(d: string | null): string {
-  if (!d) return '—';
+  if (!d) return '-';
   const [y, m, day] = d.slice(0, 10).split('-');
   return `${day}/${m}/${y}`;
 }
@@ -86,7 +87,7 @@ function LevelSelect({ name, value, onChange, labels, size, disabled = false }: 
     <label className="field" style={{ minWidth: 88 }}>{name}
       <select value={value} onChange={(e) => onChange(Number(e.target.value))} disabled={disabled}>
         {Array.from({ length: size }, (_, i) => i + 1).map((l) => (
-          <option key={l} value={l}>{labels[l - 1] ? `${l} — ${labels[l - 1]}` : l}</option>
+          <option key={l} value={l}>{labels[l - 1] ? `${l} : ${labels[l - 1]}` : l}</option>
         ))}
       </select>
     </label>
@@ -94,7 +95,7 @@ function LevelSelect({ name, value, onChange, labels, size, disabled = false }: 
 }
 
 function Level({ band, gv, target = false }: { band: RiskBand | null; gv?: string; target?: boolean }) {
-  if (!band) return <span className="ds-mono">—</span>;
+  if (!band) return <span className="ds-mono">-</span>;
   return (
     <span className={`ds-level${target ? ' dim' : ''}`}>
       <span className={`ds-level-swatch sw--${band}${target ? ' target' : ''}`} />
@@ -125,6 +126,7 @@ export function RiskRegister({
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [creating, setCreating] = useState(false);
+  const [configuringScale, setConfiguringScale] = useState(false);
   const [openId, setOpenId] = useOpenItem(risks.map((x) => x.id));
 
   function toggleRiskSel(id: string) {
@@ -218,6 +220,20 @@ export function RiskRegister({
           ))}
         </div>
         <span className="spacer" />
+        {filter || facet || query.trim() ? (
+          <button
+            type="button"
+            className="ds-reset-btn"
+            onClick={() => { setFilter(null); setFacet(null); setQuery(''); }}
+          >
+            Réinitialiser · {shown.length}/{risks.length}
+          </button>
+        ) : null}
+        {canManage ? (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfiguringScale(true)}>
+            Configurer la matrice
+          </button>
+        ) : null}
         {canManage ? (
           <button className="btn btn-primary btn-sm" onClick={() => setCreating(true)}>+ Ajouter un risque</button>
         ) : null}
@@ -225,14 +241,14 @@ export function RiskRegister({
 
       {/* Matrice filtrante */}
       <div className="card" style={{ padding: 15, marginBottom: 14 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-          <span className="drawer-section-label" style={{ margin: 0 }}>Matrice · cotation nette (G × V)</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
+          <span className="drawer-section-label" style={{ margin: 0 }}>Matrice {scale.size}×{scale.size} · cotation nette (G × V)</span>
           {filter || facet ? (
-            <button className="ds-chip accent" onClick={() => { setFilter(null); setFacet(null); }}>
-              Filtre {filter ? `G${filter.g}×V${filter.v}` : ''}{filter && facet ? ' · ' : ''}{facetLabel} — réinitialiser
+            <button type="button" className="ds-chip accent" onClick={() => { setFilter(null); setFacet(null); }}>
+              Filtre : {filter ? `G${filter.g}×V${filter.v}` : ''}{filter && facet ? ' · ' : ''}{facetLabel} (effacer)
             </button>
           ) : (
-            <span className="ds-mono" style={{ marginLeft: 'auto' }}>CLIQUEZ UNE CASE OU UN NIVEAU POUR FILTRER</span>
+            <span className="ds-mono" style={{ marginLeft: 'auto' }}>Cliquez une case ou un niveau pour filtrer</span>
           )}
         </div>
         <div className="risk-overview">
@@ -359,15 +375,15 @@ export function RiskRegister({
                         <span className="ds-accept-badge pending">{r.treatmentPlan === 'en_retard' ? 'PLAN EN RETARD' : r.treatmentPlan === 'a_recoter' ? 'À RECOTER' : 'TRAITEMENT À PLANIFIER'}</span>
                       ) : null}
                     </td>
-                    <td className="ds-muted">{r.businessValue ?? '—'}</td>
+                    <td className="ds-muted">{r.businessValue ?? '-'}</td>
                     <td><Level band={r.grossBand} gv={`${r.grossG}×${r.grossV}`} /></td>
                     <td><span className="ds-chip">{TREATMENT_LABEL[r.treatment] ?? r.treatment}</span></td>
                     <td><Level band={r.netBand} gv={`${r.netG}×${r.netV}`} /></td>
-                    <td>{r.residualTarget ? <Level band={r.residualTarget} gv={BAND_LABEL[r.residualTarget]} target /> : <span className="ds-mono">—</span>}</td>
+                    <td>{r.residualTarget ? <Level band={r.residualTarget} gv={BAND_LABEL[r.residualTarget]} target /> : <span className="ds-mono">-</span>}</td>
                     <td>
                       <div className="ds-owner">
                         <span className="ds-avatar" title={r.ownerName ?? undefined}>{initials(r.ownerName)}</span>
-                        <span>{r.ownerName ?? '—'}</span>
+                        <span>{r.ownerName ?? '-'}</span>
                       </div>
                     </td>
                     <td className="ds-mono">{fmtDate(r.nextReview)}</td>
@@ -411,6 +427,9 @@ export function RiskRegister({
       {canManage && creating ? (
         <RiskCreateDialog slug={slug} scale={scale} scopes={scopes} members={members} bandOf={bandOf} onClose={() => setCreating(false)} />
       ) : null}
+      {canManage && configuringScale ? (
+        <RiskScaleConfigDialog slug={slug} scale={scale} onClose={() => setConfiguringScale(false)} />
+      ) : null}
       {open ? (
         <RiskDrawer slug={slug} scale={scale} members={members} controls={controls} bandOf={bandOf} risk={open} canManage={canManage} onClose={() => setOpenId(null)} />
       ) : null}
@@ -431,7 +450,7 @@ function RowFragment({
         const count = cellCount(g, v);
         const pressed = filter?.g === g && filter?.v === v;
         return (
-          <button key={v} type="button" className={`matrix-cell band--${band ?? 'faible'}${count === 0 ? ' matrix-cell--empty' : ''}`} aria-pressed={pressed} title={`Gravité ${g} × Vraisemblance ${v} — ${count} risque${count > 1 ? 's' : ''}`} onClick={() => (count > 0 || pressed ? onPick(g, v) : undefined)}>
+          <button key={v} type="button" className={`matrix-cell band--${band ?? 'faible'}${count === 0 ? ' matrix-cell--empty' : ''}`} aria-pressed={pressed} title={`Gravité ${g} × Vraisemblance ${v} : ${count} risque${count > 1 ? 's' : ''}`} onClick={() => (count > 0 || pressed ? onPick(g, v) : undefined)}>
             {count > 0 ? count : ''}
           </button>
         );
@@ -480,7 +499,7 @@ function RiskDrawer({
   const header = (
     <>
       <span className="ds-id" id="risk-drawer-title">{refCode('RSK', risk.id)}</span>
-      <span className="ds-level"><span className={`ds-level-swatch sw--${risk.netBand ?? 'faible'}`} /><b>{risk.netBand ? BAND_LABEL[risk.netBand] : '—'} · net</b></span>
+      <span className="ds-level"><span className={`ds-level-swatch sw--${risk.netBand ?? 'faible'}`} /><b>{risk.netBand ? BAND_LABEL[risk.netBand] : '-'} · net</b></span>
       <span className="ds-chip">{risk.scopeName}</span>
     </>
   );
@@ -506,13 +525,13 @@ function RiskDrawer({
             </label>
             <label className="field">Propriétaire
               <select name="ownerUserId" defaultValue={risk.ownerUserId ?? ''} disabled={!canManage}>
-                <option value="">— Non attribué —</option>
+                <option value="">- Non attribué -</option>
                 {members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
               </select>
             </label>
             <label className="field">Niveau résiduel visé
               <select name="residualTarget" defaultValue={risk.residualTarget ?? ''} disabled={!canManage}>
-                <option value="">—</option>
+                <option value="">-</option>
                 {(Object.keys(BAND_LABEL) as RiskBand[]).map((b) => <option key={b} value={b}>{BAND_LABEL[b]}</option>)}
               </select>
             </label>
@@ -610,10 +629,10 @@ function RiskCreateDialog({
             <select name="treatment" defaultValue="reduire">{Object.entries(TREATMENT_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           </label>
           <label className="field">Propriétaire
-            <select name="ownerUserId" defaultValue=""><option value="">— Non attribué —</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select>
+            <select name="ownerUserId" defaultValue=""><option value="">- Non attribué -</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select>
           </label>
           <label className="field">Niveau résiduel visé
-            <select name="residualTarget" defaultValue=""><option value="">—</option>{(Object.keys(BAND_LABEL) as RiskBand[]).map((b) => <option key={b} value={b}>{BAND_LABEL[b]}</option>)}</select>
+            <select name="residualTarget" defaultValue=""><option value="">-</option>{(Object.keys(BAND_LABEL) as RiskBand[]).map((b) => <option key={b} value={b}>{BAND_LABEL[b]}</option>)}</select>
           </label>
           <label className="field">Prochaine revue
             <input type="date" name="nextReview" />
@@ -660,9 +679,9 @@ function AcceptanceSection({ slug, risk, canManage, onDone }: { slug: string; ri
     <div className="drawer-section">
       <p className="drawer-section-label">Acceptation formelle</p>
       {signed ? (
-        <div className="acc-signature">Acceptée par <b>{risk.acceptedByName ?? '—'}</b> le <b>{risk.acceptedAt ? new Date(risk.acceptedAt).toLocaleDateString('fr-FR') : '—'}</b>.{risk.acceptanceExpiresAt ? <> Revalidation avant <b>{fmtDate(risk.acceptanceExpiresAt)}</b>{risk.acceptanceState === 'expiree' ? ' — échéance dépassée.' : '.'}</> : ' Sans échéance.'}</div>
+        <div className="acc-signature">Acceptée par <b>{risk.acceptedByName ?? '-'}</b> le <b>{risk.acceptedAt ? new Date(risk.acceptedAt).toLocaleDateString('fr-FR') : '-'}</b>.{risk.acceptanceExpiresAt ? <> Revalidation avant <b>{fmtDate(risk.acceptanceExpiresAt)}</b>{risk.acceptanceState === 'expiree' ? ' : échéance dépassée.' : '.'}</> : ' Sans échéance.'}</div>
       ) : (
-        <div className="acc-signature" style={{ borderColor: 'color-mix(in srgb, var(--warn) 40%, transparent)', background: 'color-mix(in srgb, var(--warn) 8%, transparent)' }}>Marqué « accepter » sans acceptation signée — <b>à remonter en revue de direction</b>.</div>
+        <div className="acc-signature" style={{ borderColor: 'color-mix(in srgb, var(--warn) 40%, transparent)', background: 'color-mix(in srgb, var(--warn) 8%, transparent)' }}>Marqué « accepter » sans acceptation signée : <b>à remonter en revue de direction</b>.</div>
       )}
       {canManage ? (open ? (
         <form onSubmit={keepValues(submit)} style={{ marginTop: 10 }}>
@@ -683,15 +702,15 @@ function planSummary(risk: RiskSummary): string {
   const open = `${n} action${n > 1 ? 's' : ''} ouverte${n > 1 ? 's' : ''}`;
   switch (risk.treatmentPlan) {
     case 'non_planifie':
-      return `Décision « ${TREATMENT_LABEL[risk.treatment] ?? risk.treatment} » sans action ouverte${risk.residualTarget ? ` — planifiez de quoi ramener le risque au niveau ${BAND_LABEL[risk.residualTarget].toLowerCase()}.` : ' — planifiez au moins une action.'}`;
+      return `Décision « ${TREATMENT_LABEL[risk.treatment] ?? risk.treatment} » sans action ouverte${risk.residualTarget ? ` : planifiez de quoi ramener le risque au niveau ${BAND_LABEL[risk.residualTarget].toLowerCase()}.` : ' : planifiez au moins une action.'}`;
     case 'a_recoter':
-      return 'Toutes les actions sont terminées — recotez le risque net pour constater leur effet, ou planifiez une action complémentaire.';
+      return 'Toutes les actions sont terminées : recotez le risque net pour constater leur effet, ou planifiez une action complémentaire.';
     case 'en_retard':
       return `${open}, dont ${risk.overdueActionCount} en retard.`;
     case 'en_cours':
       return `${open}, dans les temps.`;
     case 'cible_atteinte':
-      return 'Le risque net est au niveau visé — aucune action ouverte.';
+      return 'Le risque net est au niveau visé : aucune action ouverte.';
     case 'sans_objet':
       return 'Risque accepté : le suivi passe par l’acceptation formelle.';
   }
@@ -739,7 +758,7 @@ function TreatmentPlan({ slug, risk, members, canManage }: { slug: string; risk:
     <div className="drawer-section">
       <p className="drawer-section-label">Plan de traitement</p>
       <div className={`risk-plan-state${alert ? ' warn' : ''}`}>
-        <b>{PLAN_LABEL[risk.treatmentPlan]}</b> — {planSummary(risk)}
+        <b>{PLAN_LABEL[risk.treatmentPlan]}</b> : {planSummary(risk)}
       </div>
       {loadError ? <p className="form-error" role="alert">{loadError}</p> : null}
       {actions === null && !loadError ? <p className="risk-mut-hint">Chargement…</p> : null}
@@ -764,7 +783,7 @@ function TreatmentPlan({ slug, risk, members, canManage }: { slug: string; risk:
           <div className="risk-form-grid">
             <label className="field">Responsable
               <select name="ownerUserId" defaultValue={risk.ownerUserId ?? ''}>
-                <option value="">— Vous-même —</option>
+                <option value="">- Vous-même -</option>
                 {members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
               </select>
             </label>
@@ -773,9 +792,9 @@ function TreatmentPlan({ slug, risk, members, canManage }: { slug: string; risk:
             </label>
             <label className="field">Priorité
               <select name="priority" defaultValue={treatmentActionPriority(risk.netBand)}>
-                <option value="p1">P1 — haute</option>
-                <option value="p2">P2 — moyenne</option>
-                <option value="p3">P3 — basse</option>
+                <option value="p1">P1 : haute</option>
+                <option value="p2">P2 : moyenne</option>
+                <option value="p3">P3 : basse</option>
               </select>
             </label>
           </div>
@@ -824,7 +843,7 @@ function ControlLinks({ slug, riskId, controls, canManage }: { slug: string; ris
       {controls.length === 0 ? (
         <p className="risk-mut-hint">
           {canManage
-            ? <>Aucun contrôle interne pour l’instant — <a href={`/t/${slug}/controles`}>partez des contrôles types</a> dans Contrôles internes.</>
+            ? <>Aucun contrôle interne pour l’instant : <a href={`/t/${slug}/controles`}>partez des contrôles types</a> dans Contrôles internes.</>
             : 'Aucun contrôle interne pour l’instant.'}
         </p>
       ) : linked === null ? (
@@ -842,5 +861,188 @@ function ControlLinks({ slug, riskId, controls, canManage }: { slug: string; ris
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       <p className="risk-mut-hint" style={{ marginTop: 6 }}>Un contrôle mutualisé qui atténue ce risque prouve aussi la conformité côté référentiels.</p>
     </div>
+  );
+}
+
+const BAND_CYCLE: RiskBand[] = ['faible', 'moyen', 'eleve', 'critique'];
+
+function defaultScalePreset(size: number): ScaleView {
+  if (size === 3) {
+    return {
+      size: 3,
+      gLabels: ['Mineure', 'Majeure', 'Critique'],
+      vLabels: ['Rare', 'Possible', 'Fréquente'],
+      bands: [
+        ['faible', 'faible', 'moyen'],
+        ['faible', 'moyen', 'eleve'],
+        ['moyen', 'eleve', 'critique'],
+      ],
+    };
+  }
+  if (size === 5) {
+    return {
+      size: 5,
+      gLabels: ['Négligeable', 'Limitée', 'Modérée', 'Importante', 'Critique'],
+      vLabels: ['Très rare', 'Rare', 'Possible', 'Probable', 'Quasi certaine'],
+      bands: [
+        ['faible', 'faible', 'faible', 'moyen', 'moyen'],
+        ['faible', 'faible', 'moyen', 'moyen', 'eleve'],
+        ['faible', 'moyen', 'moyen', 'eleve', 'eleve'],
+        ['moyen', 'moyen', 'eleve', 'eleve', 'critique'],
+        ['moyen', 'eleve', 'eleve', 'critique', 'critique'],
+      ],
+    };
+  }
+  return {
+    size: 4,
+    gLabels: ['Négligeable', 'Limitée', 'Importante', 'Critique'],
+    vLabels: ['Minimale', 'Significative', 'Forte', 'Maximale'],
+    bands: [
+      ['faible', 'faible', 'moyen', 'moyen'],
+      ['faible', 'moyen', 'moyen', 'eleve'],
+      ['moyen', 'moyen', 'eleve', 'critique'],
+      ['moyen', 'eleve', 'critique', 'critique'],
+    ],
+  };
+}
+
+function RiskScaleConfigDialog({ slug, scale, onClose }: { slug: string; scale: ScaleView; onClose: () => void }) {
+  const router = useRouter();
+  const [size, setSize] = useState(scale.size);
+  const [gLabels, setGLabels] = useState<string[]>(scale.gLabels);
+  const [vLabels, setVLabels] = useState<string[]>(scale.vLabels);
+  const [bands, setBands] = useState<RiskBand[][]>(scale.bands.map((row) => [...row]));
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+
+  function switchSize(nextSize: number) {
+    if (nextSize === size) return;
+    const preset = defaultScalePreset(nextSize);
+    setSize(preset.size);
+    setGLabels(preset.gLabels);
+    setVLabels(preset.vLabels);
+    setBands(preset.bands);
+  }
+
+  function cycleCell(gIdx: number, vIdx: number) {
+    setBands((prev) =>
+      prev.map((row, gi) =>
+        gi !== gIdx
+          ? row
+          : row.map((b, vi) => (vi !== vIdx ? b : BAND_CYCLE[(BAND_CYCLE.indexOf(b) + 1) % BAND_CYCLE.length]!)),
+      ),
+    );
+  }
+
+  function save() {
+    setError(null);
+    start(async () => {
+      const res = await saveRiskScaleAction(slug, { size, gLabels, vLabels, bands });
+      if (res.ok) {
+        router.refresh();
+        onClose();
+      } else {
+        setError(res.error.message);
+      }
+    });
+  }
+
+  const levels = Array.from({ length: size }, (_, i) => i + 1);
+
+  return (
+    <Dialog title="Matrice des risques de l’organisation" onClose={onClose}>
+      <p className="ds-muted" style={{ margin: '0 0 14px', fontSize: 12.5 }}>
+        Définissez l’échelle propre à votre entreprise (3×3, 4×4 EBIOS RM ou 5×5 ISO 27005). Cliquez sur une cellule pour changer son niveau.
+      </p>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+        <span className="drawer-section-label" style={{ margin: 0 }}>Dimension</span>
+        <div className="view-toggle" role="group" aria-label="Taille de la matrice">
+          {[3, 4, 5].map((n) => (
+            <button key={n} type="button" aria-pressed={size === n} onClick={() => switchSize(n)}>
+              {n}×{n}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          style={{ marginLeft: 'auto' }}
+          onClick={() => {
+            const p = defaultScalePreset(size);
+            setGLabels(p.gLabels);
+            setVLabels(p.vLabels);
+            setBands(p.bands);
+          }}
+        >
+          Modèle standard {size}×{size}
+        </button>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 14 }}>
+        <div style={{ display: 'grid', gap: 6 }}>
+          <span className="drawer-section-label" style={{ margin: 0 }}>Libellés Gravité (G1 à G{size})</span>
+          {gLabels.map((lbl, i) => (
+            <input
+              key={i}
+              value={lbl}
+              onChange={(e) => setGLabels((prev) => prev.map((x, idx) => (idx === i ? e.target.value : x)))}
+              aria-label={`Gravité ${i + 1}`}
+              placeholder={`Niveau G${i + 1}`}
+            />
+          ))}
+        </div>
+        <div style={{ display: 'grid', gap: 6 }}>
+          <span className="drawer-section-label" style={{ margin: 0 }}>Libellés Vraisemblance (V1 à V{size})</span>
+          {vLabels.map((lbl, i) => (
+            <input
+              key={i}
+              value={lbl}
+              onChange={(e) => setVLabels((prev) => prev.map((x, idx) => (idx === i ? e.target.value : x)))}
+              aria-label={`Vraisemblance ${i + 1}`}
+              placeholder={`Niveau V${i + 1}`}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div style={{ marginBottom: 14 }}>
+        <span className="drawer-section-label" style={{ marginBottom: 8, display: 'block' }}>Seuils par cellule (cliquer pour basculer)</span>
+        <div className="risk-matrix" style={{ gridTemplateColumns: `28px repeat(${size}, minmax(56px, 1fr))` }}>
+          {levels.slice().reverse().map((g) => (
+            <div key={g} style={{ display: 'contents' }}>
+              <span className="matrix-corner" style={{ alignSelf: 'center', textAlign: 'center' }}>G{g}</span>
+              {levels.map((v) => {
+                const band = bands[g - 1]?.[v - 1] ?? 'faible';
+                return (
+                  <button
+                    key={v}
+                    type="button"
+                    className={`matrix-cell band--${band}`}
+                    style={{ height: 40, fontSize: 10.5, fontWeight: 600 }}
+                    onClick={() => cycleCell(g - 1, v - 1)}
+                    title={`G${g} × V${v} : ${BAND_LABEL[band]} (cliquer pour changer)`}
+                  >
+                    {BAND_LABEL[band]}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+          <span className="matrix-corner">G/V</span>
+          {levels.map((v) => (
+            <span key={v} className="matrix-corner" style={{ textAlign: 'center' }}>V{v}</span>
+          ))}
+        </div>
+      </div>
+
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      <div className="dialog-actions">
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Annuler</button>
+        <button type="button" className="btn btn-primary btn-sm" disabled={pending} onClick={save}>
+          {pending ? 'Enregistrement…' : 'Enregistrer la matrice'}
+        </button>
+      </div>
+    </Dialog>
   );
 }

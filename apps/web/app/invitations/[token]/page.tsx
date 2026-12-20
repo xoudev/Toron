@@ -32,10 +32,10 @@ export default async function InvitationPage({ params }: { params: Promise<{ tok
             <h1>Invitation inutilisable</h1>
             <p role="alert">
               {!preview
-                ? 'Lien d’invitation inconnu ou incomplet — ouvrez le lien tel qu’il vous a été transmis, ou demandez-en un nouveau.'
+                ? 'Lien d’invitation inconnu ou incomplet : ouvrez le lien tel qu’il vous a été transmis, ou demandez-en un nouveau.'
                 : preview.state === 'acceptee'
-                  ? `Cette invitation a déjà été utilisée — connectez-vous pour ouvrir ${preview.tenantName}.`
-                  : `Cette invitation est ${INVITATION_STATE_LABEL[preview.state].toLowerCase()} — demandez un nouveau lien à ${preview.tenantName}.`}
+                  ? `Cette invitation a déjà été utilisée : connectez-vous pour ouvrir ${preview.tenantName}.`
+                  : `Cette invitation est ${INVITATION_STATE_LABEL[preview.state].toLowerCase()} : demandez un nouveau lien à ${preview.tenantName}.`}
             </p>
             <p className="auth-alt"><a href="/connexion">Se connecter</a></p>
           </div>
@@ -48,7 +48,7 @@ export default async function InvitationPage({ params }: { params: Promise<{ tok
           <span className="org-brand"><BrandMark size={22} /><b>toron</b></span>
           <h1>{preview.tenantName} vous invite sur Toron</h1>
           <p>
-            Rôle proposé : <b>{MEMBERSHIP_ROLE_LABEL[preview.role]}</b> — {MEMBERSHIP_ROLE_PURPOSE[preview.role]}
+            Rôle proposé : <b>{MEMBERSHIP_ROLE_LABEL[preview.role]}</b> : {MEMBERSHIP_ROLE_PURPOSE[preview.role]}
           </p>
           {totpRequiredForRole(preview.role) ? (
             <p>
@@ -71,7 +71,7 @@ export default async function InvitationPage({ params }: { params: Promise<{ tok
 
   const result = TOKEN_RE.test(token)
     ? await acceptInvitation(authDb().db, { token, userId: session.user.id, sessionEmail: session.user.email })
-    : { ok: false as const, reason: 'Lien d’invitation incomplet — ouvrez le lien tel qu’il vous a été transmis.' };
+    : { ok: false as const, reason: 'Lien d’invitation incomplet : ouvrez le lien tel qu’il vous a été transmis.' };
 
   if (result.ok) redirect(`/t/${result.tenantSlug}`);
 

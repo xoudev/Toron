@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const center = await getPublicTrustCenter(appDb().db, slug);
   if (!center) return { title: 'Centre de confiance indisponible' };
   return {
-    title: `${center.tenantName} — ${center.headline}`,
+    title: `${center.tenantName} : ${center.headline}`,
     description: center.intro || `Posture sécurité, certifications et documents de confiance de ${center.tenantName}.`,
   };
 }

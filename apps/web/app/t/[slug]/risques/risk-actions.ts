@@ -12,6 +12,7 @@ import {
   linkRiskControl,
   listRiskControlIds,
   notifyAssignment,
+  saveCustomRiskScale,
   unlinkRiskControl,
   updateRiskDetails,
   updateRiskRating,
@@ -68,7 +69,7 @@ export async function createRiskAction(
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = CreateSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Risque invalide — un intitulé (2 caractères min), un périmètre et une cotation sont requis.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Risque invalide : un intitulé (2 caractères min), un périmètre et une cotation sont requis.') };
   }
   const d = parsed.data;
   try {
@@ -105,7 +106,7 @@ export async function createRiskAction(
     revalidatePath(`/t/${slug}/risques`);
     return { ok: true, data: { riskId } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création du risque a échoué — vérifiez la cotation et réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création du risque a échoué : vérifiez la cotation et réessayez.')) };
   }
 }
 
@@ -116,7 +117,7 @@ export async function saveRiskDetailsAction(slug: string, input: unknown): Promi
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = SaveDetailsSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Modifications invalides — vérifiez les champs.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Modifications invalides : vérifiez les champs.') };
   }
   const d = parsed.data;
   try {
@@ -148,12 +149,12 @@ export async function saveRiskDetailsAction(slug: string, input: unknown): Promi
       return n;
     });
     if (affected === 0) {
-      return { ok: false, error: appError('RISQUE_INTROUVABLE', 'Ce risque n’existe plus — rechargez la page.') };
+      return { ok: false, error: appError('RISQUE_INTROUVABLE', 'Ce risque n’existe plus : rechargez la page.') };
     }
     revalidatePath(`/t/${slug}/risques`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour a échoué : réessayez.')) };
   }
 }
 
@@ -164,7 +165,7 @@ export async function rateRiskAction(slug: string, input: unknown): Promise<Acti
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = RateSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Cotation invalide — gravité et vraisemblance attendues.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Cotation invalide : gravité et vraisemblance attendues.') };
   }
   const d = parsed.data;
   try {
@@ -193,12 +194,12 @@ export async function rateRiskAction(slug: string, input: unknown): Promise<Acti
       return n;
     });
     if (affected === 0) {
-      return { ok: false, error: appError('RISQUE_INTROUVABLE', 'Ce risque n’existe plus — rechargez la page.') };
+      return { ok: false, error: appError('RISQUE_INTROUVABLE', 'Ce risque n’existe plus : rechargez la page.') };
     }
     revalidatePath(`/t/${slug}/risques`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_COTATION', 'La cotation a échoué — vérifiez qu’elle tient dans l’échelle active.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_COTATION', 'La cotation a échoué : vérifiez qu’elle tient dans l’échelle active.')) };
   }
 }
 
@@ -213,7 +214,7 @@ export async function acceptRiskAction(slug: string, input: unknown): Promise<Ac
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = AcceptSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Acceptation invalide — une motivation d’au moins 10 caractères est requise.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Acceptation invalide : une motivation d’au moins 10 caractères est requise.') };
   }
   const d = parsed.data;
   try {
@@ -239,7 +240,7 @@ export async function acceptRiskAction(slug: string, input: unknown): Promise<Ac
     revalidatePath(`/t/${slug}/risques`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_ACCEPTATION', 'L’enregistrement de l’acceptation a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_ACCEPTATION', 'L’enregistrement de l’acceptation a échoué : réessayez.')) };
   }
 }
 
@@ -250,7 +251,7 @@ export async function toggleRiskControlAction(slug: string, input: unknown): Pro
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = ToggleSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide — rechargez la page.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide : rechargez la page.') };
   }
   const d = parsed.data;
   try {
@@ -274,7 +275,7 @@ export async function toggleRiskControlAction(slug: string, input: unknown): Pro
     revalidatePath(`/t/${slug}/risques`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_LIAISON', 'La liaison du contrôle a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_LIAISON', 'La liaison du contrôle a échoué : réessayez.')) };
   }
 }
 
@@ -294,7 +295,7 @@ export async function getRiskControlsAction(
     );
     return { ok: true, data: { controlIds } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture des contrôles a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture des contrôles a échoué : réessayez.')) };
   }
 }
 
@@ -311,7 +312,7 @@ export async function getRiskActionsAction(slug: string, riskId: string): Promis
     );
     return { ok: true, data: actions };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture du plan de traitement a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture du plan de traitement a échoué : réessayez.')) };
   }
 }
 
@@ -329,11 +330,11 @@ export async function planRiskActionAction(slug: string, input: unknown): Promis
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = PlanSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Action invalide — un intitulé (3 caractères min) et une échéance sont requis.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Action invalide : un intitulé (3 caractères min) et une échéance sont requis.') };
   }
   const d = parsed.data;
   if (d.dueDate < todayParis()) {
-    return { ok: false, error: appError('ECHEANCE_PASSEE', 'L’échéance est déjà passée — choisissez une date à venir.') };
+    return { ok: false, error: appError('ECHEANCE_PASSEE', 'L’échéance est déjà passée : choisissez une date à venir.') };
   }
   try {
     const res = await withTenant(appDb().db, auth.tenantId, async (tx) => {
@@ -363,12 +364,57 @@ export async function planRiskActionAction(slug: string, input: unknown): Promis
       await notifyAssignment(tx, { tenantId: auth.tenantId, slug, actorUserId: auth.userId, subject: 'action', objectId: id, objectTitle: d.title, previousOwnerId: null, nextOwnerId: ownerUserId });
       return { kind: 'ok' as const, id };
     });
-    if (res.kind === 'introuvable') return { ok: false, error: appError('RISQUE_INTROUVABLE', 'Ce risque n’existe plus — rechargez la page.') };
-    if (res.kind === 'responsable') return { ok: false, error: appError('RESPONSABLE_INVALIDE', 'Le responsable choisi ne fait plus partie de l’organisation — choisissez-en un autre.') };
+    if (res.kind === 'introuvable') return { ok: false, error: appError('RISQUE_INTROUVABLE', 'Ce risque n’existe plus : rechargez la page.') };
+    if (res.kind === 'responsable') return { ok: false, error: appError('RESPONSABLE_INVALIDE', 'Le responsable choisi ne fait plus partie de l’organisation : choisissez-en un autre.') };
     revalidatePath(`/t/${slug}/risques`);
     revalidatePath(`/t/${slug}/plan-action`);
     return { ok: true, data: { actionId: res.id } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La planification de l’action a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La planification de l’action a échoué : réessayez.')) };
+  }
+}
+
+const SaveRiskScaleSchema = z.object({
+  size: z.coerce.number().int().min(3).max(5),
+  gLabels: z.array(z.string().trim().min(1).max(40)).min(3).max(5),
+  vLabels: z.array(z.string().trim().min(1).max(40)).min(3).max(5),
+  bands: z.array(z.array(Band).min(3).max(5)).min(3).max(5),
+});
+
+/** Enregistre une matrice des risques personnalisée propre à l'organisation. */
+export async function saveRiskScaleAction(slug: string, input: unknown): Promise<ActionResult> {
+  const auth = await authorizeManager(slug);
+  if (isActionError(auth)) return { ok: false, error: auth };
+  const parsed = SaveRiskScaleSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Matrice invalide : vérifiez la taille (3 à 5) et les libellés de gravité et vraisemblance.') };
+  }
+  const d = parsed.data;
+  if (d.gLabels.length !== d.size || d.vLabels.length !== d.size || d.bands.length !== d.size || d.bands.some((r) => r.length !== d.size)) {
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Les dimensions des libellés et des cellules doivent correspondre à la taille de la matrice.') };
+  }
+  try {
+    await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const saved = await saveCustomRiskScale(tx, auth.tenantId, {
+        size: d.size,
+        gLabels: d.gLabels,
+        vLabels: d.vLabels,
+        bands: d.bands,
+      });
+      await writeAuditEntry(tx, {
+        tenantId: auth.tenantId,
+        actorUserId: auth.userId,
+        action: 'risk_scale.update',
+        objectType: 'risk_scale',
+        objectId: saved.id,
+        after: { size: d.size, gLabels: d.gLabels, vLabels: d.vLabels },
+        ip: auth.ip,
+        userAgent: auth.userAgent,
+      });
+    });
+    revalidatePath(`/t/${slug}/risques`);
+    return { ok: true, data: undefined };
+  } catch (err) {
+    return { ok: false, error: logFailure(err, appError('ECHEC_ENREGISTREMENT', 'Impossible d’enregistrer la matrice personnalisée.')) };
   }
 }

@@ -57,7 +57,7 @@ export function SealedVersions({ slug, versions, canSeal }: { slug: string; vers
                   {v.sha256 ? <span className="ds-mono" title={v.sha256}>{v.sha256.slice(0, 12)}…</span> : null}
                 </>
               ) : v.status === 'echec' ? (
-                <span className="board-sealed-failed">Échec de la génération demandée le {v.requestedAtLabel} — relancez la génération.</span>
+                <span className="board-sealed-failed">Échec de la génération demandée le {v.requestedAtLabel} : relancez la génération.</span>
               ) : (
                 <span className="ds-muted">Génération demandée le {v.requestedAtLabel}…</span>
               )}

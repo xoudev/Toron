@@ -27,7 +27,7 @@ function echec(error: { code?: string; status: number }, mode: Mode): Echec {
   // Vérification expirée (10 minutes) ou annulée après 5 codes faux : le
   // défi n'existe plus, même le bon code échouerait.
   if (error.code === 'INVALID_TWO_FACTOR_COOKIE' || error.code === 'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE') {
-    return { message: 'Vérification expirée — reconnectez-vous avec votre mot de passe.', reconnexion: true };
+    return { message: 'Vérification expirée : reconnectez-vous avec votre mot de passe.', reconnexion: true };
   }
   if (error.code === 'ACCOUNT_TEMPORARILY_LOCKED') {
     return {
@@ -37,17 +37,17 @@ function echec(error: { code?: string; status: number }, mode: Mode): Echec {
   }
   // Limiteur de better-auth (10 s) ou du proxy (fenêtre fixe d'une minute).
   if (error.status === 429) {
-    return { message: 'Trop de tentatives — patientez jusqu’à une minute puis réessayez.', reconnexion: false };
+    return { message: 'Trop de tentatives : patientez jusqu’à une minute puis réessayez.', reconnexion: false };
   }
   if (error.status === 401) {
     return {
       message: mode === 'secours'
-        ? 'Code de secours invalide ou déjà utilisé — chaque code ne sert qu’une fois.'
-        : 'Code invalide ou expiré — saisissez le code à 6 chiffres affiché à l’instant.',
+        ? 'Code de secours invalide ou déjà utilisé : chaque code ne sert qu’une fois.'
+        : 'Code invalide ou expiré : saisissez le code à 6 chiffres affiché à l’instant.',
       reconnexion: false,
     };
   }
-  return { message: 'Vérification impossible pour le moment — réessayez dans quelques instants.', reconnexion: false };
+  return { message: 'Vérification impossible pour le moment : réessayez dans quelques instants.', reconnexion: false };
 }
 
 function Verification2fa() {

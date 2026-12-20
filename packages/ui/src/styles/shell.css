@@ -87,7 +87,8 @@ button {
 .app-shell {
   display: grid;
   grid-template-columns: 252px minmax(0, 1fr);
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
   background: var(--rail);
 }
 
@@ -95,18 +96,20 @@ button {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  height: calc(100vh - 16px);
+  overflow-y: auto;
+  overflow-x: clip;
   background:
     radial-gradient(64% 260px at 50% 0%, var(--crown-glow), transparent 72%),
     var(--bg);
   margin: 8px 8px 8px 0;
-  border-radius: 16px;
+  border-radius: 14px;
   border: 1px solid var(--border);
-  overflow-x: clip;
-  box-shadow: 0 1px 0 var(--surface-highlight) inset, 0 16px 48px rgba(0, 0, 0, 0.24);
+  box-shadow: 0 1px 0 var(--surface-highlight) inset;
 }
 
 .app-page {
-  padding: 28px 34px 48px;
+  padding: 26px 32px 48px;
   max-width: 1360px;
   width: 100%;
   min-width: 0;
@@ -114,7 +117,14 @@ button {
 }
 
 @media (max-width: 1080px) {
+  .app-shell {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
   .app-main {
+    height: auto;
+    overflow: visible;
     margin: 0;
     border-radius: 0;
     border: none;
@@ -199,6 +209,28 @@ button {
 .sidebar-tenant-meta {
   min-width: 0;
   flex: 1;
+}
+
+.sidebar-tenant-logo-box {
+  height: 30px;
+  max-width: 96px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  flex: none;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.sidebar-tenant-logo-box img {
+  max-height: 22px;
+  max-width: 84px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
 }
 
 .sidebar-tenant-avatar {
@@ -475,15 +507,14 @@ a.nav-item:hover .nav-item-icon {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 0 34px;
+  padding: 0 32px;
   height: 54px;
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  flex: none;
+  background: var(--bg);
   border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 15;
 }
 
 .topbar-crumb {
@@ -496,6 +527,21 @@ a.nav-item:hover .nav-item-icon {
   color: var(--text-3);
 }
 
+.topbar-crumb a {
+  color: var(--text-2);
+  text-decoration: none;
+  padding: 3px 6px;
+  margin: -3px -6px;
+  border-radius: var(--radius-s);
+  transition: color 130ms ease, background-color 130ms ease;
+}
+
+.topbar-crumb a:hover {
+  color: var(--text);
+  background: var(--surface-2);
+  text-decoration: none;
+}
+
 .topbar-crumb-sep {
   opacity: 0.45;
 }
@@ -503,6 +549,61 @@ a.nav-item:hover .nav-item-icon {
 .topbar-crumb b {
   color: var(--text);
   font-weight: 600;
+}
+
+/* Guide interactif discret en en-tête de page */
+.page-guide-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.page-guide-btn:hover {
+  color: var(--text);
+  border-color: var(--accent);
+  background: var(--surface-2);
+}
+.page-guide-steps {
+  display: grid;
+  gap: 10px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: guide-step;
+}
+.page-guide-steps li {
+  counter-increment: guide-step;
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 10px;
+  align-items: start;
+  padding: 10px 12px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.page-guide-steps li::before {
+  content: counter(guide-step);
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
 }
 
 .topbar-actions {

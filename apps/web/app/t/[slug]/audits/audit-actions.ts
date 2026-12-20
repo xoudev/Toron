@@ -20,7 +20,7 @@ import { appDb } from '@/lib/db';
 export type { ActionResult };
 
 const MANAGE_REFUSAL = 'Programmer ou clore un audit et convertir un constat sont réservés aux gestionnaires du système de management.';
-const FINDING_REFUSAL = 'Votre rôle ne permet pas de rédiger des constats — demandez le rôle Auditeur ou un rôle de gestion.';
+const FINDING_REFUSAL = 'Votre rôle ne permet pas de rédiger des constats : demandez le rôle Auditeur ou un rôle de gestion.';
 const authorizeAuditManager = (slug: string) => authorizeRole(slug, (r) => canEditModule(r, 'audits'), MANAGE_REFUSAL);
 const authorizeFindings = (slug: string) => authorizeRole(slug, canRecordAuditFindings, FINDING_REFUSAL);
 // Consulter un audit et ses constats est ouvert à tout membre de l'organisation.
@@ -33,7 +33,7 @@ export async function createAuditAction(slug: string, input: unknown): Promise<A
   const auth = await authorizeAuditManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ title: z.string().trim().min(2).max(200), frameworkId: z.uuid().optional().nullable(), scopeId: z.uuid().optional().nullable(), plannedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(), leadAuditor: z.uuid().optional().nullable() }).safeParse(input);
-  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Audit invalide — un intitulé est requis.') };
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Audit invalide : un intitulé est requis.') };
   const d = parsed.data;
   try {
     const id = await withTenant(appDb().db, auth.tenantId, async (tx) => {
@@ -44,7 +44,7 @@ export async function createAuditAction(slug: string, input: unknown): Promise<A
     revalidatePath(`/t/${slug}/audits`);
     return { ok: true, data: { id } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création de l’audit a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création de l’audit a échoué : réessayez.')) };
   }
 }
 

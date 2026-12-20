@@ -118,7 +118,7 @@ export function EvaluationPanel({
 
   return (
     <div className="panel-section">
-      <div className="panel-section-label">Évaluation — statut de conformité</div>
+      <div className="panel-section-label">Évaluation : statut de conformité</div>
       <div className="status-choices" role="group" aria-label="Statut de l’exigence">
         {statuses.map((s) => (
           <button
@@ -174,7 +174,7 @@ export function EvaluationPanel({
         <div style={{ marginTop: 10 }}>
           {gapAction ? (
             <p style={{ fontSize: 12, color: gapAction.existing ? 'var(--text-2)' : 'var(--ok)' }}>
-              {gapAction.existing ? 'Action déjà ouverte pour cet écart — ' : 'Action corrective créée — '}
+              {gapAction.existing ? 'Action déjà ouverte pour cet écart : ' : 'Action corrective créée : '}
               <a href={`/t/${slug}/plan-action?ouvrir=${gapAction.actionId}`}>voir dans le plan d’action</a>.
             </p>
           ) : (
@@ -196,7 +196,7 @@ export function EvaluationPanel({
               </span>
               <span className="chip-ref">{s.requirementRef}</span>
               <span style={{ color: 'var(--text-2)' }}>
-                {s.hasCampaign ? `— peut hériter « conforme ». ${s.reason}` : '— aucune campagne en cours sur ce référentiel.'}
+                {s.hasCampaign ? `- peut hériter « conforme ». ${s.reason}` : '- aucune campagne en cours sur ce référentiel.'}
               </span>
             </a>
           ))}

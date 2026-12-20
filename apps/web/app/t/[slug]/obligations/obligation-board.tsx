@@ -38,7 +38,7 @@ export interface EntityView {
 }
 
 function fmt(d: string | null): string {
-  if (!d) return '—';
+  if (!d) return '-';
   const [y, m, day] = d.slice(0, 10).split('-');
   return `${day}/${m}/${y}`;
 }
@@ -126,10 +126,10 @@ export function ObligationBoard({ slug, today, canManage, canConfigure, entities
                 return (
                   <tr key={o.id} onClick={() => setOpenId(o.id)}>
                     <td className="ds-id">{refCode('OBL', o.id)}</td>
-                    <td><div className="ds-primary">{o.title}<small>{[o.source, entities.length > 1 ? o.entityName : null].filter(Boolean).join(' · ') || '—'}</small></div></td>
+                    <td><div className="ds-primary">{o.title}<small>{[o.source, entities.length > 1 ? o.entityName : null].filter(Boolean).join(' · ') || '-'}</small></div></td>
                     <td><span className="ds-chip">{OBLIGATION_REGIME_LABEL[o.regime]}</span></td>
                     <td><span className={`obl-status obl-status--${o.status}`}>{OBLIGATION_STATUS_LABEL[o.status]}</span></td>
-                    <td><div className="ds-owner"><span className="ds-avatar">{initials(o.ownerName)}</span><span>{o.ownerName ?? '—'}</span></div></td>
+                    <td><div className="ds-owner"><span className="ds-avatar">{initials(o.ownerName)}</span><span>{o.ownerName ?? '-'}</span></div></td>
                     <td className={`ds-mono obl-due--${attention}`}>{fmt(o.dueDate)}{attention === 'en_retard' ? <span className="sr-only"> (dépassée)</span> : null}</td>
                   </tr>
                 );
@@ -222,9 +222,9 @@ function EntityDrawer({ slug, view, today, onClose }: { slug: string; view: Enti
       <form onSubmit={keepValues(submit)}>
         <label className="field">Secteur d’activité
           <select name="sector" value={draft.sector} onChange={(ev) => setDraft({ ...draft, sector: ev.target.value })}>
-            <option value="">— Choisir —</option>
-            <optgroup label="Annexe I — secteurs hautement critiques">{NIS2_SECTORS.filter((s) => s.annex === 1).map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</optgroup>
-            <optgroup label="Annexe II — autres secteurs critiques">{NIS2_SECTORS.filter((s) => s.annex === 2).map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</optgroup>
+            <option value="">- Choisir -</option>
+            <optgroup label="Annexe I : secteurs hautement critiques">{NIS2_SECTORS.filter((s) => s.annex === 1).map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</optgroup>
+            <optgroup label="Annexe II : autres secteurs critiques">{NIS2_SECTORS.filter((s) => s.annex === 2).map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</optgroup>
             <option value="hors_champ">Aucun de ces secteurs</option>
           </select>
         </label>
@@ -305,7 +305,7 @@ function ObligationDrawer({ slug, obligation, entities, members, canManage, onCl
           <label className="field field--full">Source (texte, article, contrat)<input name="source" maxLength={300} defaultValue={obligation?.source ?? ''} placeholder="Code des transports, art. … ; contrat client, annexe sécurité…" disabled={!canManage} /></label>
           <label className="field">Statut<select name="status" value={status} onChange={(ev) => setStatus(ev.target.value)} disabled={!canManage}>{OBLIGATION_STATUSES.map((s) => <option key={s} value={s}>{OBLIGATION_STATUS_LABEL[s]}</option>)}</select></label>
           <label className="field">Échéance<input type="date" name="dueDate" defaultValue={obligation?.dueDate ?? ''} disabled={!canManage} /></label>
-          <label className="field field--full">Responsable<select name="ownerUserId" defaultValue={obligation?.ownerUserId ?? ''} disabled={!canManage}><option value="">— Non attribuée —</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>
+          <label className="field field--full">Responsable<select name="ownerUserId" defaultValue={obligation?.ownerUserId ?? ''} disabled={!canManage}><option value="">- Non attribuée -</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>
         </div>
         {status === 'non_applicable' ? (
           <label className="field">Pourquoi ne s’applique-t-elle pas ?<textarea name="justification" rows={3} required maxLength={2000} defaultValue={obligation?.justification ?? ''} disabled={!canManage} /></label>

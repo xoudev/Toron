@@ -30,13 +30,13 @@ import { closeExceptionAction, decideExceptionAction, requestExceptionAction, up
 type Lite = { id: string; label: string };
 
 function fmt(d: string | null): string {
-  if (!d) return '—';
+  if (!d) return '-';
   const [y, m, day] = d.slice(0, 10).split('-');
   return `${day}/${m}/${y}`;
 }
 
 function fmtInstant(d: Date | null): string {
-  return d ? new Date(d).toLocaleDateString('fr-FR') : '—';
+  return d ? new Date(d).toLocaleDateString('fr-FR') : '-';
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
@@ -99,8 +99,8 @@ export function ExceptionBoard({ slug, today, role, userId, exceptions, members,
         <div className="empty-state">
           <h2>Aucune dérogation</h2>
           <p>
-            Quand une règle ne peut pas être appliquée — un équipement qui n’accepte pas l’antivirus, un prestataire sans
-            second facteur — consignez l’écart ici : justification, mesures compensatoires, échéance, et la décision d’un tiers.
+            Quand une règle ne peut pas être appliquée : un équipement qui n’accepte pas l’antivirus, un prestataire sans
+            second facteur : consignez l’écart ici : justification, mesures compensatoires, échéance, et la décision d’un tiers.
           </p>
         </div>
       ) : (
@@ -121,10 +121,10 @@ export function ExceptionBoard({ slug, today, role, userId, exceptions, members,
                     <div className="drg-scope">
                       {e.controlTitle ? <span className="ds-chip" title="Contrôle concerné">{e.controlTitle}</span> : null}
                       {e.assetName ? <span className="ds-chip" title="Actif concerné">{e.assetName}</span> : null}
-                      {!e.controlTitle && !e.assetName ? <span className="ds-muted">—</span> : null}
+                      {!e.controlTitle && !e.assetName ? <span className="ds-muted">-</span> : null}
                     </div>
                   </td>
-                  <td><div className="ds-owner"><span className="ds-avatar">{initials(e.ownerName)}</span><span>{e.ownerName ?? '—'}</span></div></td>
+                  <td><div className="ds-owner"><span className="ds-avatar">{initials(e.ownerName)}</span><span>{e.ownerName ?? '-'}</span></div></td>
                   <td>
                     <span className="ds-mono">{fmt(e.startsOn)} → {fmt(e.expiresOn)}</span>
                     {remaining(e, today) ? <small className={`drg-remaining drg-remaining--${e.state}`}>{remaining(e, today)}</small> : null}
@@ -181,7 +181,7 @@ function ExceptionDrawer({ slug, today, role, userId, exception: e, all, members
     const win = mode === 'renew' ? renewalWindow(e.expiresOn, today) : { startsOn: e.startsOn, expiresOn: e.expiresOn };
     return (
       <Drawer header={header} labelId="drg-title" onClose={onClose}>
-        <p className="drawer-section-label">{mode === 'renew' ? 'Renouvellement — nouvelle demande, à trancher à nouveau' : 'Modifier la demande'}</p>
+        <p className="drawer-section-label">{mode === 'renew' ? 'Renouvellement : nouvelle demande, à trancher à nouveau' : 'Modifier la demande'}</p>
         <ExceptionForm
           slug={slug} mode={mode} today={today} userId={userId} members={members} controls={controls} assets={assets}
           exceptionId={mode === 'edit' ? e.id : undefined} renewedFromId={mode === 'renew' ? e.id : undefined}
@@ -201,7 +201,7 @@ function ExceptionDrawer({ slug, today, role, userId, exception: e, all, members
           {e.controlTitle ? <div><dt>Contrôle</dt><dd>{e.controlTitle}</dd></div> : null}
           {e.assetName && e.assetId ? <div><dt>Actif</dt><dd><a href={`/t/${slug}/actifs?ouvrir=${e.assetId}`}>{e.assetName}</a></dd></div> : null}
           <div><dt>Validité</dt><dd>du {fmt(e.startsOn)} au {fmt(e.expiresOn)}{remain ? <span className={`drg-remaining drg-remaining--${e.state}`}> · {remain}</span> : null}</dd></div>
-          <div><dt>Responsable</dt><dd>{e.ownerName ?? '—'}</dd></div>
+          <div><dt>Responsable</dt><dd>{e.ownerName ?? '-'}</dd></div>
         </dl>
       </div>
 
@@ -215,14 +215,14 @@ function ExceptionDrawer({ slug, today, role, userId, exception: e, all, members
       <div className="drawer-section">
         <p className="drawer-section-label">Historique</p>
         <ol className="drg-timeline">
-          <li>Demandée par <b>{e.requesterName ?? '—'}</b> le {fmtInstant(e.createdAt)}.</li>
+          <li>Demandée par <b>{e.requesterName ?? '-'}</b> le {fmtInstant(e.createdAt)}.</li>
           {origin ? <li>Renouvelle <button type="button" className="link-button" onClick={() => onOpen(origin.id)}>{refCode('DRG', origin.id)}</button>, valable jusqu’au {fmt(origin.expiresOn)}.</li> : null}
           {e.status !== 'demandee' && e.deciderName ? (
             <li className={e.status === 'refusee' ? 'drg-timeline--refusee' : 'drg-timeline--accordee'}>
               {e.status === 'refusee' ? 'Refusée' : 'Accordée'} par <b>{e.deciderName}</b> le {fmtInstant(e.decidedAt)}{e.decisionNote ? <> : « {e.decisionNote} »</> : '.'}
             </li>
           ) : null}
-          {e.closedAt ? <li>Clôturée par <b>{e.closerName ?? '—'}</b> le {fmtInstant(e.closedAt)}{e.closureNote ? <> : « {e.closureNote} »</> : '.'}</li> : null}
+          {e.closedAt ? <li>Clôturée par <b>{e.closerName ?? '-'}</b> le {fmtInstant(e.closedAt)}{e.closureNote ? <> : « {e.closureNote} »</> : '.'}</li> : null}
           {renewal ? (
             <li>
               Renouvellement {renewal.status === 'approuvee' ? 'accordé' : 'demandé'} :{' '}
@@ -380,19 +380,19 @@ function ExceptionForm({ slug, mode, today, userId, members, controls, assets, i
       <div className="risk-form-grid">
         <label className="field">Contrôle concerné
           <select name="controlId" defaultValue={initial?.controlId ?? ''} onChange={(ev) => pickControl(ev.target.value)}>
-            <option value="">— Aucun —</option>
+            <option value="">Aucun</option>
             {controls.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
         </label>
         <label className="field">Actif concerné
           <select name="assetId" defaultValue={initial?.assetId ?? ''}>
-            <option value="">— Aucun —</option>
+            <option value="">Aucun</option>
             {assets.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
           </select>
         </label>
       </div>
       <label className="field">Règle concernée
-        <input name="rule" required minLength={2} maxLength={300} value={rule} onChange={(ev) => setRule(ev.target.value)} placeholder="PSSI §6.2 — antivirus géré sur tous les postes de travail" />
+        <input name="rule" required minLength={2} maxLength={300} value={rule} onChange={(ev) => setRule(ev.target.value)} placeholder="PSSI §6.2 : antivirus géré sur tous les postes de travail" />
       </label>
       <label className="field">Pourquoi la règle ne peut pas s’appliquer
         <textarea name="justification" rows={3} required minLength={10} maxLength={4000} defaultValue={initial?.justification ?? ''} placeholder="Contrainte technique, contractuelle ou métier, et ce qui permettra d’en sortir…" />

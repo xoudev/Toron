@@ -264,6 +264,7 @@ export async function getVersionSnapshot(
   versionId: string,
   opts: VersionReadOptions = {},
   tenantBrandColor?: string | null,
+  orgDocStyle?: Partial<DocumentStyleConfig> | null,
 ): Promise<DocumentVersionSnapshot | null> {
   const rows = await tx.execute(sql`
     SELECT v.id, v.document_id, v.semver, v.status, v.body, v.change_note,
@@ -305,7 +306,7 @@ export async function getVersionSnapshot(
     status: r.status,
     body: r.body,
     changeNote: r.change_note,
-    styleConfig: normalizeDocumentStyle(rawStyle, tenantBrandColor),
+    styleConfig: normalizeDocumentStyle(rawStyle, tenantBrandColor, orgDocStyle),
     bodySha256: r.body_sha256,
     createdByName: r.created_by_name,
     approvedByName: r.approved_by_name,
@@ -418,7 +419,7 @@ interface RawDocument {
 /** Liste les documents du tenant avec classification, style, dernière version et alerte de revue. */
 export async function listDocuments(
   tx: TenantTx,
-  opts: { includeArchived?: boolean; tenantBrandColor?: string | null } = {},
+  opts: { includeArchived?: boolean; tenantBrandColor?: string | null; orgDocStyle?: Partial<DocumentStyleConfig> | null } = {},
 ): Promise<DocumentSummary[]> {
   const rows = await tx.execute(sql`
     SELECT
@@ -455,7 +456,7 @@ export async function listDocuments(
     title: r.title,
     classification: r.classification ?? 'interne',
     allowedUserIds: r.allowed_user_ids ?? [],
-    styleConfig: normalizeDocumentStyle(r.style_config, opts.tenantBrandColor),
+    styleConfig: normalizeDocumentStyle(r.style_config, opts.tenantBrandColor, opts.orgDocStyle),
     archivedAt: r.archived_at ? new Date(r.archived_at) : null,
     scopeName: r.scope_name,
     processId: r.process_id,

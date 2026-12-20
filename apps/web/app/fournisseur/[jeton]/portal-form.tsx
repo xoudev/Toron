@@ -1,24 +1,40 @@
 'use client';
 
 import {
-  PORTAL_COMMENT_MAX, SUPPLIER_ANSWERS, SUPPLIER_ANSWER_LABEL, SUPPLIER_QUESTIONS, portalMissing,
-  type SupplierAnswer, type SupplierAnswers,
+  PORTAL_COMMENT_MAX, SUPPLIER_ANSWERS, SUPPLIER_ANSWER_LABEL, type SupplierAnswer,
 } from '@toron/core';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
 import { savePortalAction } from './actions';
 
-export function PortalForm({ token, answers: initialAnswers, comments: initialComments }: { token: string; answers: Partial<SupplierAnswers>; comments: Record<string, string> }) {
+export interface PortalQuestionItem {
+  key: string;
+  theme: string;
+  label: string;
+}
+
+export function PortalForm({
+  token,
+  questions,
+  answers: initialAnswers,
+  comments: initialComments,
+}: {
+  token: string;
+  questions: PortalQuestionItem[];
+  answers: Record<string, string>;
+  comments: Record<string, string>;
+}) {
   const router = useRouter();
-  const [answers, setAnswers] = useState<Partial<SupplierAnswers>>(initialAnswers);
+  const [answers, setAnswers] = useState<Record<string, string>>(initialAnswers);
   const [comments, setComments] = useState<Record<string, string>>(initialComments);
   const [openComments, setOpenComments] = useState<Set<string>>(() => new Set(Object.keys(initialComments)));
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [pending, start] = useTransition();
-  const missing = portalMissing(answers);
-  const answered = SUPPLIER_QUESTIONS.length - missing.length;
+
+  const missingCount = questions.filter((q) => !answers[q.key]).length;
+  const answered = questions.length - missingCount;
 
   function save(submit: boolean) {
     setStatus(null);
@@ -34,7 +50,7 @@ export function PortalForm({ token, answers: initialAnswers, comments: initialCo
         return;
       }
       const at = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-      setStatus({ kind: 'ok', text: `Brouillon enregistré à ${at} — vous pouvez revenir plus tard par le même lien.` });
+      setStatus({ kind: 'ok', text: `Brouillon enregistré à ${at}.` });
     });
   }
 
@@ -45,8 +61,8 @@ export function PortalForm({ token, answers: initialAnswers, comments: initialCo
 
   return (
     <form className="portal-form" onSubmit={(e) => { e.preventDefault(); setConfirming(true); }}>
-      {SUPPLIER_QUESTIONS.map((q, i) => {
-        const head = i === 0 || SUPPLIER_QUESTIONS[i - 1]!.theme !== q.theme ? <h2 className="portal-theme">{q.theme}</h2> : null;
+      {questions.map((q, i) => {
+        const head = i === 0 || questions[i - 1]!.theme !== q.theme ? <h2 className="portal-theme">{q.theme}</h2> : null;
         const commentOpen = openComments.has(q.key);
         return (
           <div key={q.key}>
@@ -81,8 +97,8 @@ export function PortalForm({ token, answers: initialAnswers, comments: initialCo
 
       <div className="portal-bar" aria-live="polite">
         <span className="portal-progress">
-          <span className="portal-progress-track"><span style={{ width: `${Math.round((answered / SUPPLIER_QUESTIONS.length) * 100)}%` }} /></span>
-          {answered}/{SUPPLIER_QUESTIONS.length} réponses
+          <span className="portal-progress-track"><span style={{ width: `${questions.length ? Math.round((answered / questions.length) * 100) : 0}%` }} /></span>
+          {answered}/{questions.length} réponses
         </span>
         {status ? <span className={status.kind === 'error' ? 'form-error' : 'portal-saved'} role={status.kind === 'error' ? 'alert' : 'status'}>{status.text}</span> : null}
         <span className="spacer" />
@@ -95,7 +111,7 @@ export function PortalForm({ token, answers: initialAnswers, comments: initialCo
         ) : (
           <>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => save(false)} disabled={pending}>{pending ? 'Enregistrement…' : 'Enregistrer le brouillon'}</button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={pending || missing.length > 0} title={missing.length > 0 ? 'Répondez à toutes les questions pour envoyer' : undefined}>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={pending || missingCount > 0} title={missingCount > 0 ? 'Répondez à toutes les questions pour envoyer' : undefined}>
               Envoyer mes réponses
             </button>
           </>

@@ -13,7 +13,7 @@ import { getTenantContext } from '@/lib/tenant-context-cache';
 import { VulnerabilitiesBoard } from './vulnerabilities-board';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Vulnérabilités & pentests — Toron' };
+export const metadata: Metadata = { title: 'Vulnérabilités & pentests · Toron' };
 
 export default async function VulnerabilitesPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;

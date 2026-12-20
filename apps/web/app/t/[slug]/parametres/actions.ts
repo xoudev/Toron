@@ -2,12 +2,12 @@
 
 import {
   MEMBERSHIP_ROLES, SCOPE_KINDS, appError, assignableRoles, auditChainVerdict, canConfigureOrganisation, canManageMembers,
-  memberRemovalVerdict, memberRoleChangeVerdict, normalizeEmail, OPTIONAL_MODULES, type AuditChainVerdict,
+  memberRemovalVerdict, memberRoleChangeVerdict, normalizeDocumentStyle, normalizeEmail, OPTIONAL_MODULES, type AuditChainVerdict,
 } from '@toron/core';
 import {
-  countOwners, createInvitation, deleteLegalEntity, deleteOrganisationScope, deleteSite, getMembership,
+  applyOrgStyleToAllDocuments, countOwners, createInvitation, deleteCustomRole, deleteLegalEntity, deleteOrganisationScope, deleteSite, getMembership,
   getOrganisationProfile, isEmailMember, removeMember, revokeInvitation, saveLegalEntity, saveOrganisationScope,
-  saveSite, setDisabledModules, setMemberExpiration, updateMemberRole, updateOrganisationBranding, updateOrganisationProfile, verifyAuditChain, withTenant, writeAuditEntry,
+  saveSite, setDisabledModules, setMemberExpiration, updateMemberRole, updateOrganisationBranding, updateOrganisationProfile, upsertCustomRole, verifyAuditChain, withTenant, writeAuditEntry,
 } from '@toron/db';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -22,8 +22,8 @@ const CONFIG_REFUSAL = 'La configuration de l’organisation est réservée au p
 const MEMBER_REFUSAL = 'La gestion des membres est réservée au propriétaire et à la direction.';
 
 const Uuid = z.uuid();
-const Name = z.string().trim().min(2, 'Nom trop court — 2 caractères minimum.').max(160, 'Nom trop long — 160 caractères maximum.');
-const Siren = z.string().trim().transform((v) => v.replace(/\s+/g, '')).pipe(z.string().regex(/^(\d{9})?$/, 'SIREN invalide — 9 chiffres attendus.'));
+const Name = z.string().trim().min(2, 'Nom trop court : 2 caractères minimum.').max(160, 'Nom trop long : 160 caractères maximum.');
+const Siren = z.string().trim().transform((v) => v.replace(/\s+/g, '')).pipe(z.string().regex(/^(\d{9})?$/, 'SIREN invalide : 9 chiffres attendus.'));
 
 function invalid(message: string): ActionResult<never> {
   return { ok: false, error: appError('SAISIE_INVALIDE', message) };
@@ -40,7 +40,7 @@ function revalidateTenant(slug: string): void {
 
 const ProfileSchema = z.object({
   name: Name,
-  sector: z.string().trim().max(120, 'Secteur trop long — 120 caractères maximum.').transform((v) => v || null),
+  sector: z.string().trim().max(120, 'Secteur trop long : 120 caractères maximum.').transform((v) => v || null),
   employeeCount: z.union([z.literal(''), z.coerce.number().int().min(0).max(100_000_000)])
     .transform((v) => (v === '' ? null : v)),
 });
@@ -49,7 +49,7 @@ export async function updateOrganisationAction(slug: string, input: unknown): Pr
   const auth = await authorizeRole(slug, canConfigureOrganisation, CONFIG_REFUSAL);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = ProfileSchema.safeParse(input);
-  if (!parsed.success) return invalid(firstIssue(parsed.error, 'Profil invalide — vérifiez le nom et l’effectif.'));
+  if (!parsed.success) return invalid(firstIssue(parsed.error, 'Profil invalide : vérifiez le nom et l’effectif.'));
   const d = parsed.data;
   try {
     await withTenant(appDb().db, auth.tenantId, async (tx) => {
@@ -64,7 +64,7 @@ export async function updateOrganisationAction(slug: string, input: unknown): Pr
     revalidateTenant(slug);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'L’enregistrement du profil a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'L’enregistrement du profil a échoué : réessayez.')) };
   }
 }
 
@@ -80,6 +80,7 @@ const BrandingSchema = z.object({
   docFooterText: z.string().trim().max(240).nullable().optional().transform((v) => (v && v.trim() ? v.trim() : null)),
   website: z.string().trim().max(240).nullable().optional().transform((v) => (v && v.trim() ? v.trim() : null)),
   legalMention: z.string().trim().max(320).nullable().optional().transform((v) => (v && v.trim() ? v.trim() : null)),
+  docStyleConfig: z.record(z.string(), z.unknown()).optional(),
 });
 
 export async function updateOrganisationBrandingAction(slug: string, input: unknown): Promise<ActionResult> {
@@ -90,12 +91,16 @@ export async function updateOrganisationBrandingAction(slug: string, input: unkn
   const d = parsed.data;
   try {
     await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const normalizedStyle = d.docStyleConfig
+        ? normalizeDocumentStyle({ ...d.docStyleConfig, accentColor: d.brandColor ?? d.docStyleConfig.accentColor }, d.brandColor)
+        : undefined;
       await updateOrganisationBranding(tx, {
         logoDataUrl: d.logoDataUrl,
         brandColor: d.brandColor,
         docFooterText: d.docFooterText,
         website: d.website,
         legalMention: d.legalMention,
+        docStyleConfig: normalizedStyle,
       });
       await writeAuditEntry(tx, {
         tenantId: auth.tenantId,
@@ -103,7 +108,7 @@ export async function updateOrganisationBrandingAction(slug: string, input: unkn
         action: 'organisation.branding_update',
         objectType: 'organisation',
         objectId: auth.tenantId,
-        after: { hasLogo: Boolean(d.logoDataUrl), brandColor: d.brandColor, docFooterText: d.docFooterText },
+        after: { hasLogo: Boolean(d.logoDataUrl), brandColor: d.brandColor, docFooterText: d.docFooterText, layout: normalizedStyle?.layout },
         ip: auth.ip,
         userAgent: auth.userAgent,
       });
@@ -112,6 +117,32 @@ export async function updateOrganisationBrandingAction(slug: string, input: unkn
     return { ok: true, data: undefined };
   } catch (err) {
     return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'L’enregistrement de la charte visuelle a échoué.')) };
+  }
+}
+
+export async function applyOrgDocStyleToAllAction(slug: string): Promise<ActionResult<{ updatedCount: number }>> {
+  const auth = await authorizeRole(slug, canConfigureOrganisation, CONFIG_REFUSAL);
+  if (isActionError(auth)) return { ok: false, error: auth };
+  try {
+    const updatedCount = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const profile = await getOrganisationProfile(tx);
+      const count = await applyOrgStyleToAllDocuments(tx, profile.docStyleConfig);
+      await writeAuditEntry(tx, {
+        tenantId: auth.tenantId,
+        actorUserId: auth.userId,
+        action: 'organisation.doc_style_sync_all',
+        objectType: 'organisation',
+        objectId: auth.tenantId,
+        after: { updatedCount: count, layout: profile.docStyleConfig.layout, fontFamily: profile.docStyleConfig.fontFamily },
+        ip: auth.ip,
+        userAgent: auth.userAgent,
+      });
+      return count;
+    });
+    revalidatePath(`/t/${slug}/documents`, 'layout');
+    return { ok: true, data: { updatedCount } };
+  } catch (err) {
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'Impossible d’appliquer la charte à tous les documents.')) };
   }
 }
 
@@ -135,7 +166,7 @@ export async function saveEntityAction(slug: string, input: unknown): Promise<Ac
     revalidateTenant(slug);
     return { ok: true, data: { id } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_ENREGISTREMENT', 'L’enregistrement de l’entité a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_ENREGISTREMENT', 'L’enregistrement de l’entité a échoué : réessayez.')) };
   }
 }
 
@@ -143,7 +174,7 @@ export async function deleteEntityAction(slug: string, input: unknown): Promise<
   const auth = await authorizeRole(slug, canConfigureOrganisation, CONFIG_REFUSAL);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ id: Uuid }).safeParse(input);
-  if (!parsed.success) return invalid('Entité invalide — rechargez la page.');
+  if (!parsed.success) return invalid('Entité invalide : rechargez la page.');
   try {
     const outcome = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const result = await deleteLegalEntity(tx, parsed.data.id);
@@ -152,25 +183,25 @@ export async function deleteEntityAction(slug: string, input: unknown): Promise<
       }
       return result;
     });
-    if (outcome === 'sites_rattaches') return { ok: false, error: appError('ENTITE_UTILISEE', 'Cette entité porte encore des sites — supprimez ou rattachez ses sites avant de la retirer.') };
-    if (outcome === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Cette entité n’existe plus — rechargez la page.') };
+    if (outcome === 'sites_rattaches') return { ok: false, error: appError('ENTITE_UTILISEE', 'Cette entité porte encore des sites : supprimez ou rattachez ses sites avant de la retirer.') };
+    if (outcome === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Cette entité n’existe plus : rechargez la page.') };
     revalidateTenant(slug);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression de l’entité a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression de l’entité a échoué : réessayez.')) };
   }
 }
 
 const SiteSchema = z.object({
   id: Uuid.optional(), entityId: Uuid, name: Name,
-  address: z.string().trim().max(300, 'Adresse trop longue — 300 caractères maximum.').transform((v) => v || null),
+  address: z.string().trim().max(300, 'Adresse trop longue : 300 caractères maximum.').transform((v) => v || null),
 });
 
 export async function saveSiteAction(slug: string, input: unknown): Promise<ActionResult<{ id: string }>> {
   const auth = await authorizeRole(slug, canConfigureOrganisation, CONFIG_REFUSAL);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = SiteSchema.safeParse(input);
-  if (!parsed.success) return invalid(firstIssue(parsed.error, 'Site invalide — choisissez une entité et nommez le site.'));
+  if (!parsed.success) return invalid(firstIssue(parsed.error, 'Site invalide : choisissez une entité et nommez le site.'));
   const d = parsed.data;
   try {
     const id = await withTenant(appDb().db, auth.tenantId, async (tx) => {
@@ -184,7 +215,7 @@ export async function saveSiteAction(slug: string, input: unknown): Promise<Acti
     revalidateTenant(slug);
     return { ok: true, data: { id } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_ENREGISTREMENT', 'L’enregistrement du site a échoué — vérifiez l’entité choisie puis réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_ENREGISTREMENT', 'L’enregistrement du site a échoué : vérifiez l’entité choisie puis réessayez.')) };
   }
 }
 
@@ -192,18 +223,18 @@ export async function deleteSiteAction(slug: string, input: unknown): Promise<Ac
   const auth = await authorizeRole(slug, canConfigureOrganisation, CONFIG_REFUSAL);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ id: Uuid }).safeParse(input);
-  if (!parsed.success) return invalid('Site invalide — rechargez la page.');
+  if (!parsed.success) return invalid('Site invalide : rechargez la page.');
   try {
     const deleted = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ok = await deleteSite(tx, parsed.data.id);
       if (ok) await writeAuditEntry(tx, { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'site.delete', objectType: 'site', objectId: parsed.data.id, ip: auth.ip, userAgent: auth.userAgent });
       return ok;
     });
-    if (!deleted) return { ok: false, error: appError('INTROUVABLE', 'Ce site n’existe plus — rechargez la page.') };
+    if (!deleted) return { ok: false, error: appError('INTROUVABLE', 'Ce site n’existe plus : rechargez la page.') };
     revalidateTenant(slug);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression du site a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression du site a échoué : réessayez.')) };
   }
 }
 
@@ -232,7 +263,7 @@ export async function saveScopeAction(slug: string, input: unknown): Promise<Act
     revalidateTenant(slug);
     return { ok: true, data: { id } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_ENREGISTREMENT', 'L’enregistrement du périmètre a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_ENREGISTREMENT', 'L’enregistrement du périmètre a échoué : réessayez.')) };
   }
 }
 
@@ -240,7 +271,7 @@ export async function deleteScopeAction(slug: string, input: unknown): Promise<A
   const auth = await authorizeRole(slug, canConfigureOrganisation, CONFIG_REFUSAL);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ id: Uuid }).safeParse(input);
-  if (!parsed.success) return invalid('Périmètre invalide — rechargez la page.');
+  if (!parsed.success) return invalid('Périmètre invalide : rechargez la page.');
   try {
     const result = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const r = await deleteOrganisationScope(tx, parsed.data.id);
@@ -250,20 +281,20 @@ export async function deleteScopeAction(slug: string, input: unknown): Promise<A
       return r;
     });
     if (result.outcome === 'utilise') {
-      return { ok: false, error: appError('PERIMETRE_UTILISE', `Ce périmètre porte encore ${result.references.join(', ')} — déplacez ou supprimez ces objets avant de le retirer.`) };
+      return { ok: false, error: appError('PERIMETRE_UTILISE', `Ce périmètre porte encore ${result.references.join(', ')} : déplacez ou supprimez ces objets avant de le retirer.`) };
     }
-    if (result.outcome === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Ce périmètre n’existe plus — rechargez la page.') };
+    if (result.outcome === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Ce périmètre n’existe plus : rechargez la page.') };
     revalidateTenant(slug);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression du périmètre a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'La suppression du périmètre a échoué : réessayez.')) };
   }
 }
 
 // ── Membres & invitations ───────────────────────────────────────────────
 
 const InviteSchema = z.object({
-  email: z.email('Adresse e-mail invalide — vérifiez la saisie.').max(254),
+  email: z.email('Adresse e-mail invalide : vérifiez la saisie.').max(254),
   role: z.enum(MEMBERSHIP_ROLES, { error: 'Choisissez un rôle.' }),
 });
 
@@ -286,12 +317,12 @@ export async function inviteMemberAction(slug: string, input: unknown): Promise<
       });
       return inv;
     });
-    if (!created) return { ok: false, error: appError('DEJA_MEMBRE', 'Cette adresse appartient déjà à un membre de l’organisation — modifiez son rôle dans la liste.') };
+    if (!created) return { ok: false, error: appError('DEJA_MEMBRE', 'Cette adresse appartient déjà à un membre de l’organisation : modifiez son rôle dans la liste.') };
     revalidatePath(`/t/${slug}/parametres`);
     const base = env().BETTER_AUTH_URL.replace(/\/$/, '');
     return { ok: true, data: { link: `${base}/invitations/${created.token}`, expiresAt: created.expiresAt.toISOString(), email } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_INVITATION', 'L’invitation n’a pas pu être créée — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_INVITATION', 'L’invitation n’a pas pu être créée : réessayez.')) };
   }
 }
 
@@ -299,18 +330,18 @@ export async function revokeInvitationAction(slug: string, input: unknown): Prom
   const auth = await authorizeRole(slug, canManageMembers, MEMBER_REFUSAL);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ id: Uuid }).safeParse(input);
-  if (!parsed.success) return invalid('Invitation invalide — rechargez la page.');
+  if (!parsed.success) return invalid('Invitation invalide : rechargez la page.');
   try {
     const revoked = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ok = await revokeInvitation(tx, parsed.data.id);
       if (ok) await writeAuditEntry(tx, { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'invitation.revoke', objectType: 'invitation', objectId: parsed.data.id, ip: auth.ip, userAgent: auth.userAgent });
       return ok;
     });
-    if (!revoked) return { ok: false, error: appError('INTROUVABLE', 'Cette invitation n’est plus en attente — rechargez la page.') };
+    if (!revoked) return { ok: false, error: appError('INTROUVABLE', 'Cette invitation n’est plus en attente : rechargez la page.') };
     revalidatePath(`/t/${slug}/parametres`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_REVOCATION', 'La révocation a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_REVOCATION', 'La révocation a échoué : réessayez.')) };
   }
 }
 
@@ -318,12 +349,12 @@ export async function changeMemberRoleAction(slug: string, input: unknown): Prom
   const auth = await authorizeRole(slug, canManageMembers, MEMBER_REFUSAL);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ userId: Uuid, role: z.enum(MEMBERSHIP_ROLES) }).safeParse(input);
-  if (!parsed.success) return invalid('Changement de rôle invalide — rechargez la page.');
+  if (!parsed.success) return invalid('Changement de rôle invalide : rechargez la page.');
   const d = parsed.data;
   try {
     const outcome = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const target = await getMembership(tx, d.userId);
-      if (!target) return { ok: false as const, reason: 'Ce membre ne fait plus partie de l’organisation — rechargez la page.' };
+      if (!target) return { ok: false as const, reason: 'Ce membre ne fait plus partie de l’organisation : rechargez la page.' };
       const verdict = memberRoleChangeVerdict({
         actorRole: auth.role, actorUserId: auth.userId, targetUserId: d.userId, targetRole: target.role,
         newRole: d.role, ownerCount: await countOwners(tx),
@@ -342,7 +373,7 @@ export async function changeMemberRoleAction(slug: string, input: unknown): Prom
     revalidatePath(`/t/${slug}/parametres`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'Le changement de rôle a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'Le changement de rôle a échoué : réessayez.')) };
   }
 }
 
@@ -387,12 +418,12 @@ export async function removeMemberAction(slug: string, input: unknown): Promise<
   const auth = await authorizeRole(slug, canManageMembers, MEMBER_REFUSAL);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ userId: Uuid }).safeParse(input);
-  if (!parsed.success) return invalid('Membre invalide — rechargez la page.');
+  if (!parsed.success) return invalid('Membre invalide : rechargez la page.');
   const d = parsed.data;
   try {
     const outcome = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const target = await getMembership(tx, d.userId);
-      if (!target) return { ok: false as const, reason: 'Ce membre ne fait plus partie de l’organisation — rechargez la page.' };
+      if (!target) return { ok: false as const, reason: 'Ce membre ne fait plus partie de l’organisation : rechargez la page.' };
       const verdict = memberRemovalVerdict({
         actorRole: auth.role, actorUserId: auth.userId, targetUserId: d.userId, targetRole: target.role, ownerCount: await countOwners(tx),
       });
@@ -408,7 +439,76 @@ export async function removeMemberAction(slug: string, input: unknown): Promise<
     revalidatePath(`/t/${slug}/parametres`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_RETRAIT', 'Le retrait du membre a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_RETRAIT', 'Le retrait du membre a échoué : réessayez.')) };
+  }
+}
+
+// ── Rôles personnalisés modulaires ──────────────────────────────────────
+
+const PermValue = z.enum(['gestion', 'constat', 'lecture', 'aucun']);
+
+const CustomRoleSchema = z.object({
+  id: Uuid.optional(),
+  name: z.string().trim().min(2, 'Nom de rôle requis (2 caractères min).').max(80),
+  description: z.string().trim().max(400).optional().nullable(),
+  permissions: z.record(z.string(), PermValue),
+});
+
+export async function saveCustomRoleAction(slug: string, input: unknown): Promise<ActionResult<{ id: string }>> {
+  const auth = await authorizeRole(slug, canManageMembers, MEMBER_REFUSAL);
+  if (isActionError(auth)) return { ok: false, error: auth };
+  const parsed = CustomRoleSchema.safeParse(input);
+  if (!parsed.success) return invalid(firstIssue(parsed.error, 'Rôle personnalisé invalide.'));
+  const d = parsed.data;
+  try {
+    const id = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const roleId = await upsertCustomRole(tx, {
+        tenantId: auth.tenantId,
+        id: d.id,
+        name: d.name,
+        description: d.description ?? null,
+        permissions: d.permissions,
+      });
+      await writeAuditEntry(tx, {
+        tenantId: auth.tenantId,
+        actorUserId: auth.userId,
+        action: d.id ? 'custom_role.update' : 'custom_role.create',
+        objectType: 'custom_role',
+        objectId: roleId,
+        after: { name: d.name, permissions: d.permissions },
+        ip: auth.ip,
+        userAgent: auth.userAgent,
+      });
+      return roleId;
+    });
+    revalidatePath(`/t/${slug}/parametres`);
+    return { ok: true, data: { id } };
+  } catch (err) {
+    return { ok: false, error: logFailure(err, appError('ECHEC_ROLE', 'Impossible d’enregistrer ce rôle personnalisé.')) };
+  }
+}
+
+export async function deleteCustomRoleAction(slug: string, id: string): Promise<ActionResult> {
+  const auth = await authorizeRole(slug, canManageMembers, MEMBER_REFUSAL);
+  if (isActionError(auth)) return { ok: false, error: auth };
+  if (!Uuid.safeParse(id).success) return invalid('Rôle invalide.');
+  try {
+    await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      await deleteCustomRole(tx, id);
+      await writeAuditEntry(tx, {
+        tenantId: auth.tenantId,
+        actorUserId: auth.userId,
+        action: 'custom_role.delete',
+        objectType: 'custom_role',
+        objectId: id,
+        ip: auth.ip,
+        userAgent: auth.userAgent,
+      });
+    });
+    revalidatePath(`/t/${slug}/parametres`);
+    return { ok: true, data: undefined };
+  } catch (err) {
+    return { ok: false, error: logFailure(err, appError('ECHEC_SUPPRESSION', 'Impossible de supprimer ce rôle personnalisé.')) };
   }
 }
 
@@ -418,7 +518,7 @@ export async function setModulesAction(slug: string, input: unknown): Promise<Ac
   const auth = await authorizeRole(slug, canConfigureOrganisation, CONFIG_REFUSAL);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ disabled: z.array(z.enum(OPTIONAL_MODULES)).max(OPTIONAL_MODULES.length) }).safeParse(input);
-  if (!parsed.success) return invalid('Sélection de modules invalide — rechargez la page.');
+  if (!parsed.success) return invalid('Sélection de modules invalide : rechargez la page.');
   try {
     const disabled = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const before = (await getOrganisationProfile(tx)).disabledModules;
@@ -432,7 +532,7 @@ export async function setModulesAction(slug: string, input: unknown): Promise<Ac
     revalidateTenant(slug);
     return { ok: true, data: { disabled } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'Les modules n’ont pas été enregistrés — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'Les modules n’ont pas été enregistrés : réessayez.')) };
   }
 }
 
@@ -472,6 +572,6 @@ export async function verifyJournalAction(slug: string): Promise<ActionResult<Jo
       },
     };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_VERIFICATION', 'La vérification du journal n’a pas abouti — réessayez dans un instant.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_VERIFICATION', 'La vérification du journal n’a pas abouti : réessayez dans un instant.')) };
   }
 }

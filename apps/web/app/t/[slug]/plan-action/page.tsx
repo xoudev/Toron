@@ -13,7 +13,7 @@ import { PlanBoard } from './plan-board';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Plan d’action — Toron' };
+export const metadata: Metadata = { title: 'Plan d’action · Toron' };
 
 export default async function PlanActionPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -50,7 +50,7 @@ export default async function PlanActionPage({ params }: { params: Promise<{ slu
           <div>
             <h1>Plan d’action</h1>
             <p className="sub">
-              Un seul plan pour toutes les origines — risques, écarts, constats. Le retard se calcule
+              Un seul plan pour toutes les origines : risques, écarts, constats. Le retard se calcule
               sur l’échéance, il ne se déclare pas.
             </p>
           </div>
@@ -59,7 +59,7 @@ export default async function PlanActionPage({ params }: { params: Promise<{ slu
         {late > 0 ? (
           <div className="mut-band" style={{ marginBottom: 16 }}>
             <p>
-              <b>{late} action{late > 1 ? 's' : ''} en retard</b> — échéance dépassée, à traiter en priorité.{' '}
+              <b>{late} action{late > 1 ? 's' : ''} en retard</b> : échéance dépassée, à traiter en priorité.{' '}
               <a href={`/t/${slug}/plan-action?statut=en_retard`}>Afficher uniquement celles-ci</a>
             </p>
           </div>

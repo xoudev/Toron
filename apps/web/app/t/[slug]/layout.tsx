@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 
 import { BootstrapAdminBanner } from '@/components/bootstrap-admin-banner';
 import { LocaleToggle } from '@/components/locale-toggle';
+import { LocaleTranslator } from '@/components/locale-translator';
 import { NotificationCenter } from '@/components/notification-center';
 import { OnboardingTour, OnboardingTourTrigger } from '@/components/onboarding-tour';
 import { SearchPalette } from '@/components/search-palette';
@@ -82,6 +83,8 @@ export default async function TenantLayout({
             slug={slug}
             tenantName={ctx.tenantName}
             tenantDetail={overview.headline}
+            tenantLogoUrl={overview.profile.logoDataUrl}
+            tenantBrandColor={overview.profile.brandColor}
             userName={ctx.userName}
             userRole={MEMBERSHIP_ROLE_LABEL[ctx.role]}
             urgentWork={urgentWorkCount(myWork.filter((i) => workKindEnabled(i.kind, overview.disabledModules)), todayParis())}
@@ -107,6 +110,7 @@ export default async function TenantLayout({
           />
         ) : null}
         {children}
+        <LocaleTranslator locale={locale} />
         <SearchPalette slug={slug} />
         <NotificationCenter slug={slug} />
         <OnboardingTour slug={slug} />

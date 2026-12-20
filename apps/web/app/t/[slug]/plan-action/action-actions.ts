@@ -56,7 +56,7 @@ export async function createActionAction(
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = CreateSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Action invalide — un intitulé de 2 caractères minimum est requis.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Action invalide : un intitulé de 2 caractères minimum est requis.') };
   }
   const d = parsed.data;
   try {
@@ -87,7 +87,7 @@ export async function createActionAction(
     revalidatePath(`/t/${slug}/plan-action`);
     return { ok: true, data: { actionId } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création de l’action a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création de l’action a échoué : réessayez.')) };
   }
 }
 
@@ -105,7 +105,7 @@ export async function updateActionAction(slug: string, input: unknown): Promise<
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = UpdateSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Modifications invalides — vérifiez les champs.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Modifications invalides : vérifiez les champs.') };
   }
   const d = parsed.data;
   try {
@@ -134,11 +134,11 @@ export async function updateActionAction(slug: string, input: unknown): Promise<
       }
       return affected;
     });
-    if (n === 0) return { ok: false, error: appError('ACTION_INTROUVABLE', 'Cette action n’existe plus — rechargez la page.') };
+    if (n === 0) return { ok: false, error: appError('ACTION_INTROUVABLE', 'Cette action n’existe plus : rechargez la page.') };
     revalidatePath(`/t/${slug}/plan-action`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'La mise à jour a échoué : réessayez.')) };
   }
 }
 
@@ -169,11 +169,11 @@ export async function setActionStatusAction(slug: string, input: unknown): Promi
       }
       return affected;
     });
-    if (n === 0) return { ok: false, error: appError('ACTION_INTROUVABLE', 'Cette action n’existe plus — rechargez la page.') };
+    if (n === 0) return { ok: false, error: appError('ACTION_INTROUVABLE', 'Cette action n’existe plus : rechargez la page.') };
     revalidatePath(`/t/${slug}/plan-action`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_STATUT', 'Le changement de statut a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_STATUT', 'Le changement de statut a échoué : réessayez.')) };
   }
 }
 
@@ -188,7 +188,7 @@ export async function bulkStatusAction(slug: string, input: unknown): Promise<Ac
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = BulkSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: appError('SAISIE_INVALIDE', 'Action groupée invalide — sélection et justification (5 caractères min) requises.') };
+    return { ok: false, error: appError('SAISIE_INVALIDE', 'Action groupée invalide : sélection et justification (5 caractères min) requises.') };
   }
   const d = parsed.data;
   try {
@@ -209,7 +209,7 @@ export async function bulkStatusAction(slug: string, input: unknown): Promise<Ac
     revalidatePath(`/t/${slug}/plan-action`);
     return { ok: true, data: { count } };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_GROUPE', 'L’action groupée a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_GROUPE', 'L’action groupée a échoué : réessayez.')) };
   }
 }
 
@@ -228,7 +228,7 @@ export async function addSubtaskAction(slug: string, input: unknown): Promise<Ac
     revalidatePath(`/t/${slug}/plan-action`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_SOUS_TACHE', 'L’ajout de la sous-tâche a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_SOUS_TACHE', 'L’ajout de la sous-tâche a échoué : réessayez.')) };
   }
 }
 
@@ -245,7 +245,7 @@ export async function toggleSubtaskAction(slug: string, input: unknown): Promise
     revalidatePath(`/t/${slug}/plan-action`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_SOUS_TACHE', 'La mise à jour de la sous-tâche a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_SOUS_TACHE', 'La mise à jour de la sous-tâche a échoué : réessayez.')) };
   }
 }
 
@@ -264,7 +264,7 @@ export async function addCommentAction(slug: string, input: unknown): Promise<Ac
     revalidatePath(`/t/${slug}/plan-action`);
     return { ok: true, data: undefined };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_COMMENTAIRE', 'L’ajout du commentaire a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_COMMENTAIRE', 'L’ajout du commentaire a échoué : réessayez.')) };
   }
 }
 
@@ -280,6 +280,6 @@ export async function getActionDetailAction(
     const detail = await withTenant(appDb().db, auth.tenantId, (tx) => getActionDetail(tx, parsed.data));
     return { ok: true, data: detail };
   } catch (err) {
-    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture de l’action a échoué — réessayez.')) };
+    return { ok: false, error: logFailure(err, appError('ECHEC_LECTURE', 'La lecture de l’action a échoué : réessayez.')) };
   }
 }

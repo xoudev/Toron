@@ -33,10 +33,10 @@ const FRESH_LABEL: Record<FreshnessState, string> = { expiree: 'Expirée', bient
 const TYPE_LABEL: Record<string, string> = { capture: 'Capture', export: 'Export', attestation: 'Attestation', rapport: 'Rapport', pv: 'PV' };
 const RECURRENCE_LABEL: Record<string, string> = { ponctuelle: 'Ponctuelle', trimestrielle: 'Trimestrielle', semestrielle: 'Semestrielle', annuelle: 'Annuelle' };
 const ACCESS_LABEL: Record<string, string> = { consultation: 'Consultation', telechargement: 'Téléchargement' };
-const FILE_HINT = `${EVIDENCE_FORMATS_LABEL} — 10 Mo maximum.`;
+const FILE_HINT = `${EVIDENCE_FORMATS_LABEL} : 10 Mo maximum.`;
 
 function fmtDate(d: string | null): string {
-  if (!d) return '—';
+  if (!d) return '-';
   const [y, m, day] = d.slice(0, 10).split('-');
   return `${day}/${m}/${y}`;
 }
@@ -85,7 +85,7 @@ export function EvidenceVault({ slug, canManage, evidences, controls, requiremen
   return (
     <>
       <div className="ds-stat-row">
-        <div className="ds-stat"><span className="ds-stat-value">{stats.upToDate === null ? '—' : `${stats.upToDate}%`}</span><span className="ds-stat-label">à jour</span></div>
+        <div className="ds-stat"><span className="ds-stat-value">{stats.upToDate === null ? '-' : `${stats.upToDate}%`}</span><span className="ds-stat-label">à jour</span></div>
         <div className="ds-stat"><span className={`ds-stat-value${stats.expired > 0 ? ' alert' : ''}`}>{stats.expired}</span><span className="ds-stat-label">expirée{stats.expired > 1 ? 's' : ''}</span></div>
         <div className="ds-stat"><span className="ds-stat-value">{stats.soon}</span><span className="ds-stat-label">expire{stats.soon > 1 ? 'nt' : ''} sous 30 jours</span></div>
       </div>
@@ -93,7 +93,7 @@ export function EvidenceVault({ slug, canManage, evidences, controls, requiremen
       <div className="ds-toolbar">
         <div className="ds-search">
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M16.5 16.5 20.5 20.5" /></svg>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher — EVI-031, titre, empreinte" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher : EVI-031, titre, empreinte" />
         </div>
         {historyCount > 0 ? (
           <label className="evi-history-toggle">
@@ -128,7 +128,7 @@ export function EvidenceVault({ slug, canManage, evidences, controls, requiremen
                 {shown.map((e) => (
                   <tr key={e.id} onClick={() => setOpenId(e.id)} className={e.supersededById ? 'row-superseded' : undefined}>
                     <td className="ds-id">{refCode('EVI', e.id)}</td>
-                    <td><div className="ds-primary">{e.title}<small>{TYPE_LABEL[e.type] ?? e.type} · {e.collectorName ?? '—'}</small></div></td>
+                    <td><div className="ds-primary">{e.title}<small>{TYPE_LABEL[e.type] ?? e.type} · {e.collectorName ?? '-'}</small></div></td>
                     <td>{e.supersededById ? <span className="fresh-tag fresh--permanente">Remplacée</span> : <FreshTag f={e.freshness} />}</td>
                     <td className="ds-mono">{fmtDate(e.collectedAt)}</td>
                     <td className="ds-mono" style={{ color: e.freshness === 'expiree' ? 'var(--danger)' : undefined }}>{fmtDate(e.validUntil)}</td>
@@ -190,7 +190,7 @@ function CreateDialog({ slug, controls, requirements, onClose }: { slug: string;
           <label className="field">Date de collecte<input type="date" name="collectedAt" value={collectedAt} max={today} onChange={(e) => changeCollected(e.target.value)} required /></label>
           <label className="field">Valide jusqu’au<input type="date" name="validUntil" value={validUntil} min={collectedAt || undefined} onChange={(e) => setValidUntil(e.target.value)} /></label>
           {controls.length > 0 ? (
-            <label className="field field--full">Contrôle couvert (mutualisation)<select name="controlId" defaultValue=""><option value="">— Aucun —</option>{controls.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>
+            <label className="field field--full">Contrôle couvert (mutualisation)<select name="controlId" defaultValue=""><option value="">Aucun</option>{controls.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>
           ) : (
             <div className="field--full"><NoControlHint slug={slug} canManage /></div>
           )}
@@ -219,13 +219,117 @@ function CreateDialog({ slug, controls, requirements, onClose }: { slug: string;
   );
 }
 
+function previewKind(fileName: string | null): 'pdf' | 'image' | 'text' | 'none' {
+  if (!fileName) return 'none';
+  const ext = fileName.trim().toLowerCase().split('.').pop() ?? '';
+  if (ext === 'pdf') return 'pdf';
+  if (['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext)) return 'image';
+  if (['json', 'csv', 'txt', 'log', 'md'].includes(ext)) return 'text';
+  return 'none';
+}
+
+function EvidencePreviewBox({ slug, ev, tall = false }: { slug: string; ev: EvidenceSummary; tall?: boolean }) {
+  const kind = previewKind(ev.fileName);
+  const [textContent, setTextContent] = useState<string | null>(null);
+  const [loadErr, setLoadErr] = useState<string | null>(null);
+  const inlineUrl = `/t/${slug}/preuves/${ev.id}?inline=1`;
+
+  useEffect(() => {
+    if (kind !== 'text') return;
+    let alive = true;
+    setTextContent(null);
+    setLoadErr(null);
+    fetch(inlineUrl, { credentials: 'same-origin' })
+      .then((r) => {
+        if (!r.ok) throw new Error('Aperçu indisponible');
+        return r.text();
+      })
+      .then((raw) => {
+        if (!alive) return;
+        if ((ev.fileName ?? '').toLowerCase().endsWith('.json')) {
+          try {
+            setTextContent(JSON.stringify(JSON.parse(raw), null, 2));
+            return;
+          } catch {
+            // garde le texte brut si JSON invalide
+          }
+        }
+        setTextContent(raw.slice(0, 60_000));
+      })
+      .catch(() => {
+        if (alive) setLoadErr('Aperçu indisponible pour ce fichier. Utilisez le bouton Télécharger.');
+      });
+    return () => { alive = false; };
+  }, [inlineUrl, kind, ev.fileName]);
+
+  if (kind === 'pdf') {
+    return (
+      <iframe
+        src={inlineUrl}
+        title={`Aperçu de ${ev.title}`}
+        style={{
+          width: '100%',
+          height: tall ? '70vh' : 380,
+          border: '1px solid var(--border)',
+          borderRadius: 10,
+          background: '#ffffff',
+        }}
+      />
+    );
+  }
+  if (kind === 'image') {
+    return (
+      <div style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 10, background: 'var(--surface-2)', textAlign: 'center' }}>
+        <img
+          src={inlineUrl}
+          alt={ev.title}
+          style={{ maxWidth: '100%', maxHeight: tall ? '68vh' : 360, objectFit: 'contain', borderRadius: 6 }}
+        />
+      </div>
+    );
+  }
+  if (kind === 'text') {
+    if (loadErr) return <p className="form-error">{loadErr}</p>;
+    if (textContent === null) return <p className="ds-muted">Chargement de l’aperçu…</p>;
+    return (
+      <pre
+        style={{
+          margin: 0,
+          padding: 12,
+          borderRadius: 10,
+          border: '1px solid var(--border)',
+          background: 'var(--surface-2)',
+          color: 'var(--text)',
+          fontFamily: 'var(--font-mono)',
+          fontSize: 11.5,
+          lineHeight: 1.55,
+          maxHeight: tall ? '68vh' : 320,
+          overflow: 'auto',
+          whiteSpace: 'pre-wrap',
+          wordBreak: 'break-word',
+        }}
+      >
+        {textContent}
+      </pre>
+    );
+  }
+  return (
+    <p className="ds-muted" style={{ margin: 0, fontSize: 12 }}>
+      Format ({ev.fileName ?? 'fichier'}) non affichable directement dans le navigateur. Utilisez le bouton Télécharger.
+    </p>
+  );
+}
+
 function DetailDrawer({ slug, ev, controls, requirements, canManage, onOpen, onClose }: { slug: string; ev: EvidenceSummary; controls: ControlLite[]; requirements: RequirementOption[]; canManage: boolean; onOpen: (id: string) => void; onClose: () => void }) {
   const router = useRouter();
   const [links, setLinks] = useState<EvidenceLinkRow[] | null>(null);
   const [access, setAccess] = useState<AccessLogRow[]>([]);
   const [history, setHistory] = useState<EvidenceHistoryRow[]>([]);
+  const [showPreview, setShowPreview] = useState(true);
+  const [fullscreenPreview, setFullscreenPreview] = useState(false);
   const [pending, start] = useTransition();
   const superseded = ev.supersededById !== null;
+  const canPreview = ev.hasContent && previewKind(ev.fileName) !== 'none';
 
   const apply = (data: { links: EvidenceLinkRow[]; access: AccessLogRow[]; history: EvidenceHistoryRow[] }) => {
     setLinks(data.links); setAccess(data.access); setHistory(data.history);
@@ -258,12 +362,31 @@ function DetailDrawer({ slug, ev, controls, requirements, canManage, onOpen, onC
     <Drawer header={header} labelId="evi-drawer-title" onClose={onClose}>
       <div className="drawer-section">
         <div className="ds-primary" style={{ fontSize: 14 }}>{ev.title}</div>
-        <p className="ds-mono" style={{ marginTop: 6, wordBreak: 'break-all' }} title={ev.sha256}>SHA-256 {ev.sha256}</p>
+        <p className="ds-mono" style={{ marginTop: 6, wordBreak: 'break-all', overflowWrap: 'anywhere', maxWidth: '100%' }} title={ev.sha256}>SHA-256 {ev.sha256}</p>
         <p className="ds-muted" style={{ marginTop: 4 }}>Collectée le {fmtDate(ev.collectedAt)} · valide jusqu’au {fmtDate(ev.validUntil)} · {RECURRENCE_LABEL[ev.recurrence] ?? ev.recurrence}</p>
-        {ev.hasContent ? <a className="btn btn-ghost btn-sm" style={{ marginTop: 6 }} href={`/t/${slug}/preuves/${ev.id}`}>Télécharger</a> : null}
+        {ev.hasContent ? (
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+            {canPreview ? (
+              <>
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowPreview((v) => !v)}>
+                  {showPreview ? 'Masquer l’aperçu' : 'Visualiser la preuve'}
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFullscreenPreview(true)}>
+                  Plein écran
+                </button>
+              </>
+            ) : null}
+            <a className="btn btn-ghost btn-sm" href={`/t/${slug}/preuves/${ev.id}`}>Télécharger</a>
+          </div>
+        ) : null}
+        {canPreview && showPreview ? (
+          <div style={{ marginTop: 12 }}>
+            <EvidencePreviewBox slug={slug} ev={ev} />
+          </div>
+        ) : null}
         {superseded ? (
           <p className="evi-superseded">
-            Version historique, remplacée le {ev.supersededAt ? new Date(ev.supersededAt).toLocaleDateString('fr-FR') : '—'}.{' '}
+            Version historique, remplacée le {ev.supersededAt ? new Date(ev.supersededAt).toLocaleDateString('fr-FR') : '-'}.{' '}
             <button type="button" className="link-btn" onClick={() => onOpen(ev.supersededById!)}>Ouvrir la version en vigueur ({refCode('EVI', ev.supersededById!)})</button>
           </p>
         ) : null}
@@ -317,10 +440,19 @@ function DetailDrawer({ slug, ev, controls, requirements, canManage, onOpen, onC
         <p className="drawer-section-label">Journal des accès</p>
         {access.length === 0 ? <p className="risk-mut-hint">Aucun accès enregistré.</p> : (
           <div className="access-log">
-            {access.map((a, i) => <div className="access-row" key={i}><span>{a.userName ?? 'Utilisateur'} — {ACCESS_LABEL[a.kind] ?? a.kind}</span><span className="ds-mono">{new Date(a.at).toLocaleString('fr-FR')}</span></div>)}
+            {access.map((a, i) => <div className="access-row" key={i}><span>{a.userName ?? 'Utilisateur'} · {ACCESS_LABEL[a.kind] ?? a.kind}</span><span className="ds-mono">{new Date(a.at).toLocaleString('fr-FR')}</span></div>)}
           </div>
         )}
       </div>
+      {fullscreenPreview ? (
+        <Dialog title={`${refCode('EVI', ev.id)} · ${ev.title}`} onClose={() => setFullscreenPreview(false)}>
+          <EvidencePreviewBox slug={slug} ev={ev} tall />
+          <div className="dialog-actions" style={{ marginTop: 12 }}>
+            <a className="btn btn-ghost btn-sm" href={`/t/${slug}/preuves/${ev.id}`}>Télécharger</a>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setFullscreenPreview(false)}>Fermer</button>
+          </div>
+        </Dialog>
+      ) : null}
     </Drawer>
   );
 }

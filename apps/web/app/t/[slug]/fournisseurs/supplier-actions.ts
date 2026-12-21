@@ -6,9 +6,11 @@ import {
   SUPPLIER_QUESTIONS,
   appError,
   assessSupplier,
+  resolveSupplierQuestions,
   supplierCorrectiveDefaults,
   supplierQuestion,
   supplierRequestError,
+  type SupplierAnswers,
 } from '@toron/core';
 import {
   addSupplierAttestation,
@@ -122,7 +124,9 @@ export async function getSupplierDetailAction(slug: string, supplierId: string):
 const AssessmentSchema = z.object({
   supplierId: z.uuid(),
   assessedOn: Day,
-  answers: z.object(Object.fromEntries(SUPPLIER_QUESTIONS.map((q) => [q.key, z.enum(SUPPLIER_ANSWERS)]))).strict(),
+  answers: z
+    .record(z.string().trim().min(1).max(60), z.enum(SUPPLIER_ANSWERS))
+    .refine((o) => Object.keys(o).length <= 150, 'Trop de réponses.'),
   notes: z.string().trim().max(4000).optional().nullable(),
   /** Réponse reçue par le portail que cette évaluation valide. */
   requestId: z.uuid().optional().nullable(),
@@ -146,15 +150,22 @@ export async function recordSupplierAssessmentAction(slug: string, input: unknow
     const res = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ref = await getSupplierRef(tx, d.supplierId);
       if (!ref) return null;
+      let activeQuestions = SUPPLIER_QUESTIONS;
       if (d.requestId) {
         const request = await getSupplierRequestRef(tx, d.requestId);
         if (!request || request.supplierId !== d.supplierId || request.status !== 'soumise') return 'demande_close' as const;
+        activeQuestions = resolveSupplierQuestions(request.customQuestions);
       }
-      const result = assessSupplier(d.answers, ref.tier);
+      const allowedKeys = new Set(activeQuestions.map((q) => q.key));
+      const cleanAnswers: SupplierAnswers = {};
+      for (const [k, v] of Object.entries(d.answers)) {
+        if (allowedKeys.has(k)) cleanAnswers[k] = v;
+      }
+      const result = assessSupplier(cleanAnswers, ref.tier, activeQuestions);
       if (!result.ok) return result;
       const id = await recordSupplierAssessment(tx, {
         tenantId: auth.tenantId, supplierId: d.supplierId, assessorUserId: auth.userId, assessedOn: d.assessedOn,
-        answers: d.answers, score: result.score, rating: result.rating, notes: d.notes || null,
+        answers: cleanAnswers, score: result.score, rating: result.rating, notes: d.notes || null,
       });
       await writeAuditEntry(tx, { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'supplier.assessment', objectType: 'supplier', objectId: d.supplierId, after: { assessmentId: id, score: result.score, rating: result.rating }, ip: auth.ip, userAgent: auth.userAgent });
       if (d.requestId) {
@@ -324,15 +335,26 @@ export async function removeSupplierAttestationAction(slug: string, attestationI
 export async function requestSupplierActionAction(slug: string, input: unknown): Promise<ActionResult<{ id: string }>> {
   const auth = await authorizeManager(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
-  const parsed = z.object({ supplierId: z.uuid(), questionKey: z.string().max(40) }).safeParse(input);
-  const question = parsed.success ? supplierQuestion(parsed.data.questionKey) : undefined;
-  if (!parsed.success || !question) return { ok: false, error: appError('SAISIE_INVALIDE', 'Demande invalide.') };
-  const { supplierId } = parsed.data;
+  const parsed = z.object({
+    supplierId: z.uuid(),
+    questionKey: z.string().trim().min(1).max(60),
+    requestId: z.uuid().optional().nullable(),
+  }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Demande invalide.') };
+  const { supplierId, questionKey, requestId } = parsed.data;
   try {
     const res = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ref = await getSupplierRef(tx, supplierId);
       if (!ref) return { kind: 'introuvable' as const };
-      const title = `${ref.name} : ${question.correctiveAction}`;
+      let question = supplierQuestion(questionKey);
+      if (!question && requestId) {
+        const req = await getSupplierRequestRef(tx, requestId);
+        if (req && req.supplierId === supplierId) {
+          question = supplierQuestion(questionKey, resolveSupplierQuestions(req.customQuestions));
+        }
+      }
+      if (!question) return { kind: 'invalide' as const };
+      const title = `${ref.name} : ${question.correctiveAction}`.slice(0, 200);
       const detail = await getSupplierDetail(tx, supplierId);
       if (detail?.actions.some((a) => a.title === title && a.status !== 'termine')) return { kind: 'doublon' as const };
       const { priority, dueDate } = supplierCorrectiveDefaults(question, ref.tier, todayParis());
@@ -341,6 +363,7 @@ export async function requestSupplierActionAction(slug: string, input: unknown):
       await notifyAssignment(tx, { tenantId: auth.tenantId, slug, actorUserId: auth.userId, subject: 'action', objectId: id, objectTitle: title, previousOwnerId: null, nextOwnerId: ref.ownerUserId ?? auth.userId });
       return { kind: 'ok' as const, id };
     });
+    if (res.kind === 'invalide') return { ok: false, error: appError('SAISIE_INVALIDE', 'Demande invalide.') };
     if (res.kind === 'introuvable') return { ok: false, error: appError('INTROUVABLE', 'Ce fournisseur n’existe plus : rechargez la page.') };
     if (res.kind === 'doublon') return { ok: false, error: appError('DEJA_DEMANDEE', 'Cette action est déjà ouverte dans le plan d’action.') };
     revalidatePath(`/t/${slug}/fournisseurs`);

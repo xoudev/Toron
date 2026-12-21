@@ -23,6 +23,7 @@ import {
   writeAuditEntry,
 } from '@toron/db';
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 
 import { appDb } from '@/lib/db';
 import { todayParis } from '@/lib/format';
@@ -128,50 +129,92 @@ export async function deleteDpiaAction(slug: string, id: string): Promise<RgpdOp
   return { ok: true };
 }
 
+const DSAR_REFERENCE_MAX = 60;
+const DSAR_REQUESTER_MAX = 180;
+const DSAR_RESPONSE_SUMMARY_MAX = 4000;
+
+const CreateDsarSchema = z.object({
+  reference: z
+    .string()
+    .trim()
+    .max(DSAR_REFERENCE_MAX, `La référence interne ne peut pas dépasser ${DSAR_REFERENCE_MAX} caractères.`)
+    .refine(
+      (v) => v.length === 0 || v.length >= 2,
+      'La référence interne doit contenir au moins 2 caractères (ou rester vide pour une génération automatique).',
+    ),
+  requesterLabel: z
+    .string()
+    .trim()
+    .min(2, 'Indiquez un libellé de demandeur (2 à 180 caractères).')
+    .max(DSAR_REQUESTER_MAX, 'Indiquez un libellé de demandeur (2 à 180 caractères).'),
+  rightType: z.enum(DSAR_RIGHT_TYPES).catch('acces'),
+  receivedAt: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Date de réception invalide (format AAAA-MM-JJ).'),
+  identityVerified: z.boolean(),
+  ownerUserId: z.string().trim().refine((v) => v === '' || z.uuid().safeParse(v).success, 'Responsable invalide.'),
+});
+
 export async function createDsarAction(slug: string, formData: FormData): Promise<RgpdOpsResult> {
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
-  const requesterLabel = String(formData.get('requesterLabel') ?? '').trim();
-  if (requesterLabel.length < 2 || requesterLabel.length > 180) {
-    return { ok: false, message: 'Indiquez un libellé de demandeur (2 à 180 caractères).' };
-  }
-  const rawRight = String(formData.get('rightType') ?? 'acces') as DsarRightType;
-  const rightType: DsarRightType = (DSAR_RIGHT_TYPES as readonly string[]).includes(rawRight) ? rawRight : 'acces';
-  const receivedAt = String(formData.get('receivedAt') ?? '').trim() || todayParis();
-  const dueAt = dsarDefaultDueDate(receivedAt);
-  const reference = String(formData.get('reference') ?? '').trim() || `DSAR-${receivedAt.replace(/-/g, '')}`;
-  const identityVerified = formData.get('identityVerified') === 'on';
-  const ownerUserId = String(formData.get('ownerUserId') ?? '').trim() || ctx.userId;
-
-  const id = await withTenant(appDb().db, ctx.tenantId, async (tx) => {
-    const createdId = await createDsarRequest(tx, {
-      tenantId: ctx.tenantId,
-      reference,
-      requesterLabel,
-      rightType,
-      receivedAt,
-      dueAt,
-      identityVerified,
-      ownerUserId,
-      createdBy: ctx.userId,
-    });
-    await writeAuditEntry(tx, {
-      tenantId: ctx.tenantId,
-      actorUserId: ctx.userId,
-      action: 'dsar.created',
-      objectType: 'dsar',
-      objectId: createdId,
-      after: { reference, rightType, dueAt },
-    });
-    return createdId;
+  const parsed = CreateDsarSchema.safeParse({
+    reference: String(formData.get('reference') ?? ''),
+    requesterLabel: String(formData.get('requesterLabel') ?? ''),
+    rightType: String(formData.get('rightType') ?? 'acces'),
+    receivedAt: String(formData.get('receivedAt') ?? ''),
+    identityVerified: formData.get('identityVerified') === 'on',
+    ownerUserId: String(formData.get('ownerUserId') ?? ''),
   });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? 'Saisie invalide : vérifiez les champs de la demande DSAR.',
+    };
+  }
 
-  void dispatchTenantWebhooks(ctx.tenantId, 'dsar.received', { id, reference, rightType, dueAt });
-  revalidatePath(`/t/${slug}/traitements`);
-  revalidatePath(`/t/${slug}/calendrier`);
-  return { ok: true, id };
+  const receivedAt = parsed.data.receivedAt || todayParis();
+  const dueAt = dsarDefaultDueDate(receivedAt);
+  const reference = parsed.data.reference || `DSAR-${receivedAt.replace(/-/g, '')}`;
+  const requesterLabel = parsed.data.requesterLabel;
+  const rightType: DsarRightType = parsed.data.rightType;
+  const identityVerified = parsed.data.identityVerified;
+  const ownerUserId = parsed.data.ownerUserId || ctx.userId;
+
+  try {
+    const id = await withTenant(appDb().db, ctx.tenantId, async (tx) => {
+      const createdId = await createDsarRequest(tx, {
+        tenantId: ctx.tenantId,
+        reference,
+        requesterLabel,
+        rightType,
+        receivedAt,
+        dueAt,
+        identityVerified,
+        ownerUserId,
+        createdBy: ctx.userId,
+      });
+      await writeAuditEntry(tx, {
+        tenantId: ctx.tenantId,
+        actorUserId: ctx.userId,
+        action: 'dsar.created',
+        objectType: 'dsar',
+        objectId: createdId,
+        after: { reference, rightType, dueAt },
+      });
+      return createdId;
+    });
+
+    void dispatchTenantWebhooks(ctx.tenantId, 'dsar.received', { id, reference, rightType, dueAt });
+    revalidatePath(`/t/${slug}/traitements`);
+    revalidatePath(`/t/${slug}/calendrier`);
+    return { ok: true, id };
+  } catch {
+    return { ok: false, message: 'L’enregistrement de la demande DSAR a échoué : vérifiez les champs saisis et réessayez.' };
+  }
 }
 
 export async function updateDsarAction(
@@ -185,29 +228,36 @@ export async function updateDsarAction(
   if (input.status && !(DSAR_STATUSES as readonly string[]).includes(input.status)) {
     return { ok: false, message: 'Statut DSAR invalide.' };
   }
+  if (input.responseSummary && input.responseSummary.length > DSAR_RESPONSE_SUMMARY_MAX) {
+    return { ok: false, message: `La synthèse de réponse ne peut pas dépasser ${DSAR_RESPONSE_SUMMARY_MAX} caractères.` };
+  }
   const closedAt = input.status === 'cloturee' || input.status === 'refusee' ? todayParis() : undefined;
   const extendedDueAt = input.extendTwoMonthsFrom ? addDaysIso(input.extendTwoMonthsFrom, 60) : undefined;
 
-  await withTenant(appDb().db, ctx.tenantId, async (tx) => {
-    await updateDsarRequest(tx, {
-      id: input.id,
-      status: input.status,
-      identityVerified: input.identityVerified,
-      extendedDueAt,
-      responseSummary: input.responseSummary,
-      closedAt,
+  try {
+    await withTenant(appDb().db, ctx.tenantId, async (tx) => {
+      await updateDsarRequest(tx, {
+        id: input.id,
+        status: input.status,
+        identityVerified: input.identityVerified,
+        extendedDueAt,
+        responseSummary: input.responseSummary,
+        closedAt,
+      });
+      await writeAuditEntry(tx, {
+        tenantId: ctx.tenantId,
+        actorUserId: ctx.userId,
+        action: 'dsar.updated',
+        objectType: 'dsar',
+        objectId: input.id,
+        after: { status: input.status, extendedDueAt },
+      });
     });
-    await writeAuditEntry(tx, {
-      tenantId: ctx.tenantId,
-      actorUserId: ctx.userId,
-      action: 'dsar.updated',
-      objectType: 'dsar',
-      objectId: input.id,
-      after: { status: input.status, extendedDueAt },
-    });
-  });
 
-  revalidatePath(`/t/${slug}/traitements`);
-  revalidatePath(`/t/${slug}/calendrier`);
-  return { ok: true };
+    revalidatePath(`/t/${slug}/traitements`);
+    revalidatePath(`/t/${slug}/calendrier`);
+    return { ok: true };
+  } catch {
+    return { ok: false, message: 'La mise à jour de la demande DSAR a échoué : réessayez.' };
+  }
 }

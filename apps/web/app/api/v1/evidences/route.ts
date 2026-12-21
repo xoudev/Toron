@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 
-import { EVIDENCE_MAX_BYTES, EVIDENCE_RECURRENCES, EVIDENCE_TYPES, type EvidenceRecurrence, type EvidenceType } from '@toron/core';
+import {
+  EVIDENCE_RECURRENCES,
+  EVIDENCE_TYPES,
+  evidenceFileError,
+  type EvidenceRecurrence,
+  type EvidenceType,
+} from '@toron/core';
 import { createEvidence, listEvidences, withTenant, writeAuditEntry } from '@toron/db';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -9,6 +15,7 @@ import { scanContent } from '@/lib/antivirus';
 import { authenticateApiRequest } from '@/lib/api-v1-auth';
 import { appDb } from '@/lib/db';
 import { todayParis } from '@/lib/format';
+import { extractClientIp } from '@/lib/rate-limit';
 import { dispatchTenantWebhooks } from '@/lib/webhooks';
 
 export const dynamic = 'force-dynamic';
@@ -26,7 +33,7 @@ export async function GET(req: Request) {
   const auth = await authenticateApiRequest(req, 'read:all');
   if (!auth.ok) return auth.response;
   const rows = await withTenant(appDb().db, auth.key.tenantId, (tx) => listEvidences(tx));
-  return NextResponse.json({ count: rows.length, items: rows });
+  return NextResponse.json({ count: rows.length, items: rows }, { headers: auth.headers });
 }
 
 export async function POST(req: Request) {
@@ -37,24 +44,62 @@ export async function POST(req: Request) {
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: 'Corps JSON invalide.' }, { status: 400 });
+    return NextResponse.json({ error: 'Corps JSON invalide.' }, { status: 400, headers: auth.headers });
   }
   const parsed = CreateEvidenceSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Données invalides.', issues: parsed.error.issues }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Données invalides.', issues: parsed.error.issues },
+      { status: 400, headers: auth.headers },
+    );
   }
   const d = parsed.data;
   const buffer = Buffer.from(d.contentBase64, 'base64');
-  if (buffer.length === 0 || buffer.length > EVIDENCE_MAX_BYTES) {
-    return NextResponse.json({ error: 'Taille de fichier invalide (max 10 Mo).' }, { status: 400 });
-  }
-
-  const scan = await scanContent(buffer);
-  if (scan.status === 'infecte') {
-    return NextResponse.json({ error: `Fichier rejeté par l’antivirus (${scan.signature}).` }, { status: 422 });
+  const fileErr = evidenceFileError({ name: d.fileName, size: buffer.length });
+  if (fileErr) {
+    return NextResponse.json(
+      { error: fileErr.message, code: fileErr.code },
+      { status: 400, headers: auth.headers },
+    );
   }
 
   const sha256 = createHash('sha256').update(buffer).digest('hex');
+  const ip = extractClientIp(req);
+  const userAgent = req.headers.get('user-agent')?.slice(0, 200) ?? undefined;
+
+  const scan = await scanContent(buffer);
+  if (scan.status === 'infecte') {
+    await withTenant(appDb().db, auth.key.tenantId, (tx) =>
+      writeAuditEntry(tx, {
+        tenantId: auth.key.tenantId,
+        actorUserId: auth.key.createdBy ?? undefined,
+        action: 'upload.malware_blocked',
+        objectType: 'upload',
+        after: {
+          apiKey: auth.key.keyName,
+          fileName: d.fileName.slice(0, 200),
+          sha256,
+          signature: scan.signature,
+        },
+        ip,
+        userAgent,
+      }),
+    );
+    return NextResponse.json(
+      { error: `Fichier rejeté par l’antivirus (${scan.signature}).`, code: 'FICHIER_INFECTE' },
+      { status: 422, headers: auth.headers },
+    );
+  }
+  if (scan.status !== 'sain' && scan.status !== 'desactive') {
+    return NextResponse.json(
+      {
+        error: 'L’analyse antivirus est indisponible : le fichier n’a pas été enregistré.',
+        code: 'ANTIVIRUS_INDISPONIBLE',
+      },
+      { status: 503, headers: auth.headers },
+    );
+  }
+
   const id = await withTenant(appDb().db, auth.key.tenantId, async (tx) => {
     const createdId = await createEvidence(tx, {
       tenantId: auth.key.tenantId,
@@ -74,11 +119,13 @@ export async function POST(req: Request) {
       action: 'api.evidence_uploaded',
       objectType: 'evidence',
       objectId: createdId,
-      after: { apiKey: auth.key.keyName, title: d.title, sha256 },
+      after: { apiKey: auth.key.keyName, title: d.title, sha256, antivirus: scan.status },
+      ip,
+      userAgent,
     });
     return createdId;
   });
 
   void dispatchTenantWebhooks(auth.key.tenantId, 'evidence.uploaded', { id, title: d.title, sha256 });
-  return NextResponse.json({ id, sha256 }, { status: 201 });
+  return NextResponse.json({ id, sha256 }, { status: 201, headers: auth.headers });
 }

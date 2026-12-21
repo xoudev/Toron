@@ -270,11 +270,11 @@ export function DsarBoard({
           <div className="ent-form-grid">
             <label className="field">
               Référence interne
-              <input name="reference" placeholder="Auto (ex. DSAR-2026-01)" />
+              <input name="reference" maxLength={60} placeholder="Auto (ex. DSAR-2026-01)" />
             </label>
             <label className="field">
               Demandeur (initiales ou réf. client) *
-              <input name="requesterLabel" required placeholder="Ex. Client #4821 : M. Dupont" />
+              <input name="requesterLabel" required minLength={2} maxLength={180} placeholder="Ex. Client #4821 : M. Dupont" />
             </label>
             <label className="field">
               Droit exercé

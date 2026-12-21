@@ -23,6 +23,7 @@ import {
   mapExternalStatusToActionStatus,
   normalizeWorkflowDefinition,
   parseAccessReviewCsv,
+  parseRfpQuestionsCsv,
   parseDockerComposeAssets,
   parseGenericCmdbJson,
   parseKubernetesYamlAssets,
@@ -167,10 +168,43 @@ describe('competitive-suite (Sovereign RAG, UAR, EU AI Act, Workflows, CMDB, Tic
     expect(validateLocalAiEndpoint('http://user:pass@127.0.0.1:11434').ok).toBe(false);
   });
 
-  it('parses UAR CSV and computes progress', () => {
+  it('parses UAR CSV with semicolon, comma, quoted values, and header skipping', () => {
     const accounts = parseAccessReviewCsv('Nom;Email;Role;Privilegie;DerniereConnexion\nAlice;alice@acme.fr;Admin AWS;oui;2026-12-01\nBob;bob@acme.fr;Lecteur;non;2026-11-15');
     expect(accounts).toHaveLength(2);
     expect(accounts[0]?.isPrivileged).toBe(true);
+
+    // Comma-separated with French header (utilisateur) and quoted commas/semicolons
+    const commaAccounts = parseAccessReviewCsv(
+      '\uFEFFutilisateur,email,role,privilegie,derniere_connexion\n"Dupont, Jean",jean@renault.com,"Admin, VSOC; PKI",oui,2026-12-20\n"Martin, Claire",claire@renault.com,Lecteur,non,2026-12-10',
+    );
+    expect(commaAccounts).toHaveLength(2);
+    expect(commaAccounts[0]).toEqual({
+      accountName: 'Dupont, Jean',
+      accountEmail: 'jean@renault.com',
+      privilegeLevel: 'Admin, VSOC; PKI',
+      isPrivileged: true,
+      lastLoginAt: '2026-12-20',
+    });
+    expect(commaAccounts[1]).toEqual({
+      accountName: 'Martin, Claire',
+      accountEmail: 'claire@renault.com',
+      privilegeLevel: 'Lecteur',
+      isPrivileged: false,
+      lastLoginAt: '2026-12-10',
+    });
+
+    // Header variations: compte, account, identifiant
+    for (const header of [
+      'compte;email;role;privilegie;derniere_connexion',
+      '"Account","Email","Role","Privileged","LastLogin"',
+      'identifiant,email,role,privilegie,derniere_connexion',
+    ]) {
+      const parsed = parseAccessReviewCsv(`${header}\nalice,alice@acme.fr,User,non,2026-12-01`);
+      expect(parsed).toHaveLength(1);
+      expect(parsed[0]?.accountName).toBe('alice');
+      expect(parsed[0]?.accountEmail).toBe('alice@acme.fr');
+    }
+
     const prog = computeUarProgress([
       { decision: 'maintenu', isPrivileged: false },
       { decision: 'revoquer', isPrivileged: true },
@@ -179,6 +213,35 @@ describe('competitive-suite (Sovereign RAG, UAR, EU AI Act, Workflows, CMDB, Tic
     expect(prog.decided).toBe(2);
     expect(prog.revokedOrReduced).toBe(1);
     expect(prog.privilegedPending).toBe(1);
+  });
+
+  it('parses RFP CSV skipping header rows (categorie, category, domaine, id) with semicolon and comma', () => {
+    const semi = parseRfpQuestionsCsv(
+      '\uFEFFCatégorie;Question\nChiffrement;Les données sont-elles chiffrées en transit ?\nAccès;Le MFA est-il obligatoire ?',
+    );
+    expect(semi).toEqual([
+      { section: 'Chiffrement', question: 'Les données sont-elles chiffrées en transit ?' },
+      { section: 'Accès', question: 'Le MFA est-il obligatoire ?' },
+    ]);
+
+    const comma = parseRfpQuestionsCsv(
+      'category,question\n"Chiffrement","En cas d\'incident, notifiez-vous sous 24h ?"\n"RGPD","Disposez-vous d\'un registre Art. 30 ?"',
+    );
+    expect(comma).toEqual([
+      { section: 'Chiffrement', question: "En cas d'incident, notifiez-vous sous 24h ?" },
+      { section: 'RGPD', question: "Disposez-vous d'un registre Art. 30 ?" },
+    ]);
+
+    const idHeader = parseRfpQuestionsCsv(
+      'id;domaine;question\nQ1;Sécurité;Réalisez-vous des pentests annuels ?',
+    );
+    expect(idHeader).toEqual([
+      { section: 'Sécurité', question: 'Réalisez-vous des pentests annuels ?' },
+    ]);
+
+    // Plain single-column text with commas inside a question must not split on comma
+    const plain = parseRfpQuestionsCsv("En cas d'incident, notifiez-vous sous 24h ?");
+    expect(plain).toEqual([{ section: null, question: "En cas d'incident, notifiez-vous sous 24h ?" }]);
   });
 
   it('classifies EU AI Act risk levels and lists obligations', () => {

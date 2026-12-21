@@ -711,20 +711,117 @@ export interface ParsedUarAccount {
   lastLoginAt: string | null;
 }
 
+function detectCsvSeparator(line: string, allowCommaFallback = true): '\t' | ';' | ',' | null {
+  let inQuotes = false;
+  let tabs = 0;
+  let semis = 0;
+  let commas = 0;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i]!;
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+      continue;
+    }
+    if (inQuotes) continue;
+    if (ch === '\t') tabs += 1;
+    else if (ch === ';') semis += 1;
+    else if (ch === ',') commas += 1;
+  }
+  if (tabs > 0) return '\t';
+  if (semis > 0 && semis >= commas) return ';';
+  if (commas > 0) return ',';
+  return allowCommaFallback ? ',' : null;
+}
+
+function splitCsvLine(line: string, sep: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i]!;
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+      continue;
+    }
+    if (!inQuotes && ch === sep) {
+      out.push(cur.trim());
+      cur = '';
+      continue;
+    }
+    cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+const UAR_HEADER_FIRST_COL_RE = /^(compte|utilisateur|nom|name|user|account|email|identifiant)([\s_-]|$)/i;
+
 export function parseAccessReviewCsv(raw: string): ParsedUarAccount[] {
-  const lines = raw.replace(/\r\n/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean);
+  const cleaned = raw.replace(/^\uFEFF/, '');
+  const lines = cleaned.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean);
+  if (lines.length === 0) return [];
+
   const out: ParsedUarAccount[] = [];
-  for (let i = 0; i < lines.length; i += 1) {
+  let startIndex = 0;
+  let nameIdx = 0;
+  let emailIdx = 1;
+  let roleIdx = 2;
+  let privIdx = 3;
+  let lastLoginIdx = 4;
+
+  // Detect and map optional header row on line 0
+  const firstLine = lines[0]!;
+  const firstSep = detectCsvSeparator(firstLine, true) ?? ',';
+  const firstCols = splitCsvLine(firstLine, firstSep);
+  const firstNormCols = firstCols.map((c) => normalizeAsciiLower(c).trim());
+  const firstCol0 = firstNormCols[0] ?? '';
+  const hasRealEmailInFirstRow = firstCols.some((c) => c.includes('@'));
+
+  if (!hasRealEmailInFirstRow && UAR_HEADER_FIRST_COL_RE.test(firstCol0)) {
+    startIndex = 1;
+    const foundEmail = firstNormCols.findIndex((c) => /^(e-?mail|mail|courriel|adresse)/.test(c) || /(^|[\s_-])e-?mail($|[\s_-])/.test(c));
+    const foundPriv = firstNormCols.findIndex((c) => /(privileg|sensible|critique|elevated|^is_?admin$)/.test(c));
+    const foundLastLogin = firstNormCols.findIndex((c) => /(derniere|last|connexion|last_?login|activite|date)/.test(c));
+    const foundRole = firstNormCols.findIndex((c, idx) => idx !== foundPriv && /(role|profil|habilitation|droit|niveau|groupe|fonction|titre)/.test(c));
+    const foundName = firstNormCols.findIndex(
+      (c, idx) =>
+        idx !== foundEmail &&
+        idx !== foundLastLogin &&
+        idx !== foundPriv &&
+        idx !== foundRole &&
+        /^(compte|utilisateur|nom|name|user|account|identifiant|login|membre|member|collaborateur)/.test(c),
+    );
+
+    if (foundEmail !== -1 || foundRole !== -1 || foundPriv !== -1 || foundLastLogin !== -1) {
+      nameIdx = foundName !== -1 ? foundName : 0;
+      emailIdx = foundEmail;
+      roleIdx = foundRole;
+      privIdx = foundPriv;
+      lastLoginIdx = foundLastLogin;
+    }
+  }
+
+  for (let i = startIndex; i < lines.length; i += 1) {
     const line = lines[i]!;
-    if (i === 0 && /^(nom|name|user|compte|email)/i.test(line)) continue;
-    const sep = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
-    const cols = line.split(sep).map((c) => c.replace(/^"|"$/g, '').trim());
-    const name = cols[0] ?? '';
+    const sep = detectCsvSeparator(line, true) ?? firstSep;
+    const cols = splitCsvLine(line, sep);
+    const name = cols[nameIdx] ?? '';
     if (!name) continue;
-    const email = cols[1] && cols[1].includes('@') ? cols[1] : null;
-    const role = cols[2] || 'Utilisateur';
-    const privFlag = /^(oui|yes|true|1|admin|root|owner|privileg)/i.test(cols[3] ?? '') || /(admin|root|owner|rssi|super|privileg|prod)/i.test(role);
-    const lastLogin = cols[4] || null;
+    const rawEmail = emailIdx >= 0 ? (cols[emailIdx] ?? '') : '';
+    const email = rawEmail && rawEmail.includes('@') ? rawEmail : null;
+    const role = (roleIdx >= 0 ? cols[roleIdx] : '') || 'Utilisateur';
+    const rawPriv = privIdx >= 0 ? (cols[privIdx] ?? '') : '';
+    const privFlag = /^(oui|yes|true|1|admin|root|owner|privileg)/i.test(rawPriv) || /(admin|root|owner|rssi|super|privileg|prod)/i.test(role);
+    const lastLogin = (lastLoginIdx >= 0 ? cols[lastLoginIdx] : '') || null;
     out.push({
       accountName: name.slice(0, 160),
       accountEmail: email ? email.slice(0, 254) : null,
@@ -734,6 +831,68 @@ export function parseAccessReviewCsv(raw: string): ParsedUarAccount[] {
     });
   }
   return out.slice(0, 500);
+}
+
+const RFP_HEADER_COL0_RE = /^(categorie|category|section|domaine|domain|theme|rubrique|chapitre|sujet|topic|id|ref|reference|code|n|no|num|numero|#)$/i;
+const RFP_HEADER_QUESTION_RE = /^(question|questions|intitule|libelle|exigence|item|critere|description|prompt)$/i;
+
+export function parseRfpQuestionsCsv(raw: string): { section: string | null; question: string }[] {
+  const cleaned = raw.replace(/^\uFEFF/, '');
+  const lines = cleaned.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean);
+  if (lines.length === 0) return [];
+
+  const out: { section: string | null; question: string }[] = [];
+  const firstLine = lines[0]!;
+  const firstSep = detectCsvSeparator(firstLine, false);
+  const firstParts = firstSep ? splitCsvLine(firstLine, firstSep) : [firstLine.replace(/^"|"$/g, '').trim()];
+  const firstNorm = firstParts.map((p) => normalizeAsciiLower(p).trim());
+
+  let startIndex = 0;
+  let commaDelimitedCsv = false;
+  let sectionCol = 0;
+  let questionCol = 1;
+
+  const isMultiColHeader =
+    firstParts.length >= 2 &&
+    (RFP_HEADER_COL0_RE.test(firstNorm[0] ?? '') || RFP_HEADER_QUESTION_RE.test(firstNorm[1] ?? '') || RFP_HEADER_QUESTION_RE.test(firstNorm[2] ?? ''));
+  const isSingleColHeader = firstParts.length === 1 && RFP_HEADER_QUESTION_RE.test(firstNorm[0] ?? '');
+
+  if (isMultiColHeader || isSingleColHeader) {
+    startIndex = 1;
+    if (firstSep === ',') commaDelimitedCsv = true;
+    if (isMultiColHeader) {
+      const qIdx = firstNorm.findIndex((c) => RFP_HEADER_QUESTION_RE.test(c));
+      const sIdx = firstNorm.findIndex((c, idx) => idx !== qIdx && /^(categorie|category|section|domaine|domain|theme|rubrique|chapitre|sujet|topic)$/i.test(c));
+      if (qIdx !== -1) {
+        questionCol = qIdx;
+        sectionCol = sIdx !== -1 ? sIdx : qIdx > 0 ? 0 : -1;
+      }
+    }
+  } else if (!lines.some((l) => l.includes('\t') || l.includes(';'))) {
+    // Detect headerless comma-delimited CSV when lines are quoted two-column rows like "Section","Question"
+    const quotedCommaRows = lines.filter((l) => /^"[^"]*",\s*"[^"]+"/.test(l)).length;
+    if (quotedCommaRows > 0 && quotedCommaRows >= Math.ceil(lines.length / 2)) {
+      commaDelimitedCsv = true;
+    }
+  }
+
+  for (let i = startIndex; i < lines.length; i += 1) {
+    const line = lines[i]!;
+    const lineSep = detectCsvSeparator(line, false);
+    const sep = lineSep === '\t' || lineSep === ';' ? lineSep : commaDelimitedCsv ? ',' : null;
+    if (sep) {
+      const parts = splitCsvLine(line, sep);
+      const q = (parts[questionCol] ?? '').trim();
+      const s = sectionCol >= 0 ? (parts[sectionCol] ?? '').trim() : '';
+      if (parts.length >= 2 && q) {
+        out.push({ section: s || null, question: q });
+        continue;
+      }
+    }
+    const clean = line.replace(/^\d+[.)]\s*/, '').replace(/^"|"$/g, '').trim();
+    if (clean.length >= 4) out.push({ section: null, question: clean });
+  }
+  return out.slice(0, 300);
 }
 
 export function computeUarProgress(items: readonly { decision: UarDecision; isPrivileged: boolean }[]): {

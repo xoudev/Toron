@@ -66,6 +66,35 @@ export type SupplierAssessmentResult =
 
 const ANSWER_VALUE: Record<Exclude<SupplierAnswer, 'na'>, number> = { oui: 1, partiel: 0.5, non: 0 };
 
+export interface CustomSupplierQuestionLike {
+  id: string;
+  section: string;
+  label: string;
+  help?: string;
+}
+
+/** Convertit des questions personnalisées / modèle intégré en questions évaluables. */
+export function customQuestionsToSupplierQuestions(
+  customQuestions: readonly CustomSupplierQuestionLike[],
+): SupplierQuestion[] {
+  return customQuestions.map((q) => ({
+    key: q.id,
+    theme: q.section,
+    label: q.label,
+    weight: 1,
+    correctiveAction: q.label.length > 140 ? `${q.label.slice(0, 137)}...` : q.label,
+  }));
+}
+
+/** Retourne la grille active : questions personnalisées si non vides, sinon la grille standard Toron. */
+export function resolveSupplierQuestions(
+  customQuestions?: readonly CustomSupplierQuestionLike[] | null,
+): readonly SupplierQuestion[] {
+  return customQuestions && customQuestions.length > 0
+    ? customQuestionsToSupplierQuestions(customQuestions)
+    : SUPPLIER_QUESTIONS;
+}
+
 /**
  * Note sur 100 pondérée par question (« sans objet » exclu du calcul).
  * Appréciation : insuffisante dès qu'un point bloquant manque chez un
@@ -73,13 +102,18 @@ const ANSWER_VALUE: Record<Exclude<SupplierAnswer, 'na'>, number> = { oui: 1, pa
  * `gaps` liste, dans l'ordre du questionnaire, les réponses « non » puis
  * « partiel » : ce sont les actions correctives à proposer.
  */
-export function assessSupplier(answers: SupplierAnswers, tier: SupplierTier): SupplierAssessmentResult {
-  const missing = SUPPLIER_QUESTIONS.filter((q) => !SUPPLIER_ANSWERS.includes(answers[q.key] as SupplierAnswer)).map((q) => q.key);
+export function assessSupplier(
+  answers: SupplierAnswers,
+  tier: SupplierTier,
+  questions: readonly SupplierQuestion[] = SUPPLIER_QUESTIONS,
+): SupplierAssessmentResult {
+  const activeQuestions = questions.length > 0 ? questions : SUPPLIER_QUESTIONS;
+  const missing = activeQuestions.filter((q) => !SUPPLIER_ANSWERS.includes(answers[q.key] as SupplierAnswer)).map((q) => q.key);
   if (missing.length > 0) return { ok: false, reason: 'incomplet', missing };
 
   let earned = 0;
   let possible = 0;
-  for (const q of SUPPLIER_QUESTIONS) {
+  for (const q of activeQuestions) {
     const a = answers[q.key] as SupplierAnswer;
     if (a === 'na') continue;
     possible += q.weight;
@@ -89,20 +123,20 @@ export function assessSupplier(answers: SupplierAnswers, tier: SupplierTier): Su
 
   const score = Math.round((earned / possible) * 100);
   const blocking = tier === 't1'
-    ? SUPPLIER_QUESTIONS.filter((q) => q.blockingForCritical && answers[q.key] === 'non').map((q) => q.key)
+    ? activeQuestions.filter((q) => q.blockingForCritical && answers[q.key] === 'non').map((q) => q.key)
     : [];
   const rating: SupplierRating = blocking.length > 0
     ? 'insuffisant'
     : score >= SATISFACTORY_SCORE ? 'satisfaisant' : score >= ACCEPTABLE_SCORE ? 'sous_reserve' : 'insuffisant';
   const gaps = [
-    ...SUPPLIER_QUESTIONS.filter((q) => answers[q.key] === 'non'),
-    ...SUPPLIER_QUESTIONS.filter((q) => answers[q.key] === 'partiel'),
+    ...activeQuestions.filter((q) => answers[q.key] === 'non'),
+    ...activeQuestions.filter((q) => answers[q.key] === 'partiel'),
   ].map((q) => q.key);
   return { ok: true, score, rating, blocking, gaps };
 }
 
-export function supplierQuestion(key: string): SupplierQuestion | undefined {
-  return SUPPLIER_QUESTIONS.find((q) => q.key === key);
+export function supplierQuestion(key: string, questions: readonly SupplierQuestion[] = SUPPLIER_QUESTIONS): SupplierQuestion | undefined {
+  return questions.find((q) => q.key === key);
 }
 
 /**

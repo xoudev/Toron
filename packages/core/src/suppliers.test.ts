@@ -4,6 +4,7 @@ import {
   SUPPLIER_QUESTIONS,
   assessSupplier,
   attestationFreshness,
+  resolveSupplierQuestions,
   supplierCorrectiveDefaults,
   supplierQuestion,
   nextAssessmentDue,
@@ -52,6 +53,38 @@ describe('évaluation fournisseur', () => {
       expect(q.weight).toBeGreaterThanOrEqual(1);
       expect(q.weight).toBeLessThanOrEqual(3);
     }
+  });
+
+  it('évalue dynamiquement une grille personnalisée ou modèle intégré (ex. ISO 27001 12 questions)', () => {
+    const isoCustom = Array.from({ length: 12 }, (_, idx) => ({
+      id: `iso_${String(idx + 1).padStart(2, '0')}`,
+      section: idx < 6 ? 'Gouvernance (A.5)' : 'Technique (A.8)',
+      label: `Question ISO 27001 numéro ${idx + 1}`,
+    }));
+    const active = resolveSupplierQuestions(isoCustom);
+    expect(active).toHaveLength(12);
+    expect(resolveSupplierQuestions([])).toBe(SUPPLIER_QUESTIONS);
+    expect(resolveSupplierQuestions(null)).toBe(SUPPLIER_QUESTIONS);
+
+    const isoAnswers: SupplierAnswers = Object.fromEntries(
+      isoCustom.map((q, idx) => [q.id, idx === 0 ? 'non' : idx === 1 ? 'partiel' : idx === 11 ? 'na' : 'oui']),
+    );
+    // 11 applicables (iso_12 = na), 9 oui + 1 partiel (0.5) + 1 non (0) = 9.5 / 11 = 86%
+    expect(assessSupplier(isoAnswers, 't1', active)).toEqual({
+      ok: true,
+      score: 86,
+      rating: 'satisfaisant',
+      blocking: [],
+      gaps: ['iso_01', 'iso_02'],
+    });
+
+    const incomplete = { ...isoAnswers };
+    delete incomplete.iso_05;
+    expect(assessSupplier(incomplete, 't1', active)).toEqual({
+      ok: false,
+      reason: 'incomplet',
+      missing: ['iso_05'],
+    });
   });
 });
 

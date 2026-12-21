@@ -5,6 +5,7 @@ import {
   canManageControls,
   canReadDocument,
   matchQuestionToSources,
+  parseRfpQuestionsCsv,
   supplierRequestError,
   type MatchCandidate,
 } from '@toron/core';
@@ -86,23 +87,7 @@ const STARTER_KB = [
 ];
 
 function parseQuestionsText(raw: string): { section: string | null; question: string }[] {
-  const lines = raw.replace(/\r\n/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean);
-  const out: { section: string | null; question: string }[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    if (i === 0 && /^(section|domaine|category|question|id)[;,\t]/i.test(line)) continue;
-    const sep = line.includes('\t') ? '\t' : line.includes(';') ? ';' : null;
-    if (sep) {
-      const parts = line.split(sep).map((p) => p.replace(/^"|"$/g, '').trim());
-      if (parts.length >= 2 && parts[1]) {
-        out.push({ section: parts[0] || null, question: parts[1] });
-        continue;
-      }
-    }
-    const clean = line.replace(/^\d+[.)]\s*/, '').replace(/^"|"$/g, '').trim();
-    if (clean.length >= 4) out.push({ section: null, question: clean });
-  }
-  return out.slice(0, 300);
+  return parseRfpQuestionsCsv(raw);
 }
 
 export async function createKnowledgeQaAction(

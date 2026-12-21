@@ -13,11 +13,13 @@ import {
   assessSupplier,
   attestationFreshness,
   nextAssessmentDue,
+  resolveSupplierQuestions,
   supplierAssessmentState,
   supplierQuestion,
   supplierRequestState,
   type SupplierAnswer,
   type SupplierAnswers,
+  type SupplierQuestion,
   type SupplierRating,
 } from '@toron/core';
 import type { QuestionnaireTemplateRow, SupplierDetail, SupplierRequestRow, SupplierSummary, TenantMember } from '@toron/db';
@@ -260,7 +262,7 @@ function QuickVendorQuestionnaireDialog({
           <label className="field">
             Modèle de questionnaire
             <select value={templateChoice} onChange={(e) => setTemplateChoice(e.target.value)}>
-              <option value="standard">Grille standard Toron (8 critères essentiels)</option>
+              <option value="standard">Grille standard Toron ({SUPPLIER_QUESTIONS.length} critères essentiels)</option>
               <optgroup label="Modèles intégrés prêts à l’emploi">
                 {BUILTIN_QUESTIONNAIRE_TEMPLATES.map((t) => (
                   <option key={t.key} value={`builtin:${t.key}`}>{t.title} ({t.questions.length} q.)</option>
@@ -438,7 +440,9 @@ function EvaluationTab({ slug, supplier, detail, canManage, today, onChanged, on
     );
   }
 
-  const result = assessSupplier(last.answers, supplier.tier);
+  const linkedRequest = detail.requests.find((r) => r.assessmentId === last.id) ?? null;
+  const lastQuestions = resolveSupplierQuestions(linkedRequest?.customQuestions);
+  const result = assessSupplier(last.answers, supplier.tier, lastQuestions);
   const gaps = result.ok ? result.gaps : [];
   const blocking = result.ok ? result.blocking : [];
   const due = nextAssessmentDue(supplier.tier, last.assessedOn);
@@ -462,9 +466,26 @@ function EvaluationTab({ slug, supplier, detail, canManage, today, onChanged, on
         <p className="ds-muted" style={{ marginBottom: 16 }}>Aucun écart sur la dernière évaluation.</p>
       ) : (
         <ul className="sup-list">
-          {gaps.map((key) => (
-            <GapRow key={key} slug={slug} supplierId={supplier.id} supplierName={supplier.name} questionKey={key} answer={last.answers[key]!} blocking={blocking.includes(key)} detail={detail} canManage={canManage} onChanged={onChanged} onShowActions={onShowActions} />
-          ))}
+          {gaps.map((key) => {
+            const question = supplierQuestion(key, lastQuestions);
+            if (!question) return null;
+            return (
+              <GapRow
+                key={key}
+                slug={slug}
+                supplierId={supplier.id}
+                supplierName={supplier.name}
+                question={question}
+                requestId={linkedRequest?.id ?? null}
+                answer={last.answers[key]!}
+                blocking={blocking.includes(key)}
+                detail={detail}
+                canManage={canManage}
+                onChanged={onChanged}
+                onShowActions={onShowActions}
+              />
+            );
+          })}
         </ul>
       )}
 
@@ -484,17 +505,16 @@ function EvaluationTab({ slug, supplier, detail, canManage, today, onChanged, on
   );
 }
 
-function GapRow({ slug, supplierId, supplierName, questionKey, answer, blocking, detail, canManage, onChanged, onShowActions }: { slug: string; supplierId: string; supplierName: string; questionKey: string; answer: SupplierAnswer; blocking: boolean; detail: SupplierDetail; canManage: boolean; onChanged: () => Promise<void>; onShowActions: () => void }) {
-  const q = supplierQuestion(questionKey)!;
+function GapRow({ slug, supplierId, supplierName, question, requestId, answer, blocking, detail, canManage, onChanged, onShowActions }: { slug: string; supplierId: string; supplierName: string; question: SupplierQuestion; requestId: string | null; answer: SupplierAnswer; blocking: boolean; detail: SupplierDetail; canManage: boolean; onChanged: () => Promise<void>; onShowActions: () => void }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const title = `${supplierName} : ${q.correctiveAction}`;
+  const title = `${supplierName} : ${question.correctiveAction}`.slice(0, 200);
   const open = detail.actions.find((a) => a.title === title && a.status !== 'termine');
 
   function request() {
     setError(null);
     start(async () => {
-      const r = await requestSupplierActionAction(slug, { supplierId, questionKey });
+      const r = await requestSupplierActionAction(slug, { supplierId, questionKey: question.key, requestId });
       if (r.ok) await onChanged();
       else setError(r.error.message);
     });
@@ -503,8 +523,8 @@ function GapRow({ slug, supplierId, supplierName, questionKey, answer, blocking,
   return (
     <li>
       <span className="grow">
-        {q.label}
-        <small>{q.theme} · {SUPPLIER_ANSWER_LABEL[answer]}{blocking ? <> · <span className="sup-blocking">Point bloquant</span></> : null}</small>
+        {question.label}
+        <small>{question.theme} · {SUPPLIER_ANSWER_LABEL[answer]}{blocking ? <> · <span className="sup-blocking">Point bloquant</span></> : null}</small>
         {error ? <small className="form-error" role="alert">{error}</small> : null}
       </span>
       {open ? (
@@ -517,11 +537,22 @@ function GapRow({ slug, supplierId, supplierName, questionKey, answer, blocking,
 }
 
 function AssessmentForm({ slug, supplier, previous, today, review, onCancel, onSaved }: { slug: string; supplier: SupplierSummary; previous: SupplierAnswers | null; today: string; review?: SupplierRequestRow; onCancel: () => void; onSaved: () => Promise<void> }) {
-  const [answers, setAnswers] = useState<SupplierAnswers>(() => ({ ...(previous ?? {}) }));
+  const activeQuestions = resolveSupplierQuestions(review?.customQuestions);
+  const [answers, setAnswers] = useState<SupplierAnswers>(() => {
+    if (!previous) return {};
+    const allowed = new Set(activeQuestions.map((q) => q.key));
+    const init: SupplierAnswers = {};
+    for (const [k, v] of Object.entries(previous)) {
+      if (allowed.has(k) && (SUPPLIER_ANSWERS as readonly string[]).includes(v)) {
+        init[k] = v;
+      }
+    }
+    return init;
+  });
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const preview = assessSupplier(answers, supplier.tier);
-  const answered = SUPPLIER_QUESTIONS.filter((q) => answers[q.key]).length;
+  const preview = assessSupplier(answers, supplier.tier, activeQuestions);
+  const answered = activeQuestions.filter((q) => answers[q.key]).length;
 
   function submit(fd: FormData) {
     setError(null);
@@ -542,14 +573,15 @@ function AssessmentForm({ slug, supplier, previous, today, review, onCancel, onS
     <form onSubmit={keepValues(submit)}>
       {review ? (
         <p className="sup-hint">
-          Réponses transmises par {review.contactName} le {review.submittedAt ? fmtDay(review.submittedAt) : '-'}. Vérifiez-les au regard
+          Réponses transmises par {review.contactName} le {review.submittedAt ? fmtDay(review.submittedAt) : '-'}
+          {review.templateTitle ? ` (${review.templateTitle})` : ''}. Vérifiez-les au regard
           des commentaires et des pièces dont vous disposez, corrigez celles que vous ne retenez pas, puis validez : l’évaluation
           est alors enregistrée à votre nom.
         </p>
       ) : previous ? <p className="sup-hint">Les réponses de la dernière évaluation sont reprises : modifiez celles qui ont changé.</p> : null}
       <label className="field">Date de l’évaluation<input type="date" name="assessedOn" defaultValue={today} max={today} required /></label>
-      {SUPPLIER_QUESTIONS.map((q, i) => {
-        const head = i === 0 || SUPPLIER_QUESTIONS[i - 1]!.theme !== q.theme ? <p className="sup-theme">{q.theme}</p> : null;
+      {activeQuestions.map((q, i) => {
+        const head = i === 0 || activeQuestions[i - 1]!.theme !== q.theme ? <p className="sup-theme">{q.theme}</p> : null;
         return (
           <div key={q.key}>
             {head}
@@ -568,10 +600,10 @@ function AssessmentForm({ slug, supplier, previous, today, review, onCancel, onS
           </div>
         );
       })}
-      <label className="field" style={{ marginTop: 14 }}>Commentaire (sources consultées, réserves)<textarea name="notes" rows={3} maxLength={4000} defaultValue={review ? `Réponses du fournisseur reçues par le portail le ${review.submittedAt ? fmtDay(review.submittedAt) : '-'} (${review.contactName}).` : undefined} /></label>
+      <label className="field" style={{ marginTop: 14 }}>Commentaire (sources consultées, réserves)<textarea name="notes" rows={3} maxLength={4000} defaultValue={review ? `Réponses du fournisseur reçues par le portail le ${review.submittedAt ? fmtDay(review.submittedAt) : '-'} (${review.contactName}${review.templateTitle ? ` · ${review.templateTitle}` : ''}).` : undefined} /></label>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       <div className="sup-preview" aria-live="polite">
-        {preview.ok ? <RatingChip rating={preview.rating} score={preview.score} /> : <span>{answered}/{SUPPLIER_QUESTIONS.length} réponses</span>}
+        {preview.ok ? <RatingChip rating={preview.rating} score={preview.score} /> : <span>{answered}/{activeQuestions.length} réponses</span>}
         <span className="spacer" />
         <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>Annuler</button>
         <button type="submit" className="btn btn-primary btn-sm" disabled={pending || !preview.ok}>{pending ? 'Enregistrement…' : review ? 'Valider la réponse' : 'Enregistrer l’évaluation'}</button>
@@ -602,13 +634,15 @@ function RequestsPanel({ slug, supplier, requests, canManage, today, explain, on
         <p className="ds-muted sup-request-cta">Envoyez au contact du fournisseur un lien personnel : il répond lui-même au questionnaire, sans compte, puis vous validez sa réponse.</p>
       ) : null}
       {received.map((r) => {
-        const answered = Object.keys(r.answers).length;
-        const comments = Object.keys(r.comments).length;
+        const activeQuestions = resolveSupplierQuestions(r.customQuestions);
+        const activeKeys = new Set(activeQuestions.map((q) => q.key));
+        const answered = Object.keys(r.answers).filter((k) => activeKeys.has(k)).length;
+        const comments = Object.keys(r.comments).filter((k) => activeKeys.has(k)).length;
         return (
           <div key={r.id} className="sup-response" role="status">
             <span className="grow">
-              <b>Réponse reçue le {r.submittedAt ? fmtDay(r.submittedAt) : '-'}</b>
-              <small>{r.contactName} · {answered}/{SUPPLIER_QUESTIONS.length} réponses{comments ? ` · ${comments} commentaire${comments > 1 ? 's' : ''}` : ''}</small>
+              <b>Réponse reçue le {r.submittedAt ? fmtDay(r.submittedAt) : '-'}{r.templateTitle ? ` · ${r.templateTitle}` : ''}</b>
+              <small>{r.contactName} · {answered}/{activeQuestions.length} réponses{comments ? ` · ${comments} commentaire${comments > 1 ? 's' : ''}` : ''}</small>
             </span>
             {canManage ? <button type="button" className="btn btn-primary btn-sm" onClick={() => onReview(r)}>Examiner la réponse</button> : <span className="ds-muted">À examiner par un responsable</span>}
           </div>

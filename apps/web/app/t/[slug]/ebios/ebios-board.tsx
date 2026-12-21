@@ -167,6 +167,34 @@ export function EbiosBoard({
     });
   }
 
+  function saveScenarioGravity(target: EbiosScenarioRow, nextGravity: number | null) {
+    if (!detail) return;
+    setDetail((prev) =>
+      prev
+        ? {
+            ...prev,
+            scenarios: prev.scenarios.map((s) =>
+              s.id === target.id ? { ...s, gravity: nextGravity } : s,
+            ),
+          }
+        : prev,
+    );
+    setError(null);
+    start(async () => {
+      const res = await updateScenarioAction(slug, {
+        scenarioId: target.id,
+        riskSource: target.riskSource,
+        targetObjective: target.targetObjective,
+        gravity: nextGravity,
+        notes: target.notes ?? null,
+      });
+      if (!res.ok) {
+        setError(res.error.message);
+        reload();
+      }
+    });
+  }
+
   function promoteToOperational(riskSource: string, targetObjective: string, gravity?: number) {
     if (!detail) return;
     setError(null);
@@ -325,6 +353,7 @@ export function EbiosBoard({
                     gravityLabels={gravityLabels}
                     canManage={canManage}
                     onRun={run}
+                    onGravityChange={(g) => saveScenarioGravity(scenario, g)}
                     pending={pending}
                   />
                 ) : (
@@ -344,6 +373,7 @@ export function EbiosBoard({
               canManage={canManage}
               pending={pending}
               onRun={run}
+              onGravityChange={saveScenarioGravity}
               onJumpToScenario={(id) => {
                 setSelScenario(id);
                 run(() => setWorkshopAction(slug, { studyId: detail.id, workshop: 4 }));
@@ -924,6 +954,7 @@ function KillChain({
   gravityLabels,
   canManage,
   onRun,
+  onGravityChange,
   pending,
 }: {
   slug: string;
@@ -932,9 +963,13 @@ function KillChain({
   gravityLabels: string[];
   canManage: boolean;
   onRun: (fn: () => Promise<{ ok: boolean; error?: { message: string } }>) => void;
+  onGravityChange: (gravity: number | null) => void;
   pending: boolean;
 }) {
   const [gravity, setGravity] = useState<number | null>(scenario.gravity ?? null);
+  useEffect(() => {
+    setGravity(scenario.gravity ?? null);
+  }, [scenario.id, scenario.gravity]);
   const [editingScenario, setEditingScenario] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editRs, setEditRs] = useState(scenario.riskSource);
@@ -1057,7 +1092,14 @@ function KillChain({
           ) : (
             <>
               <label className="field" style={{ margin: 0, minWidth: 170 }}>Gravité
-                <select value={gravity ?? ''} onChange={(e) => setGravity(e.target.value === '' ? null : Number(e.target.value))}>
+                <select
+                  value={gravity ?? ''}
+                  onChange={(e) => {
+                    const next = e.target.value === '' ? null : Number(e.target.value);
+                    setGravity(next);
+                    onGravityChange(next);
+                  }}
+                >
                   <option value="">Choisir une gravité</option>
                   {gravityLabels.map((l, i) => <option key={i} value={i + 1}>{i + 1} · {l}</option>)}
                 </select>
@@ -1125,6 +1167,7 @@ function Workshop5View({
   canManage,
   pending,
   onRun,
+  onGravityChange,
   onJumpToScenario,
 }: {
   slug: string;
@@ -1134,11 +1177,16 @@ function Workshop5View({
   canManage: boolean;
   pending: boolean;
   onRun: (fn: () => Promise<{ ok: boolean; error?: { message: string } }>) => void;
+  onGravityChange: (scenario: EbiosScenarioRow, gravity: number | null) => void;
   onJumpToScenario: (id: string) => void;
 }) {
-  const [gravByScn, setGravByScn] = useState<Record<string, number>>(() =>
+  const [gravByScn, setGravByScn] = useState<Record<string, number | null>>(() =>
     Object.fromEntries(scenarios.filter((s) => s.gravity).map((s) => [s.id, s.gravity!])),
   );
+
+  useEffect(() => {
+    setGravByScn(Object.fromEntries(scenarios.map((s) => [s.id, s.gravity ?? null])));
+  }, [scenarios]);
 
   return (
     <div className="ds-table-card">
@@ -1179,7 +1227,11 @@ function Workshop5View({
                     <select
                       value={g || ''}
                       disabled={!canManage || Boolean(s.generatedRiskId)}
-                      onChange={(e) => setGravByScn((p) => ({ ...p, [s.id]: Number(e.target.value) }))}
+                      onChange={(e) => {
+                        const next = e.target.value === '' ? null : Number(e.target.value);
+                        setGravByScn((p) => ({ ...p, [s.id]: next }));
+                        onGravityChange(s, next);
+                      }}
                     >
                       <option value="">Choisir…</option>
                       {gravityLabels.map((l, i) => <option key={i} value={i + 1}>{i + 1} · {l}</option>)}

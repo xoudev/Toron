@@ -49,6 +49,14 @@ export const OPENAPI_ENDPOINTS: OpenApiEndpointSummary[] = [
   },
   {
     method: 'GET',
+    path: '/api/v1/risks',
+    tag: 'API GRC v1',
+    summary: 'Lister le registre des risques',
+    description: 'Retourne les risques du tenant avec cotation brute/nette, bandes actives, plan de traitement et état d’acceptation (filtrage optionnel via ?scopeId=UUID).',
+    auth: 'Bearer API Key (trn_live_*)',
+  },
+  {
+    method: 'GET',
     path: '/api/v1/vulnerabilities',
     tag: 'API GRC v1',
     summary: 'Lister les vulnérabilités',

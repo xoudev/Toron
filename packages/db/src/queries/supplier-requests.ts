@@ -133,14 +133,21 @@ export async function listAllSupplierRequests(tx: TenantTx): Promise<AllSupplier
 
 export async function getSupplierRequestRef(tx: TenantTx, requestId: string): Promise<{
   supplierId: string; status: SupplierRequestStatus; dueOn: string; contactName: string;
+  templateTitle: string | null; customQuestions: CustomSupplierQuestion[];
   answers: Partial<SupplierAnswers>; submittedAt: Date | null;
 } | null> {
   const [row] = await tx.select({
     supplierId: schema.supplierRequests.supplierId, status: schema.supplierRequests.status,
     dueOn: schema.supplierRequests.dueOn, contactName: schema.supplierRequests.contactName,
+    templateTitle: schema.supplierRequests.templateTitle, customQuestions: schema.supplierRequests.customQuestions,
     answers: schema.supplierRequests.answers, submittedAt: schema.supplierRequests.submittedAt,
   }).from(schema.supplierRequests).where(eq(schema.supplierRequests.id, requestId));
-  return row ?? null;
+  if (!row) return null;
+  return {
+    ...row,
+    templateTitle: row.templateTitle ?? null,
+    customQuestions: Array.isArray(row.customQuestions) ? row.customQuestions : [],
+  };
 }
 
 export interface CreateSupplierRequestInput {

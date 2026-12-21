@@ -21,7 +21,7 @@ export const FRAMEWORK_CATALOG: CatalogFramework[] = [
   {
     code: 'iso9001',
     version: '2015',
-    name: 'ISO 9001:2015 — Management de la qualité',
+    name: 'ISO 9001:2015 : Management de la qualité',
     requirements: [
       { ref: '4', title: 'Contexte de l’organisme' },
       { ref: '4.1', parentRef: '4', title: 'Enjeux internes et externes', guidance: 'Identifier et revoir les facteurs internes et externes influençant la capacité à atteindre les objectifs qualité.' },
@@ -32,11 +32,11 @@ export const FRAMEWORK_CATALOG: CatalogFramework[] = [
       { ref: '5.1', parentRef: '5', title: 'Leadership et orientation client', guidance: 'Démontrer l’engagement de la direction sur la satisfaction client et la conformité.' },
       { ref: '5.2', parentRef: '5', title: 'Politique qualité', guidance: 'Établir, communiquer et maintenir une politique qualité alignée avec la stratégie.' },
       { ref: '5.3', parentRef: '5', title: 'Rôles, responsabilités et autorités', guidance: 'Attribuer clairement les responsabilités et autorités au sein de l’organisation.' },
-      { ref: '6', title: 'Planification — risques, opportunités et objectifs' },
+      { ref: '6', title: 'Planification : risques, opportunités et objectifs' },
       { ref: '6.1', parentRef: '6', title: 'Actions face aux risques et opportunités', guidance: 'Planifier des actions proportionnées aux risques identifiés et évaluer leur efficacité.' },
       { ref: '6.2', parentRef: '6', title: 'Objectifs qualité et planification', guidance: 'Fixer des objectifs mesurables, cohérents avec la politique et suivis par indicateurs.' },
       { ref: '6.3', parentRef: '6', title: 'Planification des modifications', guidance: 'Maîtriser les changements du SMQ pour éviter toute rupture de conformité.' },
-      { ref: '7', title: 'Support — ressources, compétences et documentation' },
+      { ref: '7', title: 'Support : ressources, compétences et documentation' },
       { ref: '7.1', parentRef: '7', title: 'Ressources humaines, infrastructure et connaissances', guidance: 'Assurer la disponibilité des équipes, équipements, outils et savoir-faire clés.' },
       { ref: '7.2', parentRef: '7', title: 'Compétences et formation', guidance: 'Identifier les compétences nécessaires, former et conserver les preuves associées.' },
       { ref: '7.5', parentRef: '7', title: 'Informations documentées', guidance: 'Maîtriser création, approbation, diffusion, versions et conservation des documents.' },
@@ -56,7 +56,7 @@ export const FRAMEWORK_CATALOG: CatalogFramework[] = [
   {
     code: 'rgpd',
     version: '2016',
-    name: 'RGPD — Protection des données personnelles (UE 2016/679)',
+    name: 'RGPD : Protection des données personnelles (UE 2016/679)',
     requirements: [
       { ref: 'Art.5', title: 'Principes relatifs au traitement des données' },
       { ref: 'Art.5.1', parentRef: 'Art.5', title: 'Licéité, loyauté, transparence, minimisation et limitation de conservation', guidance: 'Justifier chaque donnée collectée et définir une durée de conservation documentée.' },
@@ -87,7 +87,7 @@ export const FRAMEWORK_CATALOG: CatalogFramework[] = [
   {
     code: 'iso27701',
     version: '2019',
-    name: 'ISO/IEC 27701:2019 — Extension vie privée (PIMS)',
+    name: 'ISO/IEC 27701:2019 : Extension vie privée (PIMS)',
     requirements: [
       { ref: '5', title: 'Exigences spécifiques PIMS (extension ISO 27001)' },
       { ref: '5.2', parentRef: '5', title: 'Contexte vie privée : rôle responsable de traitement / sous-traitant', guidance: 'Déclarer explicitement le rôle de l’organisation pour chaque périmètre PIMS.' },
@@ -112,7 +112,7 @@ export const FRAMEWORK_CATALOG: CatalogFramework[] = [
   {
     code: 'iso22301',
     version: '2019',
-    name: 'ISO 22301:2019 — Continuité d’activité (SMCA)',
+    name: 'ISO 22301:2019 : Continuité d’activité (SMCA)',
     requirements: [
       { ref: '4', title: 'Contexte et périmètre du système de continuité' },
       { ref: '4.1', parentRef: '4', title: 'Enjeux, dépendances et obligations légales de continuité', guidance: 'Identifier les exigences contractuelles et réglementaires de reprise.' },
@@ -136,7 +136,7 @@ export const FRAMEWORK_CATALOG: CatalogFramework[] = [
   {
     code: 'dora',
     version: '2022',
-    name: 'DORA — Résilience opérationnelle numérique (UE 2022/2554)',
+    name: 'DORA : Résilience opérationnelle numérique (UE 2022/2554)',
     requirements: [
       { ref: 'Ch.II', title: 'Gestion du risque lié aux TIC (Art. 5 à 16)' },
       { ref: 'DORA-5', parentRef: 'Ch.II', title: 'Gouvernance et responsabilité de l’organe de direction (Art. 5)', guidance: 'L’organe de direction approuve la stratégie de résilience, suit les risques TIC et se forme régulièrement.' },
@@ -167,7 +167,7 @@ export const FRAMEWORK_CATALOG: CatalogFramework[] = [
   {
     code: 'secnumcloud',
     version: '3.2',
-    name: 'SecNumCloud 3.2 — Qualification ANSSI prestataire Cloud',
+    name: 'SecNumCloud 3.2 : Qualification ANSSI prestataire Cloud',
     requirements: [
       { ref: '5', title: 'Politique de sécurité et gouvernance' },
       { ref: '5.1', parentRef: '5', title: 'PSSI spécifique au service cloud et revue annuelle', guidance: 'Formaliser les engagements de sécurité applicables au périmètre qualifié.' },
@@ -198,7 +198,7 @@ export const FRAMEWORK_CATALOG: CatalogFramework[] = [
   {
     code: 'soc2',
     version: '2017',
-    name: 'SOC 2 — Trust Services Criteria (AICPA)',
+    name: 'SOC 2 : Trust Services Criteria (AICPA)',
     requirements: [
       { ref: 'CC1', title: 'Environnement de contrôle (Gouvernance & éthique)', guidance: 'Intégrité, supervision du conseil, organigramme, compétences et responsabilisation.' },
       { ref: 'CC2', title: 'Communication et information', guidance: 'Communication interne des politiques sécurité et information externe transparente des clients.' },
@@ -225,7 +225,7 @@ export const FRAMEWORK_CATALOG: CatalogFramework[] = [
   {
     code: 'hds',
     version: 'v2',
-    name: 'HDS — Hébergement de Données de Santé (Référentiel v2)',
+    name: 'HDS : Hébergement de Données de Santé (Référentiel v2)',
     requirements: [
       { ref: 'HDS-1', title: 'Socle SMSI ISO/IEC 27001 sur le périmètre santé', guidance: 'Disposer d’un SMSI conforme ISO 27001 couvrant les activités d’hébergement (1 à 6).' },
       { ref: 'HDS-2', title: 'Souveraineté et localisation EEE des données de santé', guidance: 'Hébergement et stockage exclusifs dans l’Espace Économique Européen.' },

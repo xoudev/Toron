@@ -49,8 +49,8 @@ export function portalAccess(status: SupplierRequestStatus, expiresOn: string, t
 }
 
 export function supplierRequestError(input: { dueOn: string; today: string }): string | null {
-  if (input.dueOn <= input.today) return 'L’échéance doit être postérieure à aujourd’hui — laissez au fournisseur le temps de répondre.';
-  if (input.dueOn > addDaysIso(input.today, PORTAL_MAX_DUE_DAYS)) return 'Échéance trop lointaine — trois mois au plus après l’envoi.';
+  if (input.dueOn <= input.today) return 'L’échéance doit être postérieure à aujourd’hui : laissez au fournisseur le temps de répondre.';
+  if (input.dueOn > addDaysIso(input.today, PORTAL_MAX_DUE_DAYS)) return 'Échéance trop lointaine : trois mois au plus après l’envoi.';
   return null;
 }
 

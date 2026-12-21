@@ -1,17 +1,20 @@
 'use server';
 
-import { appError, normalizeEbiosWorkspace } from '@toron/core';
+import { LIKELIHOOD_LABEL, addDaysIso, appError, normalizeEbiosWorkspace } from '@toron/core';
 import {
   addAction,
   addScenario,
+  createAction,
   createExport,
   createStudy,
   deleteAction,
   deleteScenario,
   deleteStudy,
   generateRiskFromScenario,
+  getEbiosScenarioRef,
   getStudy,
   listExportsForObject,
+  notifyAssignment,
   saveStudyWorkspace,
   setWorkshop,
   unlinkRiskFromScenario,
@@ -28,6 +31,7 @@ import { z } from 'zod';
 
 import { authorizeManager, isActionError, logFailure, type ActionResult } from '@/lib/action-guard';
 import { appDb } from '@/lib/db';
+import { todayParis } from '@/lib/format';
 import { sealExportNow } from '@/lib/seal-export-now';
 
 export type { ActionResult };
@@ -278,6 +282,87 @@ export async function unlinkRiskAction(slug: string, input: unknown): Promise<Ac
     return { ok: true, data: undefined };
   } catch (err) {
     return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'Le détachement du risque a échoué.')) };
+  }
+}
+
+export async function createActionFromScenarioAction(
+  slug: string,
+  input: unknown,
+): Promise<ActionResult<{ actionId: string; title: string }>> {
+  const auth = await authorizeManager(slug);
+  if (isActionError(auth)) return { ok: false, error: auth };
+  const parsed = z.object({ scenarioId: z.uuid() }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence de scénario invalide.') };
+  try {
+    const res = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const ref = await getEbiosScenarioRef(tx, parsed.data.scenarioId);
+      if (!ref) return null;
+      const scenarioTitle = `${ref.riskSource} → ${ref.targetObjective}`;
+      const title = `[EBIOS] Traiter : ${scenarioTitle}`.slice(0, 200);
+      const isUrgent =
+        (ref.gravity !== null && ref.gravity >= 4) ||
+        ref.likelihood === 'v4' ||
+        (ref.gravity !== null && ref.gravity >= 3 && ref.likelihood === 'v3');
+      const priority = isUrgent ? 'p1' : 'p2';
+      const dueDate = addDaysIso(todayParis(), isUrgent ? 14 : 30);
+      const description = [
+        `Action corrective créée depuis l’étude EBIOS RM « ${ref.studyTitle} » (Atelier 5).`,
+        `Source de risque : ${ref.riskSource}`,
+        `Objectif visé : ${ref.targetObjective}`,
+        ref.likelihood ? `Vraisemblance : ${ref.likelihood.toUpperCase()} (${LIKELIHOOD_LABEL[ref.likelihood]})` : null,
+        ref.gravity !== null ? `Gravité : G${ref.gravity}` : null,
+        ref.notes ? `Notes : ${ref.notes}` : null,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const actionId = await createAction(tx, {
+        tenantId: auth.tenantId,
+        title,
+        description,
+        originType: ref.generatedRiskId ? 'risk' : 'manual',
+        originId: ref.generatedRiskId ?? ref.id,
+        ownerUserId: auth.userId,
+        dueDate,
+        priority,
+      });
+
+      await writeAuditEntry(tx, {
+        tenantId: auth.tenantId,
+        actorUserId: auth.userId,
+        action: 'ebios.create_action',
+        objectType: 'action',
+        objectId: actionId,
+        after: {
+          scenarioId: ref.id,
+          riskId: ref.generatedRiskId,
+          priority,
+          dueDate,
+        },
+        ip: auth.ip,
+        userAgent: auth.userAgent,
+      });
+
+      await notifyAssignment(tx, {
+        tenantId: auth.tenantId,
+        slug,
+        actorUserId: auth.userId,
+        subject: 'action',
+        objectId: actionId,
+        objectTitle: title,
+        previousOwnerId: null,
+        nextOwnerId: auth.userId,
+      });
+
+      return { actionId, title, linkedRisk: Boolean(ref.generatedRiskId) };
+    });
+    if (!res) return { ok: false, error: appError('INTROUVABLE', 'Scénario introuvable.') };
+    revalidatePath(`/t/${slug}/ebios`);
+    revalidatePath(`/t/${slug}/plan-action`);
+    if (res.linkedRisk) revalidatePath(`/t/${slug}/risques`);
+    return { ok: true, data: { actionId: res.actionId, title: res.title } };
+  } catch (err) {
+    return { ok: false, error: logFailure(err, appError('ECHEC_CREATION', 'La création de l’action corrective a échoué : réessayez.')) };
   }
 }
 

@@ -170,16 +170,16 @@ export function SectionJournal({ slug, journal }: { slug: string; journal: Journ
       </div>
 
       <div className="ds-table-card"><div className="ds-scroll">
-        <table className="ds-table" style={{ minWidth: 0, tableLayout: 'auto' }}>
+        <table className="ds-table" style={{ width: '100%', minWidth: 0, tableLayout: 'fixed' }}>
           <thead>
             <tr>
-              <th style={{ width: 46 }}>N°</th>
-              <th style={{ width: 136 }}>Date</th>
-              <th style={{ width: 122 }}>Acteur</th>
-              <th>Action</th>
-              <th style={{ width: 108 }}>Objet</th>
-              <th style={{ width: 106 }}>IP</th>
-              <th style={{ width: 72, textAlign: 'right' }}>Détail</th>
+              <th style={{ width: 44, paddingLeft: 12, paddingRight: 6 }}>N°</th>
+              <th style={{ width: 120, paddingLeft: 8, paddingRight: 8 }}>Date</th>
+              <th style={{ width: 112, paddingLeft: 8, paddingRight: 8 }}>Acteur</th>
+              <th style={{ paddingLeft: 8, paddingRight: 8 }}>Action</th>
+              <th style={{ width: 96, paddingLeft: 8, paddingRight: 8 }}>Objet</th>
+              <th style={{ width: 96, paddingLeft: 8, paddingRight: 8 }}>IP</th>
+              <th style={{ width: 66, paddingLeft: 6, paddingRight: 12, textAlign: 'right' }}>Détail</th>
             </tr>
           </thead>
           <tbody>
@@ -193,18 +193,28 @@ export function SectionJournal({ slug, journal }: { slug: string; journal: Journ
                     onClick={() => setExpandedId(isOpen ? null : a.id)}
                     style={{ background: isOpen ? 'var(--surface-2)' : undefined }}
                   >
-                    <td className="ds-mono" title={`Empreinte ${a.hash}`}>{a.seq}</td>
-                    <td className="ds-mono">{fmt(a.at)}</td>
-                    <td>{a.actorName ?? <span className="ds-muted">Système</span>}</td>
-                    <td title={a.action}>
-                      <div className="ds-primary">
-                        {auditActionLabel(a.action)}
-                        <small className="ds-mono">{a.action}</small>
+                    <td className="ds-mono" style={{ paddingLeft: 12, paddingRight: 6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`Empreinte ${a.hash}`}>{a.seq}</td>
+                    <td className="ds-mono" style={{ paddingLeft: 8, paddingRight: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={fmt(a.at)}>{fmt(a.at)}</td>
+                    <td style={{ paddingLeft: 8, paddingRight: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={a.actorName ?? 'Système'}>
+                      {a.actorName ?? <span className="ds-muted">Système</span>}
+                    </td>
+                    <td style={{ paddingLeft: 8, paddingRight: 8 }} title={`${auditActionLabel(a.action)} (${a.action})`}>
+                      <div className="ds-primary" style={{ minWidth: 0, overflow: 'hidden' }}>
+                        <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {auditActionLabel(a.action)}
+                        </span>
+                        <small className="ds-mono" style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {a.action}
+                        </small>
                       </div>
                     </td>
-                    <td className="ds-muted" title={a.objectType}>{auditObjectLabel(a.objectType)}</td>
-                    <td className="ds-mono">{a.ip ?? '-'}</td>
-                    <td style={{ textAlign: 'right' }}>
+                    <td className="ds-muted" style={{ paddingLeft: 8, paddingRight: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={a.objectType}>
+                      {auditObjectLabel(a.objectType)}
+                    </td>
+                    <td className="ds-mono" style={{ paddingLeft: 8, paddingRight: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={a.ip ?? undefined}>
+                      {a.ip ?? '-'}
+                    </td>
+                    <td style={{ paddingLeft: 6, paddingRight: 12, textAlign: 'right' }}>
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm"

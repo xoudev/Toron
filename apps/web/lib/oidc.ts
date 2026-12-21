@@ -129,7 +129,7 @@ export async function testOidcConnection(issuerUrl: string): Promise<{
     }
     return {
       ok: true,
-      message: `Fournisseur OIDC joignable (${disc.issuer ?? issuerUrl}) — endpoints d’autorisation, jeton et clés JWKS vérifiés.`,
+      message: `Fournisseur OIDC joignable (${disc.issuer ?? issuerUrl}) : endpoints d’autorisation, jeton et clés JWKS vérifiés.`,
       discovery: disc,
     };
   } catch (err) {

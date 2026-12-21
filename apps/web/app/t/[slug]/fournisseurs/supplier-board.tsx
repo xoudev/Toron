@@ -111,37 +111,52 @@ export function SupplierBoard({ slug, canManage, suppliers, members, customTempl
         <div className="empty-state"><h2>Aucun fournisseur</h2><p>Recensez vos tiers pour piloter l’effet cascade sur votre conformité.</p></div>
       ) : (
         <div className="ds-table-card"><div className="ds-scroll">
-          <table className="ds-table" style={{ minWidth: 1020 }}>
+          <table className="ds-table sup-table">
             <thead><tr>
-              <th style={{ width: 72 }}>ID</th><th style={{ minWidth: 180 }}>Fournisseur</th><th style={{ width: 92 }}>Niveau</th>
-              <th style={{ minWidth: 155 }}>Données confiées</th><th style={{ width: 90 }}>Contrat</th>
-              <th style={{ width: 145 }}>Évaluation</th><th style={{ width: 112 }}>Attestations</th>
-              <th style={{ width: 132 }}>Propriétaire</th><th style={{ width: 92 }}>Revue</th>
-              {canManage ? <th style={{ width: 142, textAlign: 'right' }}>Questionnaire</th> : null}
+              <th style={{ width: 66 }}>ID</th>
+              <th>Fournisseur</th>
+              <th style={{ width: 98 }}>Niveau</th>
+              <th style={{ width: 118 }}>Données confiées</th>
+              <th style={{ width: 96 }}>Contrat</th>
+              <th style={{ width: 118 }}>Évaluation</th>
+              <th style={{ width: 94 }}>Attestations</th>
+              <th style={{ width: 120 }}>Propriétaire</th>
+              <th style={{ width: 84 }}>Revue</th>
+              {canManage ? <th style={{ width: 102, textAlign: 'right' }}>Questionnaire</th> : null}
             </tr></thead>
             <tbody>
               {suppliers.map((s) => (
                 <tr key={s.id} onClick={() => setEditing(s)}>
                   <td className="ds-id">{refCode('FRN', s.id)}</td>
-                  <td><div className="ds-primary">{s.name}{s.services ? <small>{s.services}</small> : null}</div></td>
-                  <td><span className={`ds-chip${s.tier === 't1' ? ' accent' : ''}`}>{TIER_LABEL[s.tier]}</span></td>
+                  <td>
+                    <div className="ds-primary">
+                      <span className="sup-ellipsis" title={s.name}>{s.name}</span>
+                      {s.services ? <small className="sup-ellipsis" title={s.services}>{s.services}</small> : null}
+                    </div>
+                  </td>
+                  <td><span className={`ds-chip${s.tier === 't1' ? ' accent' : ''}`} title={TIER_LABEL[s.tier]}>{TIER_LABEL[s.tier]}</span></td>
                   <td>
                     {s.dataCategories.length ? (
                       <div className="ds-refchips">
-                        {s.dataCategories.map((c, i) => <span className="ds-refchip" key={i}><span className="dot" />{c}</span>)}
+                        {s.dataCategories.map((c, i) => <span className="ds-refchip" key={i} title={c}><span className="dot" />{c}</span>)}
                       </div>
                     ) : <span className="ds-muted">-</span>}
                   </td>
                   <td><span className={`nc-status ncs--${s.contractStatus === 'conforme' ? 'efficace' : s.contractStatus === 'en_cours' ? 'en_traitement' : 'ouverte'}`}>{CONTRACT_LABEL[s.contractStatus]}</span></td>
                   <td><AssessmentCell s={s} today={today} /></td>
                   <td><AttestationCell s={s} today={today} /></td>
-                  <td><div className="ds-owner"><span className="ds-avatar">{initials(s.ownerName)}</span><span>{s.ownerName ?? '-'}</span></div></td>
+                  <td>
+                    <div className="ds-owner" title={s.ownerName ?? undefined}>
+                      <span className="ds-avatar">{initials(s.ownerName)}</span>
+                      <span className="sup-ellipsis">{s.ownerName ?? '-'}</span>
+                    </div>
+                  </td>
                   <td className="ds-mono">{fmt(s.nextReview)}</td>
                   {canManage ? (
                     <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
-                        className="btn btn-ghost btn-sm"
+                        className="btn btn-ghost btn-sm sup-send-btn"
                         onClick={() => setSendingFor(s)}
                         title="Générer un lien public de questionnaire pour ce fournisseur"
                       >

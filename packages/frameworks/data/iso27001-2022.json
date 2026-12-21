@@ -3,7 +3,7 @@
   "version": "2022",
   "name": "ISO/IEC 27001:2022",
   "publishedAt": "2022-10-25",
-  "sourceNote": "Structure et identifiants de clauses issus de la norme ISO/IEC 27001:2022 (faits publics). Les intitulés et guidances sont des REFORMULATIONS MAISON — jamais le texte normatif, protégé par le droit d'auteur AFNOR/ISO (P4, PLAN §12). Revue juridique AFNOR requise avant toute diffusion externe d'un livrable citant ces contenus.",
+  "sourceNote": "Structure et identifiants de clauses issus de la norme ISO/IEC 27001:2022 (faits publics). Les intitulés et guidances sont des REFORMULATIONS MAISON, jamais le texte normatif, protégé par le droit d'auteur AFNOR/ISO (P4, PLAN §12). Revue juridique AFNOR requise avant toute diffusion externe d'un livrable citant ces contenus.",
   "clauses": [
     {
       "ref": "4",
@@ -31,7 +31,7 @@
       "title": "Planification",
       "guidance": "Traiter risques et opportunités, apprécier et traiter les risques de sécurité, fixer des objectifs mesurables et planifier les changements.",
       "children": [
-        { "ref": "6.1.1", "title": "Actions face aux risques et opportunités — généralités", "guidance": "Déterminer les risques et opportunités à traiter pour garantir les résultats attendus du SMSI." },
+        { "ref": "6.1.1", "title": "Actions face aux risques et opportunités (généralités)", "guidance": "Déterminer les risques et opportunités à traiter pour garantir les résultats attendus du SMSI." },
         { "ref": "6.1.2", "title": "Appréciation des risques de sécurité", "guidance": "Définir et appliquer un processus d'appréciation reproductible produisant des résultats comparables." },
         { "ref": "6.1.3", "title": "Traitement des risques de sécurité", "guidance": "Choisir les options de traitement, déterminer les mesures nécessaires et produire la Déclaration d'applicabilité." },
         { "ref": "6.2", "title": "Objectifs de sécurité et planification", "guidance": "Fixer des objectifs cohérents avec la politique, mesurables, suivis et planifiés (qui, quoi, quand)." },

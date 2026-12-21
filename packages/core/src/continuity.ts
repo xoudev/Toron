@@ -82,10 +82,31 @@ export function activityContinuityState(
   return e.result === 'partiel' ? 'partiel' : 'teste';
 }
 
+/**
+ * Formate une durée exprimée en heures (entières ou décimales) en libellé
+ * lisible : « immédiate », « 15 min », « 30 min », « 1 h 30 », « 4 h », « 2 j ».
+ */
+export function formatContinuityHours(hours: number): string {
+  if (!Number.isFinite(hours) || hours <= 0) return 'immédiate';
+  const totalMinutes = Math.round(hours * 60);
+  if (totalMinutes < 60) return `${totalMinutes} min`;
+  if (totalMinutes >= 48 * 60 && totalMinutes % (24 * 60) === 0) {
+    return `${totalMinutes / (24 * 60)} j`;
+  }
+  const wholeHours = Math.floor(totalMinutes / 60);
+  const mins = totalMinutes % 60;
+  return mins === 0 ? `${wholeHours} h` : `${wholeHours} h ${String(mins).padStart(2, '0')}`;
+}
+
 /** Motif de refus d'un bilan d'impact, ou null. */
 export function activityError(input: { rtoHours: number; rpoHours: number }): string | null {
-  if (!Number.isInteger(input.rtoHours) || !Number.isInteger(input.rpoHours) || input.rtoHours < 0 || input.rpoHours < 0) {
-    return 'La DMIA et la PDMA s’expriment en heures entières, positives.';
+  if (
+    !Number.isFinite(input.rtoHours) ||
+    !Number.isFinite(input.rpoHours) ||
+    input.rtoHours < 0 ||
+    input.rpoHours < 0
+  ) {
+    return 'La DMIA et la PDMA s’expriment en heures positives (ex. 0,25 pour 15 min).';
   }
   if (input.rtoHours > 8760 || input.rpoHours > 8760) return 'La DMIA et la PDMA ne dépassent pas un an (8 760 heures).';
   return null;

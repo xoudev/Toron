@@ -151,7 +151,7 @@ describe('ReCyF : catégorie d’entité et pré-exclusions', () => {
     const r = recyfPreExclusions(means, 'ei', 'v2.5');
     expect(r.refs).toEqual(['16.1-EE', '16.2-EE']);
     expect(r.justification).toBe(
-      'Mesure exigée des seules entités essentielles (ReCyF v2.5) — organisation qualifiée entité importante.',
+      'Mesure exigée des seules entités essentielles (ReCyF v2.5) : organisation qualifiée entité importante.',
     );
   });
 

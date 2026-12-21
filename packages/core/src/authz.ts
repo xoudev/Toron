@@ -115,7 +115,7 @@ export function memberRoleChangeVerdict(input: {
     return { ok: false, reason: 'Seuls le propriétaire et la direction attribuent les rôles.' };
   }
   if (input.actorUserId === input.targetUserId) {
-    return { ok: false, reason: 'Vous ne pouvez pas modifier votre propre rôle — demandez à un autre responsable.' };
+    return { ok: false, reason: 'Vous ne pouvez pas modifier votre propre rôle : demandez à un autre responsable.' };
   }
   if (input.targetRole === 'owner' && input.actorRole !== 'owner') {
     return { ok: false, reason: 'Le rôle d’un propriétaire ne peut être modifié que par un autre propriétaire.' };
@@ -141,7 +141,7 @@ export function memberRemovalVerdict(input: {
     return { ok: false, reason: 'Seuls le propriétaire et la direction retirent des membres.' };
   }
   if (input.actorUserId === input.targetUserId) {
-    return { ok: false, reason: 'Vous ne pouvez pas vous retirer vous-même — un autre responsable doit le faire.' };
+    return { ok: false, reason: 'Vous ne pouvez pas vous retirer vous-même : un autre responsable doit le faire.' };
   }
   if (input.targetRole === 'owner' && input.actorRole !== 'owner') {
     return { ok: false, reason: 'Seul un propriétaire peut retirer un autre propriétaire.' };
@@ -165,6 +165,12 @@ export const PERMISSION_MODULES = [
   { key: 'plan_action', label: 'Plan d’action' },
   { key: 'documents', label: 'Documents & preuves' },
   { key: 'incidents', label: 'Incidents' },
+  { key: 'actifs', label: 'Actifs & CMDB' },
+  { key: 'vulnerabilites', label: 'Vulnérabilités' },
+  { key: 'fournisseurs', label: 'Fournisseurs & Trust Center' },
+  { key: 'revues_acces', label: 'Revues d’accès (UAR)' },
+  { key: 'systemes_ia', label: 'Systèmes IA (EU AI Act)' },
+  { key: 'automatisations', label: 'Connecteurs & Automatisations' },
   { key: 'audits', label: 'Audits internes' },
   { key: 'revue_direction', label: 'Revue de direction' },
   { key: 'qualite', label: 'Processus & non-conformités' },

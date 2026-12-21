@@ -12,6 +12,7 @@ import {
   addDaysIso,
   exerciseError,
   foldForSearch,
+  formatContinuityHours,
   searchTerms,
   type ExerciseKind,
   type ExerciseResult,
@@ -40,10 +41,9 @@ import {
 
 type Lite = { id: string; label: string };
 
-/** Durée en heures, en clair : « 8 h », « 5 j », « immédiate ». */
+/** Durée en heures (entières ou décimales), en clair : « 15 min », « 1 h 30 », « 8 h », « 5 j », « immédiate ». */
 export function hours(h: number): string {
-  if (h === 0) return 'immédiate';
-  return h >= 48 && h % 24 === 0 ? `${h / 24} j` : `${h} h`;
+  return formatContinuityHours(h);
 }
 
 function minutes(m: number): string {
@@ -132,8 +132,8 @@ export function ContinuityBoard({ slug, today, userId, canManage, activities, ex
                   <tr key={a.id} tabIndex={0} onClick={() => setOpenId(a.id)} onKeyDown={(e) => onEnter(e, () => setOpenId(a.id))}>
                     <td><div className="ds-primary">{a.name}<small>{[a.processName, a.ownerName].filter(Boolean).join(' · ') || 'Sans responsable'}</small></div></td>
                     <td><span className={`bcp-crit bcp-crit--${a.criticality}`}>{CRITICALITY_LABEL[a.criticality]}</span></td>
-                    <td className="bcp-num">{hours(a.rtoHours)}</td>
-                    <td className="bcp-num">{hours(a.rpoHours)}</td>
+                    <td className="bcp-num">{formatContinuityHours(a.rtoHours)}</td>
+                    <td className="bcp-num">{formatContinuityHours(a.rpoHours)}</td>
                     <td className="bcp-deps">{dependencies(a)}</td>
                     <td>
                       {a.lastExercise ? <><span className="bcp-num">{frDate(a.lastExercise.heldOn)}</span><small className="bcp-sub">{EXERCISE_RESULT_LABEL[a.lastExercise.result]}</small></> : <span className="ds-muted">Aucun</span>}
@@ -287,8 +287,8 @@ function ActivityDrawer({ slug, today, canManage, activity: a, exercises, member
         <h2 className="bcp-title">{a.name}</h2>
         {a.description ? <p className="bcp-text">{a.description}</p> : null}
         <dl className="bcp-facts">
-          <div><dt>DMIA (RTO)</dt><dd>{hours(a.rtoHours)} d’interruption au plus</dd></div>
-          <div><dt>PDMA (RPO)</dt><dd>{a.rpoHours === 0 ? 'aucune perte de données admise' : `${hours(a.rpoHours)} de données au plus`}</dd></div>
+          <div><dt>DMIA (RTO)</dt><dd>{formatContinuityHours(a.rtoHours)} d’interruption au plus</dd></div>
+          <div><dt>PDMA (RPO)</dt><dd>{a.rpoHours === 0 ? 'aucune perte de données admise' : `${formatContinuityHours(a.rpoHours)} de données au plus`}</dd></div>
           <div><dt>Responsable</dt><dd>{a.ownerName ?? '-'}</dd></div>
           {a.processName && a.processId ? <div><dt>Processus</dt><dd><a className="bcp-link" href={`/t/${slug}/processus?ouvrir=${a.processId}`}>{a.processName}</a></dd></div> : null}
           <div><dt>Plan de continuité</dt><dd>{a.planDocumentId ? <a className="bcp-link" href={`/t/${slug}/documents?ouvrir=${a.planDocumentId}`}>{a.planDocumentTitle ?? 'Consulter'}</a> : <span className="ds-muted">Aucun document rattaché</span>}</dd></div>
@@ -422,10 +422,10 @@ function ActivityForm({ slug, today, members, processes, documents, assets, supp
           </select>
         </label>
         <label className="field">DMIA : interruption admissible (heures)
-          <input name="rtoHours" type="number" required min={0} max={8760} step={1} inputMode="numeric" defaultValue={activity?.rtoHours ?? ''} />
+          <input name="rtoHours" type="number" required min={0} max={8760} step="0.25" inputMode="decimal" placeholder="Ex. 4 ou 0.5" defaultValue={activity?.rtoHours ?? ''} />
         </label>
         <label className="field">PDMA : perte de données admissible (heures)
-          <input name="rpoHours" type="number" required min={0} max={8760} step={1} inputMode="numeric" defaultValue={activity?.rpoHours ?? ''} />
+          <input name="rpoHours" type="number" required min={0} max={8760} step="0.25" inputMode="decimal" placeholder="Ex. 0.25 (15 min)" defaultValue={activity?.rpoHours ?? ''} />
         </label>
         {processes ? (
           <label className="field">Processus
@@ -527,7 +527,7 @@ function ExerciseDrawer({ slug, today, userId, canManage, exercise: e, activitie
                 {minutes(e.recoveryMinutes)}
                 {strictest ? (
                   <span className={e.recoveryMinutes > strictest.rtoHours * 60 ? 'bcp-sub--danger' : 'ds-muted'}>
-                    {' '}pour une DMIA de {hours(strictest.rtoHours)} ({strictest.name})
+                    {' '}pour une DMIA de {formatContinuityHours(strictest.rtoHours)} ({strictest.name})
                   </span>
                 ) : null}
               </dd>
@@ -802,7 +802,7 @@ function ExerciseForm({ slug, today, userId, members, activities, evidences, ini
             {activities.map((a) => (
               <label key={a.id}>
                 <input type="checkbox" checked={checked.has(a.id)} onChange={() => toggle(a.id)} />
-                <span>{a.name}<small> · DMIA {hours(a.rtoHours)}</small></span>
+                <span>{a.name}<small> · DMIA {formatContinuityHours(a.rtoHours)}</small></span>
               </label>
             ))}
           </div>

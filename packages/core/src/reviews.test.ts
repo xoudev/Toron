@@ -37,15 +37,15 @@ describe('satisfaction client à l’ordre du jour', () => {
       satisfaction: { lastNps: { score: 35, target: 40 }, lastCsat: { score: 84, target: 80 }, complaints: 5, complaintsPrevious: 2 },
     });
     expect(sec.hasData).toBe(true);
-    expect(sec.bullets.find((b) => b.head === 'Clients —')).toEqual({
-      head: 'Clients —',
+    expect(sec.bullets.find((b) => b.head === 'Clients :')).toEqual({
+      head: 'Clients :',
       body: 'dernier NPS +35 (objectif +40) ; dernier CSAT 84 % (objectif 80 %) ; 5 réclamations sur douze mois (2 l’année précédente).',
       tone: 'warn',
     });
   });
 
   it('module masqué : pas de ligne', () => {
-    expect(section6(BASE).bullets.some((b) => b.head === 'Clients —')).toBe(false);
+    expect(section6(BASE).bullets.some((b) => b.head === 'Clients :')).toBe(false);
   });
 });
 
@@ -54,9 +54,9 @@ describe('continuité à l’ordre du jour', () => {
 
   it('rend compte des exercices parmi les résultats de surveillance et d’audit', () => {
     expect(section4({ ...BASE, continuity: { activities: 4, tested: 3, objectiveMissed: 1, exercisesHeld: 3 } }).bullets).toContainEqual({
-      head: 'Continuité —', body: '3 exercices réalisés sur douze mois ; activités critiques testées : 3 sur 4, dont 1 objectif de reprise manqué.', tone: 'danger',
+      head: 'Continuité :', body: '3 exercices réalisés sur douze mois ; activités critiques testées : 3 sur 4, dont 1 objectif de reprise manqué.', tone: 'danger',
     });
-    expect(section4({ ...BASE, continuity: { activities: 2, tested: 2, objectiveMissed: 0, exercisesHeld: 2 } }).bullets.find((b) => b.head === 'Continuité —')?.tone).toBe('ok');
+    expect(section4({ ...BASE, continuity: { activities: 2, tested: 2, objectiveMissed: 0, exercisesHeld: 2 } }).bullets.find((b) => b.head === 'Continuité :')?.tone).toBe('ok');
   });
 
   it('module masqué : pas de ligne', () => {
@@ -71,14 +71,14 @@ describe('sensibilisation à l’ordre du jour', () => {
     const sec = section6({ ...BASE, training: { held: 3, participations: 162, leaders: 1, leadersUpToDate: 1 } });
     expect(sec.hasData).toBe(true);
     expect(sec.bullets.at(-1)).toEqual({
-      head: 'Sensibilisation —', body: '3 sessions tenues sur douze mois, 162 participations ; dirigeants formés à jour : 1 sur 1.', tone: 'ok',
+      head: 'Sensibilisation :', body: '3 sessions tenues sur douze mois, 162 participations ; dirigeants formés à jour : 1 sur 1.', tone: 'ok',
     });
   });
 
   it('signale un dirigeant sans formation à jour, ou l’absence de session', () => {
     expect(section6({ ...BASE, training: { held: 2, participations: 40, leaders: 2, leadersUpToDate: 1 } }).bullets.at(-1)?.tone).toBe('danger');
     expect(section6({ ...BASE, training: { held: 0, participations: 0, leaders: 0, leadersUpToDate: 0 } }).bullets.at(-1)).toEqual({
-      head: 'Sensibilisation —', body: 'aucune session tenue sur douze mois.', tone: 'warn',
+      head: 'Sensibilisation :', body: 'aucune session tenue sur douze mois.', tone: 'warn',
     });
   });
 
@@ -107,10 +107,10 @@ describe('ordre du jour de la revue de direction (clause 9.3.2)', () => {
   });
 
   it('rend compte du plan de traitement des risques', () => {
-    const line = (m: ReviewInputs) => buildReviewAgenda(m).find((s) => s.n === 5)!.bullets.find((b) => b.head === 'Plan de traitement —')!;
-    expect(line(BASE)).toEqual({ head: 'Plan de traitement —', body: 'chaque décision de traitement a ses actions, dans les temps.', tone: 'ok' });
+    const line = (m: ReviewInputs) => buildReviewAgenda(m).find((s) => s.n === 5)!.bullets.find((b) => b.head === 'Plan de traitement :')!;
+    expect(line(BASE)).toEqual({ head: 'Plan de traitement :', body: 'chaque décision de traitement a ses actions, dans les temps.', tone: 'ok' });
     expect(line({ ...BASE, risksUnplanned: 2, risksPlanLate: 1, risksToReassess: 1 })).toEqual({
-      head: 'Plan de traitement —',
+      head: 'Plan de traitement :',
       body: '2 risques sans action engagée, 1 risque dont une action est en retard, 1 risque à recoter (actions soldées).',
       tone: 'warn',
     });
@@ -118,10 +118,10 @@ describe('ordre du jour de la revue de direction (clause 9.3.2)', () => {
   });
 
   it('rend compte des revues d’efficacité des contrôles', () => {
-    const line = (m: ReviewInputs) => buildReviewAgenda(m).find((s) => s.n === 4)!.bullets.find((b) => b.head === 'Revues de contrôle —')!;
-    expect(line(BASE)).toEqual({ head: 'Revues de contrôle —', body: '40 contrôles revus dans les temps et jugés efficaces.', tone: 'ok' });
+    const line = (m: ReviewInputs) => buildReviewAgenda(m).find((s) => s.n === 4)!.bullets.find((b) => b.head === 'Revues de contrôle :')!;
+    expect(line(BASE)).toEqual({ head: 'Revues de contrôle :', body: '40 contrôles revus dans les temps et jugés efficaces.', tone: 'ok' });
     expect(line({ ...BASE, controlsLate: 3, controlsIneffective: 1 })).toEqual({
-      head: 'Revues de contrôle —', body: 'sur 40 contrôles actifs : 3 en retard de revue, 1 jugé inefficace.', tone: 'danger',
+      head: 'Revues de contrôle :', body: 'sur 40 contrôles actifs : 3 en retard de revue, 1 jugé inefficace.', tone: 'danger',
     });
     expect(line({ ...BASE, controlsLate: 1 }).tone).toBe('warn');
   });
@@ -129,7 +129,7 @@ describe('ordre du jour de la revue de direction (clause 9.3.2)', () => {
   it('gère une couverture nulle sans casser', () => {
     const agenda = buildReviewAgenda({ ...BASE, coveragePct: null });
     const kpi = agenda.find((s) => s.kind === 'kpi')!;
-    expect(kpi.kpis.find((k) => k.label === 'COUVERTURE')!.value).toBe('—');
+    expect(kpi.kpis.find((k) => k.label === 'COUVERTURE')!.value).toBe('-');
   });
 
   it('reviewInputsReady compte les sections alimentées par des données', () => {

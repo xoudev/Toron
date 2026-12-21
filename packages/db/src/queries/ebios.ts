@@ -225,6 +225,52 @@ export async function unlinkRiskFromScenario(tx: TenantTx, scenarioId: string): 
   return u.length;
 }
 
+export interface EbiosScenarioRef {
+  id: string;
+  studyId: string;
+  studyTitle: string;
+  riskSource: string;
+  targetObjective: string;
+  likelihood: EbiosLikelihood | null;
+  gravity: number | null;
+  notes: string | null;
+  generatedRiskId: string | null;
+}
+
+/** Lecture minimale d'un scénario opérationnel et de son étude pour créer une action corrective. */
+export async function getEbiosScenarioRef(tx: TenantTx, scenarioId: string): Promise<EbiosScenarioRef | null> {
+  const rows = (await tx.execute(sql`
+    SELECT sc.id, sc.study_id, st.title AS study_title, sc.risk_source, sc.target_objective,
+           sc.likelihood, sc.gravity, sc.notes, sc.generated_risk_id
+    FROM ebios_scenarios sc
+    JOIN ebios_studies st ON st.id = sc.study_id
+    WHERE sc.id = ${scenarioId}
+  `)) as unknown as {
+    id: string;
+    study_id: string;
+    study_title: string;
+    risk_source: string;
+    target_objective: string;
+    likelihood: EbiosLikelihood | null;
+    gravity: number | null;
+    notes: string | null;
+    generated_risk_id: string | null;
+  }[];
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    id: r.id,
+    studyId: r.study_id,
+    studyTitle: r.study_title,
+    riskSource: r.risk_source,
+    targetObjective: r.target_objective,
+    likelihood: r.likelihood,
+    gravity: r.gravity,
+    notes: r.notes,
+    generatedRiskId: r.generated_risk_id,
+  };
+}
+
 export interface StudySummary {
   id: string;
   title: string;

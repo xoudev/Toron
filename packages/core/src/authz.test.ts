@@ -110,3 +110,33 @@ describe('MEMBERSHIP_ROLE_PURPOSE (descriptions affichées à l’invitation)', 
     }
   });
 });
+
+describe('PERMISSION_MODULES (granularité complète de la matrice)', () => {
+  const MODERN_KEYS = [
+    'actifs',
+    'vulnerabilites',
+    'fournisseurs',
+    'revues_acces',
+    'systemes_ia',
+    'automatisations',
+  ] as const;
+
+  it('expose les 11 modules historiques et les 6 modules modernes sans doublon', () => {
+    const keys = PERMISSION_MODULES.map((m) => m.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys).toHaveLength(17);
+    for (const k of MODERN_KEYS) {
+      expect(keys).toContain(k);
+    }
+  });
+
+  it('attribue gestion aux rôles opérationnels et lecture à auditeur/lecteur sur les modules modernes', () => {
+    for (const key of MODERN_KEYS) {
+      for (const role of MEMBERSHIP_ROLES) {
+        expect(modulePermission(role, key), `${role}:${key}`).toBe(
+          canManageControls(role) ? 'gestion' : 'lecture',
+        );
+      }
+    }
+  });
+});

@@ -103,11 +103,11 @@ export function invitationAcceptanceVerdict(input: {
   now: Date;
 }): { ok: true } | { ok: false; reason: string } {
   const state = invitationState(input.invitation, input.now);
-  if (state === 'acceptee') return { ok: false, reason: 'Cette invitation a déjà été utilisée — connectez-vous pour ouvrir l’organisation.' };
-  if (state === 'revoquee') return { ok: false, reason: 'Cette invitation a été révoquée — demandez un nouveau lien à l’organisation.' };
-  if (state === 'expiree') return { ok: false, reason: 'Cette invitation a expiré — demandez un nouveau lien à l’organisation.' };
+  if (state === 'acceptee') return { ok: false, reason: 'Cette invitation a déjà été utilisée : connectez-vous pour ouvrir l’organisation.' };
+  if (state === 'revoquee') return { ok: false, reason: 'Cette invitation a été révoquée : demandez un nouveau lien à l’organisation.' };
+  if (state === 'expiree') return { ok: false, reason: 'Cette invitation a expiré : demandez un nouveau lien à l’organisation.' };
   if (normalizeEmail(input.invitation.email) !== normalizeEmail(input.sessionEmail)) {
-    return { ok: false, reason: 'Cette invitation est destinée à une autre adresse e-mail — connectez-vous avec le compte invité.' };
+    return { ok: false, reason: 'Cette invitation est destinée à une autre adresse e-mail : connectez-vous avec le compte invité.' };
   }
   return { ok: true };
 }

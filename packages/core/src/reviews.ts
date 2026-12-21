@@ -100,7 +100,7 @@ function trainingBullet(t: NonNullable<ReviewInputs['training']>): AgendaBullet 
     : `${plural(t.held, 'session tenue', 'sessions tenues')} sur douze mois, ${plural(t.participations, 'participation', 'participations')}`;
   const leaders = t.leaders === 0 ? '' : ` ; dirigeants formés à jour : ${t.leadersUpToDate} sur ${t.leaders}`;
   return {
-    head: 'Sensibilisation —',
+    head: 'Sensibilisation :',
     body: `${sessions}${leaders}.`,
     tone: t.leadersUpToDate < t.leaders ? 'danger' : t.held === 0 ? 'warn' : 'ok',
   };
@@ -115,7 +115,7 @@ function satisfactionBullet(c: NonNullable<ReviewInputs['satisfaction']>): Agend
   ].filter((p): p is string => p !== null);
   const below = [c.lastNps, c.lastCsat].some((m) => m !== null && m.target !== null && m.score < m.target);
   return {
-    head: 'Clients —',
+    head: 'Clients :',
     body: `${parts.join(' ; ')}.`,
     tone: below || c.complaints > c.complaintsPrevious ? 'warn' : c.lastNps === null && c.lastCsat === null ? 'muted' : 'ok',
   };
@@ -128,7 +128,7 @@ function continuityBullet(c: NonNullable<ReviewInputs['continuity']>): AgendaBul
   const coverage = c.activities === 0 ? '' : ` ; activités critiques testées : ${c.tested} sur ${c.activities}`;
   const missed = c.objectiveMissed > 0 ? `, dont ${plural(c.objectiveMissed, 'objectif de reprise manqué', 'objectifs de reprise manqués')}` : '';
   return {
-    head: 'Continuité —',
+    head: 'Continuité :',
     body: `${exercises}${coverage}${missed}.`,
     tone: c.objectiveMissed > 0 ? 'danger' : c.tested < c.activities || c.exercisesHeld === 0 ? 'warn' : 'ok',
   };
@@ -148,7 +148,7 @@ function treatmentPlanLine(m: ReviewInputs): string {
  * réelles du tenant. Les sections reprennent les entrées de la clause 9.3.2.
  */
 export function buildReviewAgenda(m: ReviewInputs): AgendaSection[] {
-  const coverage = m.coveragePct === null ? '—' : `${m.coveragePct} %`;
+  const coverage = m.coveragePct === null ? '-' : `${m.coveragePct} %`;
 
   return [
     {
@@ -173,8 +173,8 @@ export function buildReviewAgenda(m: ReviewInputs): AgendaSection[] {
       kind: 'bullets',
       summary: 'Contexte réglementaire et organisationnel depuis la dernière revue.',
       bullets: [
-        { head: 'Externe —', body: 'entrée en application de NIS 2 / ReCyF : périmètre d’obligations à confirmer.', tone: 'warn' },
-        { head: 'Interne —', body: 'évolutions du périmètre SMSI + QMS (sites, effectifs, activités) à acter.', tone: 'muted' },
+        { head: 'Externe :', body: 'entrée en application de NIS 2 / ReCyF : périmètre d’obligations à confirmer.', tone: 'warn' },
+        { head: 'Interne :', body: 'évolutions du périmètre SMSI + QMS (sites, effectifs, activités) à acter.', tone: 'muted' },
       ],
       hasData: false,
       kpis: [],
@@ -182,7 +182,7 @@ export function buildReviewAgenda(m: ReviewInputs): AgendaSection[] {
     {
       n: 3,
       clause: '9.3.2 c',
-      title: 'Performance — indicateurs et tendances',
+      title: 'Performance : indicateurs et tendances',
       kind: 'kpi',
       summary: 'Indicateurs clés du système de management.',
       kpis: [
@@ -201,10 +201,10 @@ export function buildReviewAgenda(m: ReviewInputs): AgendaSection[] {
       kind: 'bullets',
       summary: `${plural(m.auditsClosed, 'audit clôturé', 'audits clôturés')}, ${plural(m.auditsInProgress, 'audit en cours', 'audits en cours')}.`,
       bullets: [
-        { head: 'Audits —', body: `${plural(m.auditsClosed, 'clôturé', 'clôturés')}, ${plural(m.auditsInProgress, 'en cours', 'en cours')}.`, tone: m.auditsInProgress > 0 ? 'warn' : 'ok' },
-        { head: 'Revues de contrôle —', body: controlReviewLine(m), tone: m.controlsIneffective > 0 ? 'danger' : m.controlsLate > 0 ? 'warn' : 'ok' },
+        { head: 'Audits :', body: `${plural(m.auditsClosed, 'clôturé', 'clôturés')}, ${plural(m.auditsInProgress, 'en cours', 'en cours')}.`, tone: m.auditsInProgress > 0 ? 'warn' : 'ok' },
+        { head: 'Revues de contrôle :', body: controlReviewLine(m), tone: m.controlsIneffective > 0 ? 'danger' : m.controlsLate > 0 ? 'warn' : 'ok' },
         ...(m.continuity ? [continuityBullet(m.continuity)] : []),
-        { head: 'Non-conformités —', body: `${plural(m.ncOpen, 'ouverte', 'ouvertes')}, ${plural(m.ncInEffectivenessCheck, 'en vérification d’efficacité (J+90)', 'en vérification d’efficacité (J+90)')}.`, tone: m.ncOpen > 0 ? 'warn' : 'ok' },
+        { head: 'Non-conformités :', body: `${plural(m.ncOpen, 'ouverte', 'ouvertes')}, ${plural(m.ncInEffectivenessCheck, 'en vérification d’efficacité (J+90)', 'en vérification d’efficacité (J+90)')}.`, tone: m.ncOpen > 0 ? 'warn' : 'ok' },
       ],
       kpis: [],
       hasData: true,
@@ -216,9 +216,9 @@ export function buildReviewAgenda(m: ReviewInputs): AgendaSection[] {
       kind: 'bullets',
       summary: `${plural(m.risksHigh, 'risque élevé/critique', 'risques élevés/critiques')} sur ${m.risksTotal}.`,
       bullets: [
-        { head: 'Niveau de risque —', body: `${plural(m.risksHigh, 'risque élevé ou critique', 'risques élevés ou critiques')} sur ${plural(m.risksTotal, 'risque identifié', 'risques identifiés')}.`, tone: m.risksHigh > 0 ? 'danger' : 'ok' },
-        { head: 'Plan de traitement —', body: treatmentPlanLine(m), tone: m.risksUnplanned + m.risksPlanLate > 0 ? 'warn' : m.risksToReassess > 0 ? 'muted' : 'ok' },
-        { head: 'Opportunité —', body: `mutualisation de ${plural(m.controlsMutualized, 'contrôle', 'contrôles')} entre référentiels — moins d’effort d’audit.`, tone: 'ok' },
+        { head: 'Niveau de risque :', body: `${plural(m.risksHigh, 'risque élevé ou critique', 'risques élevés ou critiques')} sur ${plural(m.risksTotal, 'risque identifié', 'risques identifiés')}.`, tone: m.risksHigh > 0 ? 'danger' : 'ok' },
+        { head: 'Plan de traitement :', body: treatmentPlanLine(m), tone: m.risksUnplanned + m.risksPlanLate > 0 ? 'warn' : m.risksToReassess > 0 ? 'muted' : 'ok' },
+        { head: 'Opportunité :', body: `mutualisation de ${plural(m.controlsMutualized, 'contrôle', 'contrôles')} entre référentiels (moins d’effort d’audit).`, tone: 'ok' },
       ],
       kpis: [],
       hasData: true,
@@ -230,8 +230,8 @@ export function buildReviewAgenda(m: ReviewInputs): AgendaSection[] {
       kind: 'bullets',
       summary: 'Clients, régulateur, salariés, fournisseurs.',
       bullets: [
-        { head: 'Preuves —', body: m.evidencesStale > 0 ? `${plural(m.evidencesStale, 'preuve périmée', 'preuves périmées')} à renouveler.` : 'coffre de preuves à jour.', tone: m.evidencesStale > 0 ? 'warn' : 'ok' },
-        { head: 'Documentaire —', body: m.documentsReviewOverdue > 0 ? `${plural(m.documentsReviewOverdue, 'document', 'documents')} en revue échue.` : 'revues documentaires à jour.', tone: m.documentsReviewOverdue > 0 ? 'warn' : 'ok' },
+        { head: 'Preuves :', body: m.evidencesStale > 0 ? `${plural(m.evidencesStale, 'preuve périmée', 'preuves périmées')} à renouveler.` : 'coffre de preuves à jour.', tone: m.evidencesStale > 0 ? 'warn' : 'ok' },
+        { head: 'Documentaire :', body: m.documentsReviewOverdue > 0 ? `${plural(m.documentsReviewOverdue, 'document', 'documents')} en revue échue.` : 'revues documentaires à jour.', tone: m.documentsReviewOverdue > 0 ? 'warn' : 'ok' },
         ...(m.training ? [trainingBullet(m.training)] : []),
         ...(m.satisfaction ? [satisfactionBullet(m.satisfaction)] : []),
       ],
@@ -243,7 +243,7 @@ export function buildReviewAgenda(m: ReviewInputs): AgendaSection[] {
       clause: '9.3.2 f',
       title: 'Opportunités d’amélioration',
       kind: 'bullets',
-      summary: 'Pistes issues des données ci-dessus — à trancher en séance.',
+      summary: 'Pistes issues des données ci-dessus, à trancher en séance.',
       bullets: [
         { head: 'Automatiser', body: 'la collecte de preuves périodiques pour réduire la péremption.', tone: 'muted' },
         { head: 'Étendre', body: 'la mutualisation des contrôles aux référentiels non couverts.', tone: 'muted' },

@@ -8,6 +8,71 @@
   flex: 1;
 }
 
+/* ── Tableau registre fournisseurs (0px overflow à 1440px) ────────────── */
+.sup-table {
+  width: 100%;
+  min-width: 900px;
+  table-layout: fixed;
+}
+.sup-table th,
+.sup-table td {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.sup-table th:first-child,
+.sup-table td:first-child {
+  padding-left: 14px;
+}
+.sup-table th:last-child,
+.sup-table td:last-child {
+  padding-right: 14px;
+}
+.sup-ellipsis {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sup-table .ds-primary {
+  min-width: 0;
+  overflow: hidden;
+}
+.sup-table .ds-owner {
+  min-width: 0;
+  max-width: 100%;
+}
+.sup-table .ds-chip,
+.sup-table .ds-refchip,
+.sup-table .nc-status,
+.sup-table .fresh-tag,
+.sup-table .sup-rating,
+.sup-table .sup-request {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  justify-content: flex-start;
+}
+.sup-table .ds-chip {
+  padding: 2px 7px;
+  font-size: 11px;
+}
+.sup-table .nc-status {
+  padding: 2px 7px;
+  font-size: 11px;
+}
+.sup-table .sup-rating {
+  font-size: 11px;
+  padding: 2px 7px;
+  gap: 5px;
+}
+.sup-send-btn {
+  padding: 0 8px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
 /* ── Appréciation ─────────────────────────────────────────────────────── */
 .sup-rating {
   display: inline-flex;

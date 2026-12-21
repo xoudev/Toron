@@ -1,5 +1,5 @@
 import type { ExerciseKind, ExerciseResult, ExerciseStatus } from '@toron/core';
-import { date, foreignKey, integer, pgTable, primaryKey, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { date, foreignKey, integer, numeric, pgTable, primaryKey, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 
 import { assets } from './assets.ts';
 import { documents } from './documents.ts';
@@ -17,8 +17,8 @@ export const continuityActivities = pgTable('continuity_activities', {
   ownerUserId: uuid('owner_user_id').references(() => users.id),
   processId: uuid('process_id'),
   criticality: smallint('criticality').notNull(),
-  rtoHours: integer('rto_hours').notNull(),
-  rpoHours: integer('rpo_hours').notNull(),
+  rtoHours: numeric('rto_hours', { precision: 6, scale: 2 }).notNull(),
+  rpoHours: numeric('rpo_hours', { precision: 6, scale: 2 }).notNull(),
   degradedMode: text('degraded_mode'),
   planDocumentId: uuid('plan_document_id'),
   assessedOn: date('assessed_on').notNull(),

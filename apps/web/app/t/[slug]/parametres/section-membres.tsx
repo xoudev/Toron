@@ -499,7 +499,7 @@ function PermissionMatrix({
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       {feedback ? <p className="status" role="status" style={{ margin: 0 }}>{feedback}</p> : null}
 
-      <div className="ds-scroll">
+      <div className="perm-matrix-wrap">
         <table className="perm-matrix">
           <thead>
             <tr>
@@ -514,7 +514,7 @@ function PermissionMatrix({
                     <button
                       type="button"
                       onClick={() => onHighlightRole(highlightedRole === r ? null : r)}
-                      style={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}
+                      style={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}
                     >
                       {MEMBERSHIP_ROLE_LABEL[r]}
                     </button>
@@ -522,7 +522,7 @@ function PermissionMatrix({
                       <button
                         type="button"
                         className="link-btn"
-                        style={{ fontSize: 9.5, textTransform: 'none', letterSpacing: 0 }}
+                        style={{ fontSize: 9, textTransform: 'none', letterSpacing: 0 }}
                         onClick={() => cloneSystemRole(r)}
                       >
                         Dupliquer
@@ -541,7 +541,7 @@ function PermissionMatrix({
                   >
                     <div className="perm-role-head">
                       <span className="perm-role-head-bar">
-                        <span>{cr.name}</span>
+                        <span className="perm-role-name" title={cr.name}>{cr.name}</span>
                         {viewer.canManageMembers ? (
                           <button
                             type="button"

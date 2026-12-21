@@ -11,8 +11,8 @@ export const SURVEY_METHODS = ['nps', 'csat'] as const;
 export type SurveyMethod = (typeof SURVEY_METHODS)[number];
 
 export const SURVEY_METHOD_LABEL: Record<SurveyMethod, string> = {
-  nps: 'NPS — recommandation',
-  csat: 'CSAT — satisfaction',
+  nps: 'NPS : recommandation',
+  csat: 'CSAT : satisfaction',
 };
 
 /** Fenêtre glissante des indicateurs de satisfaction et de réclamations. */

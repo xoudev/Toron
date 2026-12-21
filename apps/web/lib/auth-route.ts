@@ -13,7 +13,7 @@ type AuthHandler = (request: Request) => Promise<Response>;
 
 export const RESET_REQUEST_PATH = '/api/auth/request-password-reset';
 
-const INTERNAL_ERROR_MESSAGE = 'Service momentanément indisponible — réessayez dans quelques instants.';
+const INTERNAL_ERROR_MESSAGE = 'Service momentanément indisponible : réessayez dans quelques instants.';
 
 /**
  * Une erreur qui n'est pas une APIError atteint ce point (onAPIError.throw) :

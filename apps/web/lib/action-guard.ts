@@ -42,7 +42,7 @@ export async function authorizeRole(
   if (ctx.verdict !== 'autorise') {
     return appError(
       'ACCES_REFUSE',
-      'Accès refusé — reconnectez-vous, puis réessayez depuis votre organisation.',
+      'Accès refusé : reconnectez-vous, puis réessayez depuis votre organisation.',
     );
   }
   if (!allowed(ctx.role)) return appError('ROLE_INSUFFISANT', refusal);
@@ -64,7 +64,7 @@ export function authorizeManager(slug: string): Promise<Authorized | AppError> {
   return authorizeRole(
     slug,
     canManageControls,
-    'Votre rôle est en lecture seule — demandez à un RSSI ou responsable qualité d’effectuer cette action.',
+    'Votre rôle est en lecture seule : demandez à un RSSI ou responsable qualité d’effectuer cette action.',
   );
 }
 

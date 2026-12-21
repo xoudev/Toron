@@ -151,39 +151,68 @@ export function PbcPanel({
       {requests.length > 0 ? (
         <div className="ds-table-card">
           <div className="ds-scroll">
-            <table className="ds-table" style={{ minWidth: 780 }}>
+            <table className="ds-table" style={{ width: '100%', minWidth: 820, tableLayout: 'fixed' }}>
               <thead>
                 <tr>
-                  <th style={{ width: 96 }}>Code</th>
-                  <th>Demande & audit</th>
-                  <th style={{ width: 150 }}>Assigné</th>
-                  <th style={{ width: 120 }}>Échéance</th>
-                  <th>Pièce fournie</th>
-                  <th style={{ width: 120 }}>Statut</th>
-                  <th style={{ width: 160, textAlign: 'right' }}>Actions</th>
+                  <th style={{ width: 82 }}>Code</th>
+                  <th>Demande &amp; audit</th>
+                  <th style={{ width: 122 }}>Assigné</th>
+                  <th style={{ width: 96 }}>Échéance</th>
+                  <th style={{ width: 204 }}>Pièce fournie</th>
+                  <th style={{ width: 128 }}>Statut</th>
+                  <th style={{ width: 122, textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {requests.map((r) => (
                   <tr key={r.id} onClick={() => openItem(r)} style={{ background: activeId === r.id ? 'var(--surface-2)' : undefined }}>
-                    <td className="ds-id">{r.code}</td>
+                    <td className="ds-id" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={r.code}>{r.code}</td>
                     <td>
-                      <div className="ds-primary">
-                        {r.title}
-                        {r.auditTitle ? <small>{r.auditTitle}</small> : null}
+                      <div className="ds-primary" style={{ minWidth: 0, overflow: 'hidden' }}>
+                        <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.title}>{r.title}</span>
+                        {r.auditTitle ? <small style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.auditTitle}>{r.auditTitle}</small> : null}
                       </div>
                     </td>
-                    <td className="ds-muted">{r.assigneeName ?? '-'}</td>
-                    <td className="ds-mono">{r.dueDate ?? '-'}</td>
-                    <td>
-                      {r.evidenceTitle ? <span className="ds-chip">Preuve : {r.evidenceTitle}</span> : null}
-                      {r.documentTitle ? <span className="ds-chip" style={{ marginLeft: 4 }}>Doc : {r.documentTitle}</span> : null}
-                      {!r.evidenceTitle && !r.documentTitle ? <span className="ds-muted">Aucune pièce</span> : null}
+                    <td className="ds-muted">
+                      <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.assigneeName ?? undefined}>
+                        {r.assigneeName ?? '-'}
+                      </div>
                     </td>
-                    <td><span className={`pill ${STATUS_PILL[r.status]}`}>{PBC_STATUS_LABEL[r.status]}</span></td>
+                    <td className="ds-mono" style={{ whiteSpace: 'nowrap' }}>{r.dueDate ?? '-'}</td>
+                    <td>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, minWidth: 0 }}>
+                        {r.evidenceTitle ? (
+                          <span
+                            className="ds-chip"
+                            style={{ display: 'inline-block', lineHeight: '20px', verticalAlign: 'middle', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                            title={`Preuve : ${r.evidenceTitle}`}
+                          >
+                            Preuve : {r.evidenceTitle}
+                          </span>
+                        ) : null}
+                        {r.documentTitle ? (
+                          <span
+                            className="ds-chip"
+                            style={{ display: 'inline-block', lineHeight: '20px', verticalAlign: 'middle', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                            title={`Doc : ${r.documentTitle}`}
+                          >
+                            Doc : {r.documentTitle}
+                          </span>
+                        ) : null}
+                        {!r.evidenceTitle && !r.documentTitle ? <span className="ds-muted">Aucune pièce</span> : null}
+                      </div>
+                    </td>
+                    <td>
+                      <span
+                        className={`pill ${STATUS_PILL[r.status]}`}
+                        style={{ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                      >
+                        {PBC_STATUS_LABEL[r.status]}
+                      </span>
+                    </td>
                     <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
-                      <div className="tbl-actions">
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => openItem(r)}>Traiter</button>
+                      <div className="tbl-actions" style={{ justifyContent: 'flex-end', gap: 4 }}>
+                        <button type="button" className="btn btn-ghost btn-sm" style={{ padding: '0 9px' }} onClick={() => openItem(r)}>Traiter</button>
                         {canManage ? (
                           <RowMenu
                             ariaLabel={`Actions pour ${r.code}`}

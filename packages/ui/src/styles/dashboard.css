@@ -330,16 +330,16 @@
   border-radius: 999px;
 }
 .seg--faible {
-  --seg: var(--ok);
+  --seg: var(--risk-low);
 }
 .seg--moyen {
-  --seg: var(--warn);
+  --seg: var(--risk-med);
 }
 .seg--eleve {
-  --seg: var(--accent);
+  --seg: var(--risk-high);
 }
 .seg--critique {
-  --seg: var(--danger);
+  --seg: var(--risk-crit);
 }
 
 .risk-band-chips {

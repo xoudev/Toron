@@ -24,6 +24,7 @@ import { keepValues } from '@/lib/forms';
 import {
   addActionAction,
   addScenarioAction,
+  createActionFromScenarioAction,
   createStudyAction,
   deleteActionAction,
   deleteScenarioAction,
@@ -1183,91 +1184,159 @@ function Workshop5View({
   const [gravByScn, setGravByScn] = useState<Record<string, number | null>>(() =>
     Object.fromEntries(scenarios.filter((s) => s.gravity).map((s) => [s.id, s.gravity!])),
   );
+  const [creatingActionId, setCreatingActionId] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<{ id: string; title: string } | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     setGravByScn(Object.fromEntries(scenarios.map((s) => [s.id, s.gravity ?? null])));
   }, [scenarios]);
 
+  async function handleCreateAction(scenarioId: string) {
+    setCreatingActionId(scenarioId);
+    setActionError(null);
+    try {
+      const res = await createActionFromScenarioAction(slug, { scenarioId });
+      if (res.ok) {
+        setActionNotice({ id: res.data.actionId, title: res.data.title });
+      } else {
+        setActionError(res.error.message);
+      }
+    } finally {
+      setCreatingActionId(null);
+    }
+  }
+
   return (
-    <div className="ds-table-card">
-      <div className="ds-scroll">
-        <table className="ds-table" style={{ minWidth: 820 }}>
-          <thead>
-            <tr>
-              <th style={{ width: 92 }}>ID</th>
-              <th>Scénario opérationnel</th>
-              <th style={{ width: 110 }}>Vraisemblance</th>
-              <th style={{ width: 185 }}>Gravité</th>
-              <th style={{ width: 135 }}>Registre</th>
-              {canManage ? <th style={{ width: 220, textAlign: 'right' }}>Actions</th> : null}
-            </tr>
-          </thead>
-          <tbody>
-            {scenarios.length === 0 ? (
-              <tr><td colSpan={6} className="ds-empty">Aucun scénario opérationnel : construisez-les à l’Atelier 4.</td></tr>
-            ) : scenarios.map((s) => {
-              const g = gravByScn[s.id] ?? s.gravity ?? 0;
-              return (
-                <tr key={s.id} style={{ cursor: 'default' }}>
-                  <td className="ds-id">{refCode('SCN', s.id)}</td>
-                  <td>
-                    <div className="ds-primary">
-                      {s.riskSource}
-                      <small>→ {s.targetObjective} ({s.actions.length} étapes)</small>
-                    </div>
-                  </td>
-                  <td>
-                    {s.likelihood ? (
-                      <span className="ds-mono" style={{ color: LV_TONE[s.likelihood], fontWeight: 700 }}>
-                        {s.likelihood.toUpperCase()} · {LIKELIHOOD_LABEL[s.likelihood]}
-                      </span>
-                    ) : <span className="ds-muted">Non coté</span>}
-                  </td>
-                  <td>
-                    <select
-                      value={g || ''}
-                      disabled={!canManage || Boolean(s.generatedRiskId)}
-                      onChange={(e) => {
-                        const next = e.target.value === '' ? null : Number(e.target.value);
-                        setGravByScn((p) => ({ ...p, [s.id]: next }));
-                        onGravityChange(s, next);
-                      }}
-                    >
-                      <option value="">Choisir…</option>
-                      {gravityLabels.map((l, i) => <option key={i} value={i + 1}>{i + 1} · {l}</option>)}
-                    </select>
-                  </td>
-                  <td>
-                    {s.generatedRiskId ? (
-                      <a className="link-btn" href={`/t/${slug}/risques?ouvrir=${s.generatedRiskId}`}>Voir le risque ↗</a>
-                    ) : <span className="ds-muted">Non versé</span>}
-                  </td>
-                  {canManage ? (
-                    <td style={{ textAlign: 'right' }}>
-                      <div className="row-actions">
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => onJumpToScenario(s.id)}>Kill chain</button>
-                        {s.generatedRiskId ? (
-                          <button type="button" className="btn btn-danger-ghost btn-sm" disabled={pending} onClick={() => onRun(() => unlinkRiskAction(slug, { scenarioId: s.id }))}>
-                            Délier
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            disabled={pending || !scopeId || !s.likelihood || !g}
-                            onClick={() => scopeId && g ? onRun(() => generateRiskAction(slug, { scenarioId: s.id, scopeId, gravity: g })) : undefined}
-                          >
-                            Verser
-                          </button>
-                        )}
+    <div style={{ display: 'grid', gap: 10 }}>
+      {actionNotice ? (
+        <div
+          className="status"
+          role="status"
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', margin: 0 }}
+        >
+          <span>
+            Action corrective créée : <b>{actionNotice.title}</b>.{' '}
+            <a className="link-btn" href={`/t/${slug}/plan-action?ouvrir=${actionNotice.id}`}>
+              Ouvrir dans le plan d’action ↗
+            </a>
+          </span>
+          <button
+            type="button"
+            className="link-btn"
+            aria-label="Fermer la notification"
+            onClick={() => setActionNotice(null)}
+          >
+            ×
+          </button>
+        </div>
+      ) : null}
+      {actionError ? <p className="form-error" role="alert" style={{ margin: 0 }}>{actionError}</p> : null}
+      <div className="ds-table-card">
+        <div className="ds-scroll">
+          <table className="ds-table" style={{ minWidth: 880 }}>
+            <thead>
+              <tr>
+                <th style={{ width: 92 }}>ID</th>
+                <th>Scénario opérationnel</th>
+                <th style={{ width: 110 }}>Vraisemblance</th>
+                <th style={{ width: 185 }}>Gravité</th>
+                <th style={{ width: 135 }}>Registre</th>
+                {canManage ? <th style={{ width: 280, textAlign: 'right' }}>Actions</th> : null}
+              </tr>
+            </thead>
+            <tbody>
+              {scenarios.length === 0 ? (
+                <tr><td colSpan={6} className="ds-empty">Aucun scénario opérationnel : construisez-les à l’Atelier 4.</td></tr>
+              ) : scenarios.map((s) => {
+                const g = gravByScn[s.id] ?? s.gravity ?? 0;
+                const busyAction = creatingActionId === s.id;
+                return (
+                  <tr key={s.id} style={{ cursor: 'default' }}>
+                    <td className="ds-id">{refCode('SCN', s.id)}</td>
+                    <td>
+                      <div className="ds-primary">
+                        {s.riskSource}
+                        <small>→ {s.targetObjective} ({s.actions.length} étapes)</small>
                       </div>
                     </td>
-                  ) : null}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    <td>
+                      {s.likelihood ? (
+                        <span className="ds-mono" style={{ color: LV_TONE[s.likelihood], fontWeight: 700 }}>
+                          {s.likelihood.toUpperCase()} · {LIKELIHOOD_LABEL[s.likelihood]}
+                        </span>
+                      ) : <span className="ds-muted">Non coté</span>}
+                    </td>
+                    <td>
+                      <select
+                        value={g || ''}
+                        disabled={!canManage || Boolean(s.generatedRiskId)}
+                        onChange={(e) => {
+                          const next = e.target.value === '' ? null : Number(e.target.value);
+                          setGravByScn((p) => ({ ...p, [s.id]: next }));
+                          onGravityChange(s, next);
+                        }}
+                      >
+                        <option value="">Choisir…</option>
+                        {gravityLabels.map((l, i) => <option key={i} value={i + 1}>{i + 1} · {l}</option>)}
+                      </select>
+                    </td>
+                    <td>
+                      {s.generatedRiskId ? (
+                        <a className="link-btn" href={`/t/${slug}/risques?ouvrir=${s.generatedRiskId}`}>Voir le risque ↗</a>
+                      ) : <span className="ds-muted">Non versé</span>}
+                    </td>
+                    {canManage ? (
+                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <div className="row-actions" style={{ flexWrap: 'nowrap', gap: 6 }}>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            style={{ whiteSpace: 'nowrap' }}
+                            onClick={() => onJumpToScenario(s.id)}
+                          >
+                            Kill chain
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            style={{ whiteSpace: 'nowrap' }}
+                            disabled={pending || busyAction}
+                            title="Créer une action corrective dans le plan d’action"
+                            onClick={() => void handleCreateAction(s.id)}
+                          >
+                            {busyAction ? 'Création…' : '+ Action'}
+                          </button>
+                          {s.generatedRiskId ? (
+                            <button
+                              type="button"
+                              className="btn btn-danger-ghost btn-sm"
+                              style={{ whiteSpace: 'nowrap' }}
+                              disabled={pending}
+                              onClick={() => onRun(() => unlinkRiskAction(slug, { scenarioId: s.id }))}
+                            >
+                              Délier
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              style={{ whiteSpace: 'nowrap' }}
+                              disabled={pending || !scopeId || !s.likelihood || !g}
+                              onClick={() => scopeId && g ? onRun(() => generateRiskAction(slug, { scenarioId: s.id, scopeId, gravity: g })) : undefined}
+                            >
+                              Verser
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    ) : null}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

@@ -296,7 +296,7 @@ export const DOCUMENT_TEMPLATE_CATALOG: readonly RichDocumentTemplate[] = [
     defaultTitle: 'Procédure de gestion des incidents de sécurité et notification NIS 2 / RGPD',
     docType: 'procedure',
     category: 'smsi',
-    normRef: 'ISO 27001 A.5.24–A.5.28 · NIS 2 Art. 23 · RGPD Art. 33',
+    normRef: 'ISO 27001 A.5.24 à A.5.28 · NIS 2 Art. 23 · RGPD Art. 33',
     description: 'Détection, qualification, chronologie ANSSI 24h/72h/J+30, volet CNIL 72h et RETEX.',
     html:
       H1('Procédure de gestion des incidents et notification réglementaire') +
@@ -321,7 +321,7 @@ export const DOCUMENT_TEMPLATE_CATALOG: readonly RichDocumentTemplate[] = [
     defaultTitle: 'Plan de continuité et de reprise d’activité (PCA / PRA)',
     docType: 'pca_pra',
     category: 'continuite',
-    normRef: 'ISO 27001 A.5.29–A.5.30 · ISO 22301 · NIS 2',
+    normRef: 'ISO 27001 A.5.29 à A.5.30 · ISO 22301 · NIS 2',
     description: 'Activités critiques, objectifs DMIA/RTO et PDMA/RPO, cellule de crise, bascule et tests annuels.',
     html:
       H1('Plan de continuité et de reprise d’activité (PCA / PRA)') +
@@ -370,7 +370,7 @@ export const DOCUMENT_TEMPLATE_CATALOG: readonly RichDocumentTemplate[] = [
     defaultTitle: 'Politique de gestion des identités, accès et authentification',
     docType: 'politique',
     category: 'smsi',
-    normRef: 'ISO 27001 A.5.15–A.5.18 · A.8.5 · NIS 2',
+    normRef: 'ISO 27001 A.5.15 à A.5.18 · A.8.5 · NIS 2',
     description: 'Moindre privilège, cycle JML (arrivée/mobilité/départ), MFA obligatoire et revues d’accès.',
     html:
       H1('Politique de gestion des identités et des accès') +
@@ -460,13 +460,13 @@ export function buildProcessDocumentHtml(proc: ProcessDocumentSource, tenantName
   const famLabel = PROCESS_FAMILY_LABEL[proc.family];
   const wfLabel = WORKFLOW_LABEL[proc.workflow];
   const cell = (items: readonly string[]) =>
-    items.length > 0 ? items.map((x) => escapeHtml(x)).join('<br>') : '—';
+    items.length > 0 ? items.map((x) => escapeHtml(x)).join('<br>') : '-';
 
   const kpiRows = proc.kpis.length > 0
     ? proc.kpis
         .map(
           (k) =>
-            `<tr><td>${escapeHtml(k.label)}</td><td>${escapeHtml(k.actual || '—')}</td><td>${escapeHtml(k.target || '—')}</td><td>${
+            `<tr><td>${escapeHtml(k.label)}</td><td>${escapeHtml(k.actual || '-')}</td><td>${escapeHtml(k.target || '-')}</td><td>${
               k.tone === 'ok' ? 'Conforme' : k.tone === 'warn' ? 'À surveiller' : k.tone === 'danger' ? 'En alerte' : 'Suivi'
             }</td></tr>`,
         )
@@ -484,7 +484,7 @@ export function buildProcessDocumentHtml(proc: ProcessDocumentSource, tenantName
 
   const riskItems = proc.risks.length > 0
     ? `<ul>${proc.risks
-        .map((r) => `<li>${escapeHtml(r.title)}${r.netBand ? ` — niveau net : ${escapeHtml(r.netBand)}` : ''}</li>`)
+        .map((r) => `<li>${escapeHtml(r.title)}${r.netBand ? ` (niveau net : ${escapeHtml(r.netBand)})` : ''}</li>`)
         .join('')}</ul>`
     : '<p>Aucun risque rattaché depuis le registre.</p>';
 

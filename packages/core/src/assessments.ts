@@ -152,8 +152,8 @@ export function recyfPreExclusions(
     refs: means.filter((m) => (entity === 'ei' ? !m.ei : !m.ee)).map((m) => m.ref),
     justification:
       entity === 'ei'
-        ? `Mesure exigée des seules entités essentielles (${label}) — organisation qualifiée entité importante.`
-        : `Mesure exigée des seules entités importantes (${label}) — organisation qualifiée entité essentielle.`,
+        ? `Mesure exigée des seules entités essentielles (${label}) : organisation qualifiée entité importante.`
+        : `Mesure exigée des seules entités importantes (${label}) : organisation qualifiée entité essentielle.`,
   };
 }
 

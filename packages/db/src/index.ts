@@ -287,11 +287,13 @@ export {
   recomputeLikelihood,
   generateRiskFromScenario,
   unlinkRiskFromScenario,
+  getEbiosScenarioRef,
   listStudies,
   getStudy,
   type StudySummary,
   type StudyDetail,
   type EbiosScenarioRow,
+  type EbiosScenarioRef,
   type EbiosActionRow,
 } from './queries/ebios.ts';
 export {

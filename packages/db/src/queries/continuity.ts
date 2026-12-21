@@ -58,8 +58,8 @@ interface RawActivity {
   process_id: string | null;
   process_name: string | null;
   criticality: number;
-  rto_hours: number;
-  rpo_hours: number;
+  rto_hours: number | string;
+  rpo_hours: number | string;
   degraded_mode: string | null;
   plan_document_id: string | null;
   plan_document_title: string | null;
@@ -98,6 +98,8 @@ export async function listContinuityActivities(tx: TenantTx, today: string): Pro
   `)) as unknown as RawActivity[];
   return rows.map((r) => {
     const last = r.last_exercise ? parseJson<ContinuityActivityRow['lastExercise']>(r.last_exercise) : null;
+    const rtoHours = Number(r.rto_hours);
+    const rpoHours = Number(r.rpo_hours);
     return {
       id: r.id,
       name: r.name,
@@ -107,8 +109,8 @@ export async function listContinuityActivities(tx: TenantTx, today: string): Pro
       processId: r.process_id,
       processName: r.process_name,
       criticality: r.criticality as Criticality,
-      rtoHours: r.rto_hours,
-      rpoHours: r.rpo_hours,
+      rtoHours,
+      rpoHours,
       degradedMode: r.degraded_mode,
       planDocumentId: r.plan_document_id,
       planDocumentTitle: r.plan_document_title,
@@ -118,7 +120,7 @@ export async function listContinuityActivities(tx: TenantTx, today: string): Pro
       suppliers: parseJson<Ref[]>(r.suppliers),
       lastExercise: last,
       nextExerciseOn: r.next_exercise_on,
-      state: activityContinuityState({ rtoHours: r.rto_hours, lastExercise: last }, today),
+      state: activityContinuityState({ rtoHours, lastExercise: last }, today),
     };
   });
 }
@@ -153,7 +155,14 @@ export async function createContinuityActivity(
   input: ContinuityActivityInput & { tenantId: string; createdBy: string },
   deps: { assetIds: readonly string[]; supplierIds: readonly string[] },
 ): Promise<string> {
-  const [row] = await tx.insert(schema.continuityActivities).values(input).returning({ id: schema.continuityActivities.id });
+  const [row] = await tx
+    .insert(schema.continuityActivities)
+    .values({
+      ...input,
+      rtoHours: String(input.rtoHours),
+      rpoHours: String(input.rpoHours),
+    })
+    .returning({ id: schema.continuityActivities.id });
   await setActivityDependencies(tx, input.tenantId, row!.id, deps.assetIds, deps.supplierIds);
   return row!.id;
 }
@@ -163,8 +172,15 @@ export async function updateContinuityActivity(
   tx: TenantTx, tenantId: string, activityId: string, input: ContinuityActivityInput,
   deps: { assetIds: readonly string[]; supplierIds: readonly string[] },
 ): Promise<number> {
-  const updated = await tx.update(schema.continuityActivities).set(input)
-    .where(eq(schema.continuityActivities.id, activityId)).returning({ id: schema.continuityActivities.id });
+  const updated = await tx
+    .update(schema.continuityActivities)
+    .set({
+      ...input,
+      rtoHours: String(input.rtoHours),
+      rpoHours: String(input.rpoHours),
+    })
+    .where(eq(schema.continuityActivities.id, activityId))
+    .returning({ id: schema.continuityActivities.id });
   if (updated.length > 0) await setActivityDependencies(tx, tenantId, activityId, deps.assetIds, deps.supplierIds);
   return updated.length;
 }
@@ -189,7 +205,14 @@ export async function getContinuityActivityRef(tx: TenantTx, activityId: string)
     })
     .from(schema.continuityActivities)
     .where(eq(schema.continuityActivities.id, activityId));
-  return row ? { ...row, criticality: row.criticality as Criticality } : null;
+  return row
+    ? {
+        ...row,
+        criticality: row.criticality as Criticality,
+        rtoHours: Number(row.rtoHours),
+        rpoHours: Number(row.rpoHours),
+      }
+    : null;
 }
 
 export interface ContinuityExerciseRef {

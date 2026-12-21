@@ -7,6 +7,7 @@ import {
   canManageContinuity,
   continuitySummary,
   exerciseError,
+  formatContinuityHours,
 } from './continuity.ts';
 
 const TODAY = '2026-10-08';
@@ -21,6 +22,8 @@ describe('état des activités critiques', () => {
   it('une reprise mesurée au-delà de la DMIA vaut objectif manqué, quel que soit le résultat déclaré', () => {
     expect(activityContinuityState({ rtoHours: 24, lastExercise: { heldOn: '2026-06-20', result: 'atteint', recoveryMinutes: 270 } }, TODAY)).toBe('teste');
     expect(activityContinuityState({ rtoHours: 4, lastExercise: { heldOn: '2026-06-20', result: 'atteint', recoveryMinutes: 270 } }, TODAY)).toBe('objectif_manque');
+    expect(activityContinuityState({ rtoHours: 0.5, lastExercise: { heldOn: '2026-06-20', result: 'atteint', recoveryMinutes: 25 } }, TODAY)).toBe('teste');
+    expect(activityContinuityState({ rtoHours: 0.5, lastExercise: { heldOn: '2026-06-20', result: 'atteint', recoveryMinutes: 35 } }, TODAY)).toBe('objectif_manque');
     expect(activityContinuityState({ rtoHours: 24, lastExercise: { heldOn: '2026-06-20', result: 'non_atteint', recoveryMinutes: null } }, TODAY)).toBe('objectif_manque');
     expect(activityContinuityState({ rtoHours: 8, lastExercise: { heldOn: '2026-05-14', result: 'partiel', recoveryMinutes: null } }, TODAY)).toBe('partiel');
   });
@@ -30,11 +33,26 @@ describe('état des activités critiques', () => {
   });
 });
 
+describe('formatage des durées DMIA / PDMA', () => {
+  it('formate les durées infra-horaires, mixtes, entières et multi-jours', () => {
+    expect(formatContinuityHours(0)).toBe('immédiate');
+    expect(formatContinuityHours(0.25)).toBe('15 min');
+    expect(formatContinuityHours(0.5)).toBe('30 min');
+    expect(formatContinuityHours(1.5)).toBe('1 h 30');
+    expect(formatContinuityHours(4)).toBe('4 h');
+    expect(formatContinuityHours(24)).toBe('24 h');
+    expect(formatContinuityHours(48)).toBe('2 j');
+    expect(formatContinuityHours(72)).toBe('3 j');
+  });
+});
+
 describe('saisie', () => {
-  it('DMIA et PDMA en heures entières, positives, d’un an au plus', () => {
+  it('DMIA et PDMA en heures positives (entières ou décimales), d’un an au plus', () => {
     expect(activityError({ rtoHours: 8, rpoHours: 1 })).toBeNull();
+    expect(activityError({ rtoHours: 0, rpoHours: 0.25 })).toBeNull();
+    expect(activityError({ rtoHours: 1.5, rpoHours: 0.5 })).toBeNull();
     expect(activityError({ rtoHours: -1, rpoHours: 1 })).toMatch(/positives/);
-    expect(activityError({ rtoHours: 1.5, rpoHours: 1 })).toMatch(/entières/);
+    expect(activityError({ rtoHours: Number.NaN, rpoHours: 1 })).toMatch(/positives/);
     expect(activityError({ rtoHours: 9000, rpoHours: 1 })).toMatch(/un an/);
   });
 

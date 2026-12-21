@@ -109,7 +109,7 @@ export function nis2Qualification(i: Nis2Input): Nis2Qualification {
     reason = `${sector.label} (annexe ${sector.annex === 1 ? 'I' : 'II'}), ${COMPANY_SIZE_LABEL[size]}.`;
   }
   if (i.override && i.override !== computed) {
-    return { status: i.override, computed, overridden: true, reason: `${NIS2_STATUS_LABEL[i.override]} retenue par l’organisation — critères seuls : ${NIS2_STATUS_LABEL[computed].toLowerCase()}.` };
+    return { status: i.override, computed, overridden: true, reason: `${NIS2_STATUS_LABEL[i.override]} retenue par l’organisation (critères seuls : ${NIS2_STATUS_LABEL[computed].toLowerCase()}).` };
   }
   return { status: computed, computed, overridden: false, reason };
 }

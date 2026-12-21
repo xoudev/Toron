@@ -164,34 +164,26 @@ export function StudioPaper({
   return (
     <div className="doc-canvas-desk">
       <div
-        ref={sheetRef}
-        className={`doc-a4-sheet doc-preset--${style.layout} doc-orient--${style.orientation} doc-logo-pos--${style.logoPosition}${mode === 'preview' ? ' is-preview' : ''}`}
-        style={cssVars}
+        className="doc-a4-stage"
+        style={{ '--doc-page-w': `${spec.page.widthMm}mm` } as CSSProperties}
       >
-        {style.watermarkText.trim() ? (
-          <div className="doc-paper-watermark" aria-hidden="true">
-            {style.watermarkText.trim()}
-          </div>
-        ) : null}
+        <div
+          ref={sheetRef}
+          className={`doc-a4-sheet doc-preset--${style.layout} doc-orient--${style.orientation} doc-logo-pos--${style.logoPosition}${mode === 'preview' ? ' is-preview' : ''}`}
+          style={cssVars}
+        >
+          {style.watermarkText.trim() ? (
+            <div className="doc-paper-watermark" aria-hidden="true">
+              {style.watermarkText.trim()}
+            </div>
+          ) : null}
 
-        {/* Marqueurs discrets de rythme de page A4 (masques a l'impression) */}
-        {pageMarkers.map((pageNum) => (
-          <div
-            key={pageNum}
-            className="doc-page-rhythm-marker"
-            style={{ top: `${Math.round(pageNum * spec.page.heightPx96)}px` }}
-            aria-hidden="true"
-          >
-            <span>Fin de page {pageNum} · A4</span>
-          </div>
-        ))}
+          {/* Bandeau superieur Officiel (4pt solid brand-accent en bord de feuille) */}
+          {style.layout === 'officiel' && style.showCartouche ? (
+            <div className="doc-officiel-topbar" aria-hidden="true" />
+          ) : null}
 
-        {/* Bandeau superieur Officiel (4pt solid brand-accent en bord de feuille) */}
-        {style.layout === 'officiel' && style.showCartouche ? (
-          <div className="doc-officiel-topbar" aria-hidden="true" />
-        ) : null}
-
-        <div className="doc-a4-inner">
+          <div className="doc-a4-inner">
           {/* En-tete / Cartouche Page 1 selon les 4 presets exacts */}
           {style.showCartouche ? (
             <>
@@ -337,6 +329,20 @@ export function StudioPaper({
             </span>
           </footer>
         </div>
+        </div>
+
+        {/* Marqueurs discrets de pagination A4 dans la gouttiere droite, hors de la feuille */}
+        {pageMarkers.map((pageNum) => (
+          <div
+            key={pageNum}
+            className="doc-page-rhythm-marker"
+            style={{ top: `${Math.round(pageNum * spec.page.heightPx96)}px` }}
+            aria-hidden="true"
+          >
+            <span className="doc-page-rhythm-notch" />
+            <span className="doc-page-rhythm-label">Page {pageNum + 1}</span>
+          </div>
+        ))}
       </div>
     </div>
   );

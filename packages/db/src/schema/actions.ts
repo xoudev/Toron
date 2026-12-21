@@ -30,6 +30,11 @@ export const actions = pgTable('actions', {
   priority: actionPriority('priority').notNull().default('p2'),
   effort: integer('effort'),
   status: actionStatus('status').notNull().default('planifie'),
+  externalTicketProvider: text('external_ticket_provider'),
+  externalTicketKey: text('external_ticket_key'),
+  externalTicketUrl: text('external_ticket_url'),
+  externalTicketStatus: text('external_ticket_status'),
+  externalTicketSyncedAt: timestamp('external_ticket_synced_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

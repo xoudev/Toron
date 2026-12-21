@@ -9,7 +9,7 @@ import { ToriMascot } from '@/components/tori-mascot';
 import { saveAiConfigAction, testAiConnectionAction } from './ai-actions';
 import type { Viewer } from './parametres-client';
 
-const RECOMMENDED_MODELS = ['qwen2.5:1.5b', 'qwen2.5:3b', 'llama3.2:3b', 'mistral:7b'];
+const RECOMMENDED_MODELS = ['qwen2.5:3b', 'qwen2.5:7b', 'mistral:7b', 'qwen2.5:1.5b'];
 
 export function SectionIa({
   slug,
@@ -130,9 +130,9 @@ export function SectionIa({
                   snippet: 'docker compose --profile ai up -d',
                 },
                 {
-                  title: '2. Télécharger le modèle léger recommandé (qwen2.5:1.5b)',
-                  body: 'qwen2.5:1.5b fonctionne rapidement même sur CPU seul (environ 1 Go RAM). Sur serveur doté de plus de mémoire ou GPU, vous pouvez également installer llama3.2:3b ou mistral:7b.',
-                  snippet: 'docker exec -it toron-ollama ollama pull qwen2.5:1.5b',
+                  title: '2. Télécharger le modèle local recommandé (qwen2.5:3b)',
+                  body: 'qwen2.5:3b offre une excellente compréhension du français métier et un suivi rigoureux des faits même sur CPU (environ 2 Go RAM). Sur serveur doté d’un GPU ou de plus de RAM, qwen2.5:7b ou mistral:7b sont également d’excellents choix.',
+                  snippet: 'docker exec -it toron-ollama ollama pull qwen2.5:3b',
                 },
                 {
                   title: '3. Vérifier la connexion dans Toron',
@@ -200,7 +200,7 @@ export function SectionIa({
                 onChange={(e) => setModel(e.target.value)}
                 disabled={!viewer.canConfigure || isExtractive}
                 required={!isExtractive}
-                placeholder="qwen2.5:1.5b"
+                placeholder="qwen2.5:3b"
               />
             </label>
 

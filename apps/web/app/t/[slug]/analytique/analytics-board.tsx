@@ -37,6 +37,29 @@ function buildPolyline(points: { x: number; y: number }[]): string {
   return points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
 }
 
+function buildTopRoundedBarPath(
+  cx: number,
+  bottomY: number,
+  width: number,
+  height: number,
+  radius: number,
+): string {
+  if (height <= 0 || width <= 0) return '';
+  const r = Math.min(radius, width / 2, height);
+  const left = cx - width / 2;
+  const right = cx + width / 2;
+  const top = bottomY - height;
+  return [
+    `M ${left.toFixed(1)} ${bottomY.toFixed(1)}`,
+    `V ${(top + r).toFixed(1)}`,
+    `A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${(left + r).toFixed(1)} ${top.toFixed(1)}`,
+    `H ${(right - r).toFixed(1)}`,
+    `A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${right.toFixed(1)} ${(top + r).toFixed(1)}`,
+    `V ${bottomY.toFixed(1)}`,
+    'Z',
+  ].join(' ');
+}
+
 export function AnalyticsBoard({
   slug,
   canEdit,
@@ -75,24 +98,39 @@ export function AnalyticsBoard({
         ]),
   ];
 
-  // SVG coordinates (width 720, height 220, padding 36/24)
+  // Shared horizontal scale for both charts (band-centered slots with inner horizontal padding)
   const W = 720;
-  const H = 220;
-  const padL = 42;
+  const padL = 48;
   const padR = 20;
-  const padT = 18;
-  const padB = 34;
   const plotW = W - padL - padR;
-  const plotH = H - padT - padB;
+  const innerPadX = 12;
+  const innerW = plotW - innerPadX * 2;
+  const slotW = innerW / Math.max(1, series.length);
+  const xFor = (idx: number) => padL + innerPadX + slotW * (idx + 0.5);
 
-  const xFor = (idx: number) =>
-    series.length <= 1 ? padL + plotW / 2 : padL + (idx / (series.length - 1)) * plotW;
-  const yPct = (pct: number) => padT + plotH - (Math.max(0, Math.min(100, pct)) / 100) * plotH;
+  // Line chart vertical scale
+  const lineH = 220;
+  const linePadT = 18;
+  const linePadB = 34;
+  const linePlotH = lineH - linePadT - linePadB;
+  const lineBaselineY = linePadT + linePlotH;
+  const yPct = (pct: number) =>
+    lineBaselineY - (Math.max(0, Math.min(100, pct)) / 100) * linePlotH;
 
   const compPts = series.map((s, i) => ({ x: xFor(i), y: yPct(s.compliancePct), val: s.compliancePct, label: s.capturedOn }));
   const freshPts = series.map((s, i) => ({ x: xFor(i), y: yPct(s.evidencesFreshPct), val: s.evidencesFreshPct, label: s.capturedOn }));
 
-  const maxRisk = Math.max(4, ...series.map((s) => s.risksCritical + s.risksHigh + s.vulnsOpen));
+  // Bar chart vertical scale (even ceiling >= 4 so midpoint tick is always an integer)
+  const barSvgH = 164;
+  const barPadT = 26;
+  const barPadB = 34;
+  const barPlotH = barSvgH - barPadT - barPadB;
+  const barBaselineY = barPadT + barPlotH;
+  const barW = Math.min(28, Math.max(10, Math.floor(slotW * 0.56)));
+  const rawMaxRisk = Math.max(0, ...series.map((s) => s.risksCritical + s.risksHigh + s.vulnsOpen));
+  const maxRisk = rawMaxRisk <= 4 ? 4 : Math.ceil(rawMaxRisk / 2) * 2;
+  const barTicks = [0, maxRisk / 2, maxRisk];
+  const yRisk = (val: number) => barBaselineY - (Math.max(0, val) / maxRisk) * barPlotH;
 
   return (
     <div style={{ display: 'grid', gap: 22 }}>
@@ -124,7 +162,7 @@ export function AnalyticsBoard({
       </section>
 
       {/* 12-Month Compliance & Freshness Trend */}
-      <section className="card settings-card">
+      <section className="card settings-card" style={{ minWidth: 0 }}>
         <div className="settings-card-head">
           <div>
             <h2>Évolution 12 mois : Conformité & Fraîcheur des preuves</h2>
@@ -158,43 +196,67 @@ export function AnalyticsBoard({
             Conformité (%)
           </span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ width: 10, height: 10, borderRadius: 99, background: '#38bdf8', display: 'inline-block' }} />
+            <span style={{ width: 10, height: 10, borderRadius: 99, background: 'var(--info)', display: 'inline-block' }} />
             Fraîcheur des preuves (%)
           </span>
           <span className="ds-muted">{snapshots.length} instantané{snapshots.length > 1 ? 's' : ''} archivé{snapshots.length > 1 ? 's' : ''}</span>
         </div>
 
-        <div style={{ width: '100%', overflowX: 'auto' }}>
-          <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', minWidth: 520, height: 'auto', display: 'block' }} role="img" aria-label="Courbe d'évolution conformité et fraîcheur sur 12 mois">
-            {[0, 25, 50, 75, 100].map((v) => {
-              const y = yPct(v);
-              return (
-                <g key={v}>
-                  <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="var(--border)" strokeDasharray="3 4" />
-                  <text x={padL - 8} y={y + 4} textAnchor="end" fontSize="11" fill="var(--text-2)">{v}%</text>
-                </g>
-              );
-            })}
+        <div className="an-chart-wrap">
+          <svg
+            viewBox={`0 0 ${W} ${lineH}`}
+            className="an-chart-svg"
+            role="img"
+            aria-label="Courbe d'évolution conformité et fraîcheur sur 12 mois"
+          >
+            {/* Gridlines and baseline behind series */}
+            <g aria-hidden="true">
+              {[0, 25, 50, 75, 100].map((v) => {
+                const y = yPct(v);
+                return (
+                  <line
+                    key={v}
+                    x1={padL}
+                    y1={y}
+                    x2={W - padR}
+                    y2={y}
+                    className={v === 0 ? 'an-chart-baseline' : 'an-chart-grid'}
+                  />
+                );
+              })}
+            </g>
+
+            {/* Y axis ticks */}
+            <g>
+              {[0, 25, 50, 75, 100].map((v) => {
+                const y = yPct(v);
+                return (
+                  <text key={v} x={padL - 10} y={y + 3.5} textAnchor="end" className="an-chart-tick">
+                    {v}%
+                  </text>
+                );
+              })}
+            </g>
 
             {series.length > 1 ? (
               <>
-                <polyline fill="none" stroke="#38bdf8" strokeWidth="2.2" points={buildPolyline(freshPts)} />
+                <polyline fill="none" stroke="var(--info)" strokeWidth="2.2" points={buildPolyline(freshPts)} />
                 <polyline fill="none" stroke="var(--accent)" strokeWidth="2.6" points={buildPolyline(compPts)} />
               </>
             ) : null}
 
             {compPts.map((p, idx) => (
               <g key={`c-${idx}`}>
-                <circle cx={p.x} cy={p.y} r="4.5" fill="var(--accent)" />
+                <circle cx={p.x} cy={p.y} r="4.5" fill="var(--accent)" stroke="var(--surface)" strokeWidth="1.5" />
                 <title>{`${p.label} : Conformité : ${p.val}%`}</title>
-                <text x={p.x} y={H - 10} textAnchor="middle" fontSize="10.5" fill="var(--text-2)">
+                <text x={p.x} y={lineBaselineY + 20} textAnchor="middle" className="an-chart-tick">
                   {p.label.slice(5)}
                 </text>
               </g>
             ))}
             {freshPts.map((p, idx) => (
               <g key={`f-${idx}`}>
-                <circle cx={p.x} cy={p.y} r="3.8" fill="#38bdf8" />
+                <circle cx={p.x} cy={p.y} r="3.8" fill="var(--info)" stroke="var(--surface)" strokeWidth="1.5" />
                 <title>{`${p.label} : Fraîcheur preuves : ${p.val}%`}</title>
               </g>
             ))}
@@ -202,33 +264,66 @@ export function AnalyticsBoard({
         </div>
 
         {/* Risk & Vulnerability trend bars */}
-        <div style={{ paddingTop: 14, borderTop: '1px solid var(--border)', display: 'grid', gap: 10 }}>
+        <div className="an-chart-section">
           <span className="drawer-section-label">Exposition risques élevés/critiques & vulnérabilités ouvertes</span>
-          <svg viewBox={`0 0 ${W} 150`} style={{ width: '100%', minWidth: 520, height: 'auto', display: 'block' }} role="img" aria-label="Exposition aux risques et vulnérabilités">
-            {[0, Math.ceil(maxRisk / 2), maxRisk].map((v) => {
-              const y = 14 + (104 - (v / maxRisk) * 104);
-              return (
-                <g key={v}>
-                  <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="var(--border)" strokeDasharray="3 4" />
-                  <text x={padL - 8} y={y + 4} textAnchor="end" fontSize="11" fill="var(--text-2)">{v}</text>
-                </g>
-              );
-            })}
-            {series.map((s, idx) => {
-              const x = xFor(idx);
-              const total = s.risksCritical + s.risksHigh + s.vulnsOpen;
-              const barH = Math.max(3, (total / maxRisk) * 104);
-              const y = 118 - barH;
-              return (
-                <g key={s.id}>
-                  <rect x={x - 14} y={y} width={28} height={barH} rx={4} fill="var(--accent)" opacity={0.85} />
-                  <text x={x} y={y - 5} textAnchor="middle" fontSize="10.5" fontWeight="600" fill="var(--text)">{total}</text>
-                  <text x={x} y={136} textAnchor="middle" fontSize="10.5" fill="var(--text-2)">{s.capturedOn.slice(5)}</text>
-                  <title>{`${s.capturedOn} : ${s.risksCritical} critiques, ${s.risksHigh} élevés, ${s.vulnsOpen} vulnérabilités`}</title>
-                </g>
-              );
-            })}
-          </svg>
+          <div className="an-chart-wrap">
+            <svg
+              viewBox={`0 0 ${W} ${barSvgH}`}
+              className="an-chart-svg"
+              role="img"
+              aria-label="Exposition aux risques et vulnérabilités"
+            >
+              {/* Gridlines and 0 baseline drawn behind bars */}
+              <g aria-hidden="true">
+                {barTicks.map((v) => {
+                  const y = yRisk(v);
+                  return (
+                    <line
+                      key={v}
+                      x1={padL}
+                      y1={y}
+                      x2={W - padR}
+                      y2={y}
+                      className={v === 0 ? 'an-chart-baseline' : 'an-chart-grid'}
+                    />
+                  );
+                })}
+              </g>
+
+              {/* Y axis ticks positioned left of plot area */}
+              <g>
+                {barTicks.map((v) => {
+                  const y = yRisk(v);
+                  return (
+                    <text key={v} x={padL - 10} y={y + 3.5} textAnchor="end" className="an-chart-tick">
+                      {v}
+                    </text>
+                  );
+                })}
+              </g>
+
+              {/* Bars anchored on 0 baseline with top rounded corners only */}
+              {series.map((s, idx) => {
+                const x = xFor(idx);
+                const total = s.risksCritical + s.risksHigh + s.vulnsOpen;
+                const barH = total > 0 ? Math.max(4, (total / maxRisk) * barPlotH) : 0;
+                const barTopY = barBaselineY - barH;
+                const pathD = buildTopRoundedBarPath(x, barBaselineY, barW, barH, 5);
+                return (
+                  <g key={s.id} className="an-chart-bar-group">
+                    {pathD ? <path d={pathD} className="an-chart-bar" /> : null}
+                    <text x={x} y={barTopY - 7} textAnchor="middle" className="an-chart-val">
+                      {total}
+                    </text>
+                    <text x={x} y={barBaselineY + 20} textAnchor="middle" className="an-chart-tick">
+                      {s.capturedOn.slice(5)}
+                    </text>
+                    <title>{`${s.capturedOn} : ${s.risksCritical} critiques, ${s.risksHigh} élevés, ${s.vulnsOpen} vulnérabilités`}</title>
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
         </div>
       </section>
 

@@ -70,6 +70,9 @@ export interface AssetSummary {
   dicp: { d: number; i: number; c: number; p: number };
   sensitivity: number;
   riskCount: number;
+  externalSource: string | null;
+  externalId: string | null;
+  lastSyncedAt: Date | null;
 }
 
 interface RawAsset {
@@ -84,6 +87,9 @@ interface RawAsset {
   dicp_c: number | string;
   dicp_p: number | string;
   risk_count: number | string;
+  external_source: string | null;
+  external_id: string | null;
+  last_synced_at: string | null;
 }
 
 /** Inventaire des actifs, trié par sensibilité décroissante (les plus sensibles d'abord). */
@@ -92,6 +98,7 @@ export async function listAssets(tx: TenantTx): Promise<AssetSummary[]> {
     SELECT a.id, a.name, a.category, a.description,
            o.name AS owner_name, s.name AS scope_name,
            a.dicp_d, a.dicp_i, a.dicp_c, a.dicp_p,
+           a.external_source, a.external_id, a.last_synced_at::text AS last_synced_at,
            (SELECT count(*) FROM asset_risks ar WHERE ar.asset_id = a.id) AS risk_count
     FROM assets a
     LEFT JOIN users o ON o.id = a.owner_user_id
@@ -115,6 +122,9 @@ export async function listAssets(tx: TenantTx): Promise<AssetSummary[]> {
       dicp,
       sensitivity: assetSensitivity(dicp),
       riskCount: Number(r.risk_count),
+      externalSource: r.external_source ?? null,
+      externalId: r.external_id ?? null,
+      lastSyncedAt: r.last_synced_at ? new Date(r.last_synced_at) : null,
     };
   });
 }

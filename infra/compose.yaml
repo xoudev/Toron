@@ -41,6 +41,8 @@ services:
       # dépôts sont refusés. Pas de dépendance de démarrage : l'application
       # tourne pendant que clamd charge ses signatures.
       CLAMAV_URL: tcp://clamav:3310
+      TORON_OLLAMA_URL: ${TORON_OLLAMA_URL:-http://ollama:11434}
+      TORON_OLLAMA_MODEL: ${TORON_OLLAMA_MODEL:-qwen2.5:3b}
     ports:
       - "3000:3000"
     depends_on:

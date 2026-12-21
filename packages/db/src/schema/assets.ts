@@ -21,6 +21,9 @@ export const assets = pgTable('assets', {
   dicpI: integer('dicp_i').notNull().default(1),
   dicpC: integer('dicp_c').notNull().default(1),
   dicpP: integer('dicp_p').notNull().default(1),
+  externalSource: text('external_source'),
+  externalId: text('external_id'),
+  lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

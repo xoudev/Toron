@@ -1,7 +1,7 @@
 import { canConfigureOrganisation, canManageMembers, invitationState } from '@toron/core';
 import {
   countAuditLog, exportedTableNames, getAiConfig, getAuditChainHead, getOrganisationProfile, getTenantSsoConfig, listApiKeys, listAuditLog, listCustomRoles, listInvitations, listLegalEntities,
-  listScimTokens, listScopeDetails, listSites, listTenantMemberDetails, listWebhooks, withTenant,
+  listScimTokens, listScopeDetails, listSites, listTenantMemberDetails, listTicketIntegrations, listWebhooks, withTenant,
 } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
@@ -56,6 +56,7 @@ export default async function ParametresPage({
     apiKeys: await listApiKeys(tx),
     scimTokens: await listScimTokens(tx),
     webhooks: await listWebhooks(tx),
+    ticketIntegrations: await listTicketIntegrations(tx),
     ssoConfig: await getTenantSsoConfig(tx),
     aiConfig: await getAiConfig(tx),
   }));
@@ -103,6 +104,7 @@ export default async function ParametresPage({
           apiKeys={data.apiKeys}
           scimTokens={data.scimTokens}
           webhooks={data.webhooks}
+          ticketIntegrations={data.ticketIntegrations}
           ssoConfig={data.ssoConfig}
           aiConfig={data.aiConfig}
           infra={infra}

@@ -1695,3 +1695,57 @@ input[type='color']::-webkit-color-swatch {
   border-color: color-mix(in srgb, var(--ok) 45%, var(--border)) !important;
   background: color-mix(in srgb, var(--ok) 8%, var(--surface)) !important;
 }
+
+/* Analytique 12 mois : graphiques SVG responsives (courbe + barres) */
+.an-chart-wrap {
+  width: 100%;
+  min-width: 0;
+}
+.an-chart-svg {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+}
+.an-chart-section {
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.an-chart-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+.an-chart-baseline {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  opacity: 0.55;
+}
+.an-chart-tick {
+  fill: var(--text-2);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+.an-chart-bar {
+  fill: var(--accent);
+  fill-opacity: 0.88;
+  transition: fill-opacity 140ms ease;
+}
+.an-chart-bar-group:hover .an-chart-bar {
+  fill-opacity: 1;
+}
+.an-chart-val {
+  fill: var(--text);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}

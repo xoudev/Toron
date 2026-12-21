@@ -26,7 +26,7 @@ export function LocaleTranslator({ locale }: { locale: ToronLocale }) {
       const raw = node.nodeValue;
       if (!raw) return;
       const trimmed = raw.trim();
-      if (!trimmed || trimmed.length > 140) return;
+      if (!trimmed || trimmed.length > 260) return;
 
       const direct = lookup(trimmed);
       if (direct) {

@@ -75,7 +75,7 @@ export function AssetInventory({
       ) : null}
 
       {assets.length === 0 ? (
-        <div className="empty-state"><h2>Aucun actif</h2><p>Ajoutez un actif ou importez votre inventaire au format CSV.</p></div>
+        <div className="empty-state"><h2>Aucun actif</h2><p>Ajoutez un actif, importez un CSV ou lancez Sync auto &amp; CMDB (GitHub, GLPI, IaC, domaine).</p></div>
       ) : (
         <div className="card asset-table-card">
           <div className="asset-table-wrap">
@@ -96,7 +96,22 @@ export function AssetInventory({
                   <tr key={a.id}>
                     <td className="ds-id">{refCode('AST', a.id)}</td>
                     <td className="asset-name-cell" onClick={() => setOpenAsset(a)}>
-                      {a.name}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span>{a.name}</span>
+                        {a.externalSource ? (
+                          <span
+                            className="badge badge--info"
+                            style={{ height: 19, padding: '0 6px', fontSize: 9.5 }}
+                            title={
+                              a.lastSyncedAt
+                                ? `Synchronisé depuis ${a.externalSource} le ${new Date(a.lastSyncedAt).toLocaleString('fr-FR')}`
+                                : `Synchronisé depuis ${a.externalSource}`
+                            }
+                          >
+                            Sync · {a.externalSource.length > 26 ? `${a.externalSource.slice(0, 25)}…` : a.externalSource}
+                          </span>
+                        ) : null}
+                      </div>
                       {a.description ? <div className="ev-type" style={{ textTransform: 'none' }}>{a.description}</div> : null}
                     </td>
                     <td><span className="cat-tag">{CATEGORY_LABEL[a.category] ?? a.category}</span></td>
@@ -294,6 +309,16 @@ function DetailDialog({
       <div className="drawer-section">
         <div className="ds-primary" style={{ fontSize: 14 }}>{asset.name}</div>
         <div className="doc-meta" style={{ margin: '8px 0' }}><Dicp dicp={asset.dicp} /></div>
+        {asset.externalSource ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+            <span className="badge badge--info">Sync · {asset.externalSource}</span>
+            {asset.lastSyncedAt ? (
+              <span className="ds-mono" style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                Dernière synchro : {new Date(asset.lastSyncedAt).toLocaleString('fr-FR')}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         {asset.description ? <p className="ds-muted">{asset.description}</p> : null}
       </div>
 

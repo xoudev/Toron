@@ -78,6 +78,11 @@ export interface ActionSummary {
   subtaskTotal: number;
   commentCount: number;
   linkCount: number;
+  externalTicketProvider: string | null;
+  externalTicketKey: string | null;
+  externalTicketUrl: string | null;
+  externalTicketStatus: string | null;
+  externalTicketSyncedAt: Date | null;
 }
 
 interface RawAction {
@@ -96,6 +101,11 @@ interface RawAction {
   subtask_total: number | string;
   comment_count: number | string;
   link_count: number | string;
+  external_ticket_provider: string | null;
+  external_ticket_key: string | null;
+  external_ticket_url: string | null;
+  external_ticket_status: string | null;
+  external_ticket_synced_at: string | null;
 }
 
 export interface ActionFilter {
@@ -119,6 +129,8 @@ export async function listActions(tx: TenantTx, filter?: ActionFilter): Promise<
     SELECT
       a.id, a.title, a.description, a.origin_type, a.origin_id, a.owner_user_id,
       o.name AS owner_name, a.due_date::text AS due_date, a.priority, a.effort, a.status,
+      a.external_ticket_provider, a.external_ticket_key, a.external_ticket_url,
+      a.external_ticket_status, a.external_ticket_synced_at::text AS external_ticket_synced_at,
       (SELECT count(*) FROM action_subtasks st WHERE st.action_id = a.id AND st.done) AS subtask_done,
       (SELECT count(*) FROM action_subtasks st WHERE st.action_id = a.id) AS subtask_total,
       (SELECT count(*) FROM action_comments cc WHERE cc.action_id = a.id) AS comment_count,
@@ -150,6 +162,11 @@ export async function listActions(tx: TenantTx, filter?: ActionFilter): Promise<
     subtaskTotal: Number(r.subtask_total),
     commentCount: Number(r.comment_count),
     linkCount: Number(r.link_count),
+    externalTicketProvider: r.external_ticket_provider ?? null,
+    externalTicketKey: r.external_ticket_key ?? null,
+    externalTicketUrl: r.external_ticket_url ?? null,
+    externalTicketStatus: r.external_ticket_status ?? null,
+    externalTicketSyncedAt: r.external_ticket_synced_at ? new Date(r.external_ticket_synced_at) : null,
   }));
 }
 
@@ -302,10 +319,25 @@ export interface ActionDetail {
   subtasks: ActionSubtaskRow[];
   comments: ActionCommentRow[];
   links: ActionLinkRow[];
+  externalTicketProvider: string | null;
+  externalTicketKey: string | null;
+  externalTicketUrl: string | null;
+  externalTicketStatus: string | null;
+  externalTicketSyncedAt: Date | null;
 }
 
-/** Sous-tâches, commentaires et liaisons (avec libellés) d'une action. */
+/** Sous-tâches, commentaires, liaisons (avec libellés) et ticket externe d'une action. */
 export async function getActionDetail(tx: TenantTx, actionId: string): Promise<ActionDetail> {
+  const [ticketRow] = await tx
+    .select({
+      externalTicketProvider: schema.actions.externalTicketProvider,
+      externalTicketKey: schema.actions.externalTicketKey,
+      externalTicketUrl: schema.actions.externalTicketUrl,
+      externalTicketStatus: schema.actions.externalTicketStatus,
+      externalTicketSyncedAt: schema.actions.externalTicketSyncedAt,
+    })
+    .from(schema.actions)
+    .where(eq(schema.actions.id, actionId));
   const subs = await tx.execute(sql`
     SELECT id, title, done FROM action_subtasks WHERE action_id = ${actionId} ORDER BY sort_order, created_at
   `);
@@ -340,5 +372,10 @@ export async function getActionDetail(tx: TenantTx, actionId: string): Promise<A
     links: (
       links as unknown as { target_type: ActionLinkTarget; target_id: string; label: string }[]
     ).map((l) => ({ targetType: l.target_type, targetId: l.target_id, label: l.label })),
+    externalTicketProvider: ticketRow?.externalTicketProvider ?? null,
+    externalTicketKey: ticketRow?.externalTicketKey ?? null,
+    externalTicketUrl: ticketRow?.externalTicketUrl ?? null,
+    externalTicketStatus: ticketRow?.externalTicketStatus ?? null,
+    externalTicketSyncedAt: ticketRow?.externalTicketSyncedAt ?? null,
   };
 }

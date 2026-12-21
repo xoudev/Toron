@@ -7,14 +7,17 @@ import {
   MEMBERSHIP_ROLE_LABEL,
   SSO_PRESET_META,
   SSO_PROVIDER_PRESETS,
+  TICKET_PROVIDERS,
+  TICKET_PROVIDER_META,
   WEBHOOK_EVENTS,
   WEBHOOK_EVENT_LABEL,
   type ApiKeyScope,
   type MembershipRole,
   type SsoProviderPreset,
+  type TicketProvider,
   type WebhookEvent,
 } from '@toron/core';
-import type { ApiKeyRow, ScimTokenRow, TenantSsoConfigRow, WebhookRow } from '@toron/db';
+import type { ApiKeyRow, ScimTokenRow, TenantSsoConfigRow, TicketIntegrationRow, WebhookRow } from '@toron/db';
 import { useState, useTransition } from 'react';
 
 import { PageGuide } from '@/components/page-guide';
@@ -34,6 +37,11 @@ import {
   toggleWebhookAction,
 } from './integrations-actions';
 import type { Viewer } from './parametres-client';
+import {
+  deleteTicketIntegrationAction,
+  saveTicketIntegrationAction,
+  testTicketIntegrationAction,
+} from './ticketing-actions';
 
 export interface InfraIntegrationsStatus {
   oidcEnabled: boolean;
@@ -49,6 +57,7 @@ export function SectionIntegrations({
   apiKeys,
   scimTokens,
   webhooks,
+  ticketIntegrations,
   ssoConfig,
   infra,
 }: {
@@ -57,6 +66,7 @@ export function SectionIntegrations({
   apiKeys: ApiKeyRow[];
   scimTokens: ScimTokenRow[];
   webhooks: WebhookRow[];
+  ticketIntegrations: TicketIntegrationRow[];
   ssoConfig: TenantSsoConfigRow | null;
   infra: InfraIntegrationsStatus;
 }) {
@@ -68,7 +78,77 @@ export function SectionIntegrations({
   const [error, setError] = useState<string | null>(null);
   const [ssoPreset, setSsoPreset] = useState<SsoProviderPreset>(ssoConfig?.providerPreset ?? 'entra');
   const [ssoIssuer, setSsoIssuer] = useState(ssoConfig?.issuerUrl ?? '');
+  const [editingTicketId, setEditingTicketId] = useState<string | null>(null);
+  const [ticketProvider, setTicketProvider] = useState<TicketProvider>('jira');
+  const [ticketName, setTicketName] = useState('Jira SecOps');
+  const [ticketBaseUrl, setTicketBaseUrl] = useState('');
+  const [ticketEmail, setTicketEmail] = useState('');
+  const [ticketProjectKey, setTicketProjectKey] = useState('SEC');
+  const [ticketIssueType, setTicketIssueType] = useState('Task');
+  const [ticketLabels, setTicketLabels] = useState('toron,grc');
+  const [ticketEnabled, setTicketEnabled] = useState(true);
+  const [ticketProjects, setTicketProjects] = useState<{ key: string; name: string }[]>([]);
   const [pending, startTransition] = useTransition();
+
+  const editingTicketRow = editingTicketId
+    ? ticketIntegrations.find((t) => t.id === editingTicketId) ?? null
+    : ticketIntegrations.find((t) => t.provider === ticketProvider) ?? null;
+
+  function selectTicketProvider(next: TicketProvider) {
+    setTicketProvider(next);
+    setEditingTicketId(null);
+    const existing = ticketIntegrations.find((t) => t.provider === next);
+    if (existing) {
+      loadTicketRowForEdit(existing);
+      return;
+    }
+    setTicketName(
+      next === 'jira' ? 'Jira SecOps' : next === 'github_issues' ? 'GitHub Security Issues' : 'Linear Security',
+    );
+    setTicketBaseUrl(
+      next === 'github_issues'
+        ? 'https://api.github.com'
+        : next === 'linear'
+          ? 'https://api.linear.app/graphql'
+          : '',
+    );
+    setTicketEmail('');
+    setTicketProjectKey(next === 'github_issues' ? 'organisation/depot' : 'SEC');
+    setTicketIssueType(TICKET_PROVIDER_META[next].defaultIssueType);
+    setTicketLabels('toron,grc');
+    setTicketEnabled(true);
+  }
+
+  function loadTicketRowForEdit(row: TicketIntegrationRow) {
+    setEditingTicketId(row.id);
+    setTicketProvider(row.provider);
+    setTicketName(row.name);
+    setTicketBaseUrl(row.baseUrl);
+    setTicketEmail(row.accountEmail ?? '');
+    setTicketProjectKey(row.projectKey);
+    setTicketIssueType(row.issueType);
+    setTicketLabels(row.defaultLabels);
+    setTicketEnabled(row.enabled);
+  }
+
+  function onSaveTicket(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const fd = new FormData(form);
+    if (editingTicketId) fd.set('id', editingTicketId);
+    setError(null);
+    setFeedback(null);
+    setTicketProjects([]);
+    startTransition(async () => {
+      const res = await saveTicketIntegrationAction(slug, fd);
+      if (!res.ok) setError(res.message);
+      else {
+        setFeedback(res.message);
+        const secretInput = form.elements.namedItem('secret') as HTMLInputElement | null;
+        if (secretInput) secretInput.value = '';
+      }
+    });
+  }
 
   function onCreateKey(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -404,7 +484,300 @@ curl -X POST -H "Authorization: Bearer trn_live_VOTRE_CLE" -H "Content-Type: app
         ) : null}
       </article>
 
-      {/* 3. SSO d'entreprise (OIDC configurable par organisation) */}
+      {/* 3. Ticketing externe : Jira Cloud / Server, GitHub Issues & Linear */}
+      <article className="card settings-card">
+        <div className="settings-card-head">
+          <div>
+            <h2>Ticketing : Jira Cloud / Server, GitHub Issues &amp; Linear</h2>
+            <p className="hint">
+              Créez des tickets en 1 clic depuis le Plan d’action ou automatiquement depuis vos Workflows GRC,
+              puis synchronisez leur statut d’avancement. Les jetons API sont chiffrés AES-256-GCM en base.
+            </p>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <PageGuide
+              id="ticketing-jira"
+              label="Guide Jira / GitHub / Linear"
+              title="Connecter Jira Cloud, GitHub Issues ou Linear"
+              summary="Reliez votre outil de ticketing en 4 étapes pour créer et synchroniser les actions correctives."
+              steps={[
+                {
+                  title: '1. Créer un jeton API Jira Cloud (Atlassian)',
+                  body: 'Ouvrez id.atlassian.com/manage-profile/security/api-tokens, cliquez sur Create API token, puis copiez le jeton ainsi que votre adresse e-mail Atlassian.',
+                  snippet: 'https://id.atlassian.com/manage-profile/security/api-tokens',
+                },
+                {
+                  title: '2. Renseigner l’instance et la clé de projet',
+                  body: 'Indiquez votre URL Jira (ex. https://votre-entreprise.atlassian.net), la clé du projet cible (ex. SEC ou IT) et le type de ticket par défaut (Task, Bug ou Incident). Pour Jira Server/Data Center, laissez l’e-mail vide pour utiliser un Personal Access Token en Bearer.',
+                },
+                {
+                  title: '3. GitHub Issues ou Linear (alternative)',
+                  body: 'Pour GitHub, créez un Personal Access Token (scope repo ou issues:write) et saisissez le dépôt au format organisation/depot. Pour Linear, créez une clé API personnelle et renseignez la clé de votre équipe (ex. SEC).',
+                },
+                {
+                  title: '4. Tester et activer la synchronisation',
+                  body: 'Cliquez sur Tester pour vérifier la connexion et lister vos projets accessibles. Vous pourrez ensuite pousser chaque action en 1 clic depuis Plan d’action ou chaîner une étape Créer un ticket Jira dans Automatisations.',
+                },
+              ]}
+            />
+            <span className={`pill ${ticketIntegrations.some((t) => t.enabled) ? 'pill--ok' : 'pill--muted'}`}>
+              {ticketIntegrations.filter((t) => t.enabled).length} actif{ticketIntegrations.filter((t) => t.enabled).length > 1 ? 's' : ''}
+            </span>
+          </div>
+        </div>
+
+        {ticketProjects.length > 0 ? (
+          <div className="secret-reveal" role="status">
+            <strong>Projets / équipes détectés ({ticketProjects.length}) :</strong>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+              {ticketProjects.slice(0, 12).map((p) => (
+                <button
+                  key={p.key}
+                  type="button"
+                  className="ds-chip"
+                  style={{ cursor: 'pointer' }}
+                  onClick={() => setTicketProjectKey(p.key)}
+                  title={`Utiliser ${p.key}`}
+                >
+                  <code className="ds-mono">{p.key}</code> · {p.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {ticketIntegrations.length > 0 ? (
+          <div className="ds-table-card">
+            <div className="ds-scroll">
+              <table className="ds-table" style={{ minWidth: 740 }}>
+                <thead>
+                  <tr>
+                    <th>Connecteur &amp; instance</th>
+                    <th style={{ width: 150 }}>Projet / cible</th>
+                    <th style={{ width: 155 }}>Dernier test</th>
+                    {viewer.canConfigure ? <th style={{ width: 255, textAlign: 'right' }}>Actions</th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {ticketIntegrations.map((t) => (
+                    <tr key={t.id} style={{ cursor: 'default' }}>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <span className="ds-primary">{t.name}</span>
+                          <span className="ds-chip accent">{TICKET_PROVIDER_META[t.provider].label}</span>
+                          <span className={`pill ${t.enabled ? 'pill--ok' : 'pill--muted'}`}>
+                            {t.enabled ? 'Actif' : 'Inactif'}
+                          </span>
+                        </div>
+                        <div className="ds-muted ds-mono" style={{ fontSize: 11.5, marginTop: 2, wordBreak: 'break-all' }}>
+                          {t.baseUrl}
+                          {t.accountEmail ? ` · ${t.accountEmail}` : ''}
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{ display: 'grid', gap: 2 }}>
+                          <span className="ds-mono" style={{ fontWeight: 600 }}>{t.projectKey}</span>
+                          <span className="ds-muted" style={{ fontSize: 11.5 }}>{t.issueType}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <div>
+                          {t.lastTestedAt ? (
+                            <span className={`pill ${t.lastTestOk ? 'pill--ok' : 'pill--danger'}`}>
+                              {t.lastTestOk ? 'Testé OK' : 'Échec'}
+                            </span>
+                          ) : (
+                            <span className="pill pill--muted">Non testé</span>
+                          )}
+                        </div>
+                      </td>
+                      {viewer.canConfigure ? (
+                        <td style={{ textAlign: 'right' }}>
+                          <div className="row-actions">
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              disabled={pending}
+                              onClick={() => {
+                                setError(null);
+                                setFeedback(null);
+                                setTicketProjects([]);
+                                startTransition(async () => {
+                                  const res = await testTicketIntegrationAction(slug, t.id);
+                                  if (res.ok) {
+                                    setFeedback(res.message);
+                                    if (res.projects.length > 0) setTicketProjects(res.projects);
+                                  } else {
+                                    setError(res.message);
+                                  }
+                                });
+                              }}
+                            >
+                              Tester
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              disabled={pending}
+                              onClick={() => loadTicketRowForEdit(t)}
+                            >
+                              Modifier
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-danger-ghost btn-sm"
+                              disabled={pending}
+                              onClick={() => {
+                                setError(null);
+                                setFeedback(null);
+                                startTransition(async () => {
+                                  const res = await deleteTicketIntegrationAction(slug, t.id);
+                                  if (res.ok) {
+                                    if (editingTicketId === t.id) setEditingTicketId(null);
+                                    setFeedback('Connecteur ticketing supprimé.');
+                                  } else {
+                                    setError(res.message);
+                                  }
+                                });
+                              }}
+                            >
+                              Supprimer
+                            </button>
+                          </div>
+                        </td>
+                      ) : null}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : null}
+
+        {viewer.canConfigure ? (
+          <form onSubmit={onSaveTicket} style={{ display: 'grid', gap: 14 }}>
+            <div className="settings-grid">
+              <label className="field">
+                Fournisseur de ticketing
+                <select
+                  name="provider"
+                  value={ticketProvider}
+                  onChange={(e) => selectTicketProvider(e.target.value as TicketProvider)}
+                >
+                  {TICKET_PROVIDERS.map((p) => (
+                    <option key={p} value={p}>{TICKET_PROVIDER_META[p].label}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                Nom du connecteur *
+                <input
+                  name="name"
+                  value={ticketName}
+                  onChange={(e) => setTicketName(e.target.value)}
+                  required
+                  placeholder="Ex. Jira SecOps, GitHub Security..."
+                />
+              </label>
+              <label className="field">
+                {TICKET_PROVIDER_META[ticketProvider].baseUrlLabel} *
+                <input
+                  name="baseUrl"
+                  type="url"
+                  value={ticketBaseUrl}
+                  onChange={(e) => setTicketBaseUrl(e.target.value)}
+                  required={ticketProvider === 'jira'}
+                  placeholder={TICKET_PROVIDER_META[ticketProvider].baseUrlPlaceholder}
+                />
+              </label>
+              {TICKET_PROVIDER_META[ticketProvider].needsEmail ? (
+                <label className="field">
+                  E-mail du compte Atlassian (Cloud)
+                  <input
+                    name="accountEmail"
+                    type="email"
+                    value={ticketEmail}
+                    onChange={(e) => setTicketEmail(e.target.value)}
+                    placeholder="rssi@entreprise.fr (vide si PAT Jira Server)"
+                  />
+                </label>
+              ) : null}
+              <label className="field">
+                {TICKET_PROVIDER_META[ticketProvider].secretLabel}{' '}
+                {editingTicketRow?.hasSecret ? '(déjà enregistré : laisser vide pour conserver)' : '*'}
+                <input
+                  name="secret"
+                  type="password"
+                  autoComplete="new-password"
+                  required={!editingTicketRow?.hasSecret}
+                  placeholder={editingTicketRow?.hasSecret ? '••••••••••••••••' : 'Jeton API / Personal Access Token'}
+                />
+              </label>
+              <label className="field">
+                {TICKET_PROVIDER_META[ticketProvider].projectKeyLabel} *
+                <input
+                  name="projectKey"
+                  value={ticketProjectKey}
+                  onChange={(e) => setTicketProjectKey(e.target.value)}
+                  required
+                  placeholder={TICKET_PROVIDER_META[ticketProvider].projectKeyPlaceholder}
+                />
+              </label>
+              <label className="field">
+                Type de ticket
+                <input
+                  name="issueType"
+                  value={ticketIssueType}
+                  onChange={(e) => setTicketIssueType(e.target.value)}
+                  placeholder={TICKET_PROVIDER_META[ticketProvider].defaultIssueType}
+                />
+              </label>
+              <label className="field">
+                Labels par défaut (séparés par virgule)
+                <input
+                  name="defaultLabels"
+                  value={ticketLabels}
+                  onChange={(e) => setTicketLabels(e.target.value)}
+                  placeholder="toron,grc"
+                />
+              </label>
+            </div>
+
+            <p className="hint" style={{ margin: 0 }}>{TICKET_PROVIDER_META[ticketProvider].description}</p>
+
+            <label className="ent-inline-check" style={{ minHeight: 30 }}>
+              <input
+                type="checkbox"
+                name="enabled"
+                checked={ticketEnabled}
+                onChange={(e) => setTicketEnabled(e.target.checked)}
+              />
+              <span>Activer ce connecteur dans le Plan d’action et les Workflows GRC</span>
+            </label>
+
+            <div className="settings-actions" style={{ justifyContent: 'flex-start', flexWrap: 'wrap', gap: 10 }}>
+              <button type="submit" className="btn btn-primary btn-sm" disabled={pending}>
+                {pending
+                  ? 'Enregistrement…'
+                  : editingTicketId
+                    ? 'Mettre à jour le connecteur'
+                    : 'Enregistrer le connecteur ticketing'}
+              </button>
+              {editingTicketId ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setEditingTicketId(null)}
+                >
+                  Annuler
+                </button>
+              ) : null}
+            </div>
+          </form>
+        ) : null}
+      </article>
+
+      {/* 4. SSO d'entreprise (OIDC configurable par organisation) */}
       <article className="card settings-card">
         <div className="settings-card-head">
           <div>

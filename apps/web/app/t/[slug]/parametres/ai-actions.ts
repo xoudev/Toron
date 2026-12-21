@@ -33,7 +33,7 @@ export async function saveAiConfigAction(
     : 'ollama';
 
   const rawEndpoint = String(formData.get('endpointUrl') ?? 'http://127.0.0.1:11434').trim();
-  const model = String(formData.get('model') ?? 'qwen2.5:1.5b').trim();
+  const model = String(formData.get('model') ?? 'qwen2.5:3b').trim();
   const embeddingModel = String(formData.get('embeddingModel') ?? '').trim().slice(0, 120);
   const rawTemp = Number(formData.get('temperature') ?? 0.2);
   const temperature = Number.isFinite(rawTemp) ? Math.min(1, Math.max(0, rawTemp)) : 0.2;
@@ -51,7 +51,7 @@ export async function saveAiConfigAction(
   }
 
   if (provider !== 'extractive' && (model.length < 1 || model.length > 120)) {
-    return { ok: false, message: 'Nom du modèle local requis (1 à 120 caractères, ex. qwen2.5:1.5b).' };
+    return { ok: false, message: 'Nom du modèle local requis (1 à 120 caractères, ex. qwen2.5:3b).' };
   }
 
   try {
@@ -60,7 +60,7 @@ export async function saveAiConfigAction(
         enabled,
         provider,
         endpointUrl,
-        model: model || 'qwen2.5:1.5b',
+        model: model || 'qwen2.5:3b',
         embeddingModel,
         temperature,
         maxContextChunks,
@@ -77,7 +77,7 @@ export async function saveAiConfigAction(
           enabled,
           provider,
           endpointUrl,
-          model: model || 'qwen2.5:1.5b',
+          model: model || 'qwen2.5:3b',
           temperature,
           maxContextChunks,
           hasSystemInstructions: systemInstructions.length > 0,
@@ -139,6 +139,6 @@ export async function testAiConnectionAction(
     message:
       count > 0
         ? `Connexion Ollama réussie (${count} modèle${count > 1 ? 's' : ''} local${count > 1 ? 'aux' : ''} détecté${count > 1 ? 's' : ''}).`
-        : 'Connexion réussie, mais aucun modèle n’est encore téléchargé (exécutez ollama pull qwen2.5:1.5b).',
+        : 'Connexion réussie, mais aucun modèle n’est encore téléchargé (exécutez ollama pull qwen2.5:3b).',
   };
 }

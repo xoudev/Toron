@@ -1,5 +1,5 @@
 import { canManageControls } from '@toron/core';
-import { listAssets, listRisks, listScopes, withTenant } from '@toron/db';
+import { listAssets, listAssetSyncSources, listRisks, listScopes, withTenant } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
@@ -11,6 +11,7 @@ import { getOrganisationOverview } from '@/lib/organisation-overview';
 import { getTenantContext } from '@/lib/tenant-context-cache';
 
 import { AssetInventory } from './asset-inventory';
+import { AssetSyncPanel } from './asset-sync-panel';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,10 +24,11 @@ export default async function ActifsPage({ params }: { params: Promise<{ slug: s
   if (!(await getOrganisationOverview(ctx.tenantId)).enabled('actifs')) return <ModuleDisabled slug={slug} module="actifs" role={ctx.role} />;
   const canManage = canManageControls(ctx.role);
 
-  const { assets, scopes, risks } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
+  const { assets, scopes, risks, syncSources } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
     assets: await listAssets(tx),
     scopes: await listScopes(tx),
     risks: await listRisks(tx),
+    syncSources: await listAssetSyncSources(tx),
   }));
 
   const sensitive = assets.filter((a) => a.sensitivity >= 4).length;
@@ -51,9 +53,12 @@ export default async function ActifsPage({ params }: { params: Promise<{ slug: s
           <div>
             <h1>Cartographie des actifs</h1>
             <p className="sub">
-              Inventaire matériel, logiciel, données et flux, coté DICP. Import CSV comme porte
-              d’entrée ; chaque actif se relie aux risques du registre.
+              Inventaire matériel, logiciel, données et flux, coté DICP. Synchronisation CMDB,
+              import IaC ou CSV comme porte d’entrée ; chaque actif se relie aux risques du registre.
             </p>
+          </div>
+          <div className="page-head-actions">
+            <AssetSyncPanel slug={slug} canManage={canManage} sources={syncSources} />
           </div>
         </div>
 

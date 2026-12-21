@@ -139,12 +139,16 @@ export async function POST(
   }
 
   // Phase 2 : RAG + inférence locale (Ollama / OpenAI-compat / fallback extractif) hors transaction DB
+  const recentHistory = prepared.history
+    .slice(-6)
+    .map((m) => ({ role: m.role, content: m.content }));
+
   const answer = await generateToriAnswer({
     config: prepared.config,
     query: parsed.data.prompt,
     corpus: prepared.rag.corpus,
     snapshot: prepared.rag.snapshot,
-    history: prepared.history,
+    history: recentHistory,
     currentRoute: parsed.data.currentRoute,
     locale: parsed.data.locale ?? 'fr',
   });

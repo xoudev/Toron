@@ -1,5 +1,5 @@
 import { canManageControls } from '@toron/core';
-import { listActions, listTenantMembers, withTenant } from '@toron/db';
+import { listActions, listTenantMembers, listTicketIntegrations, withTenant } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
@@ -22,9 +22,10 @@ export default async function PlanActionPage({ params }: { params: Promise<{ slu
   const canManage = canManageControls(ctx.role);
   const risksEnabled = (await getOrganisationOverview(ctx.tenantId)).enabled('risques');
 
-  const { actions, members } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
+  const { actions, members, ticketIntegrations } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
     actions: await listActions(tx),
     members: await listTenantMembers(tx),
+    ticketIntegrations: await listTicketIntegrations(tx),
   }));
 
   const late = actions.filter((a) => a.effectiveStatus === 'en_retard').length;
@@ -65,7 +66,7 @@ export default async function PlanActionPage({ params }: { params: Promise<{ slu
           </div>
         ) : null}
 
-        <PlanBoard slug={slug} canManage={canManage} risksEnabled={risksEnabled} actions={actions} members={members} viewerId={ctx.userId} />
+        <PlanBoard slug={slug} canManage={canManage} risksEnabled={risksEnabled} actions={actions} members={members} viewerId={ctx.userId} ticketIntegrations={ticketIntegrations} />
       </main>
     </>
   );

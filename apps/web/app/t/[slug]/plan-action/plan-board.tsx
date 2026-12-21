@@ -1,11 +1,12 @@
 'use client';
 
 import { KANBAN_COLUMNS, type ActionEffectiveStatus, type ActionStatus } from '@toron/core';
-import type { ActionDetail, ActionSummary, TenantMember } from '@toron/db';
+import type { ActionDetail, ActionSummary, TenantMember, TicketIntegrationRow } from '@toron/db';
 import { Dialog, Drawer } from '@toron/ui';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState, useTransition, type KeyboardEvent } from 'react';
 
+import { RowMenu, type RowMenuItem } from '@/components/row-menu';
 import { initials, refCode } from '@/lib/format';
 import { keepValues } from '@/lib/forms';
 import { useOpenItem } from '@/lib/use-open-item';
@@ -20,6 +21,13 @@ import {
   toggleSubtaskAction,
   updateActionAction,
 } from './action-actions';
+import { pushActionToTicketAction, syncActionTicketStatusAction } from './ticket-actions';
+
+function ticketProviderShort(provider: string | null | undefined): string {
+  if (provider === 'github_issues') return 'GitHub';
+  if (provider === 'linear') return 'Linear';
+  return 'Jira';
+}
 
 const STATUS_LABEL: Record<ActionEffectiveStatus, string> = {
   planifie: 'Planifiée',
@@ -75,7 +83,24 @@ function matchesStatus(a: ActionSummary, f: StatusFilter): boolean {
   return a.status === f;
 }
 
-export function PlanBoard({ slug, canManage, risksEnabled, actions, members, viewerId }: { slug: string; canManage: boolean; risksEnabled: boolean; actions: ActionSummary[]; members: TenantMember[]; viewerId: string }) {
+export function PlanBoard({
+  slug,
+  canManage,
+  risksEnabled,
+  actions,
+  members,
+  viewerId,
+  ticketIntegrations = [],
+}: {
+  slug: string;
+  canManage: boolean;
+  risksEnabled: boolean;
+  actions: ActionSummary[];
+  members: TenantMember[];
+  viewerId: string;
+  ticketIntegrations?: TicketIntegrationRow[];
+}) {
+  const router = useRouter();
   const params = useSearchParams();
   const initialStatus = STATUS_FILTERS.find((f) => f.key === params.get('statut'))?.key ?? 'ouvertes';
   const [view, setView] = useState<'table' | 'kanban'>('table');
@@ -86,6 +111,46 @@ export function PlanBoard({ slug, canManage, risksEnabled, actions, members, vie
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useOpenItem(actions.map((x) => x.id));
+  const [ticketFeedback, setTicketFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [ticketBusyId, setTicketBusyId] = useState<string | null>(null);
+
+  const activeTicketIntegrations = useMemo(
+    () => ticketIntegrations.filter((t) => t.enabled),
+    [ticketIntegrations],
+  );
+  const primaryTicket = activeTicketIntegrations[0] ?? null;
+
+  async function handlePushTicket(actionId: string, integrationId?: string) {
+    setTicketFeedback(null);
+    setTicketBusyId(actionId);
+    try {
+      const res = await pushActionToTicketAction(slug, actionId, integrationId);
+      if (res.ok) {
+        setTicketFeedback({ kind: 'ok', text: res.message });
+        router.refresh();
+      } else {
+        setTicketFeedback({ kind: 'err', text: res.message });
+      }
+    } finally {
+      setTicketBusyId(null);
+    }
+  }
+
+  async function handleSyncTicket(actionId: string) {
+    setTicketFeedback(null);
+    setTicketBusyId(actionId);
+    try {
+      const res = await syncActionTicketStatusAction(slug, actionId);
+      if (res.ok) {
+        setTicketFeedback({ kind: 'ok', text: res.message });
+        router.refresh();
+      } else {
+        setTicketFeedback({ kind: 'err', text: res.message });
+      }
+    } finally {
+      setTicketBusyId(null);
+    }
+  }
 
   const toggleSel = (id: string) => setSelected((s) => { const c = new Set(s); if (c.has(id)) c.delete(id); else c.add(id); return c; });
   const shown = useMemo(() => {
@@ -95,7 +160,16 @@ export function PlanBoard({ slug, canManage, risksEnabled, actions, members, vie
       if (owner === '__none' && a.ownerUserId) return false;
       if (owner && owner !== '__none' && a.ownerUserId !== owner) return false;
       if (priority && a.priority !== priority) return false;
-      if (q && !(a.title.toLowerCase().includes(q) || refCode('ACT', a.id).toLowerCase().includes(q))) return false;
+      if (
+        q &&
+        !(
+          a.title.toLowerCase().includes(q) ||
+          refCode('ACT', a.id).toLowerCase().includes(q) ||
+          (a.externalTicketKey?.toLowerCase().includes(q) ?? false)
+        )
+      ) {
+        return false;
+      }
       return true;
     });
   }, [actions, query, statusFilter, owner, priority]);
@@ -104,6 +178,19 @@ export function PlanBoard({ slug, canManage, risksEnabled, actions, members, vie
 
   return (
     <>
+      {ticketFeedback ? (
+        <div
+          className={`mut-band ${ticketFeedback.kind === 'err' ? 'ent-alert--danger' : 'ent-alert--ok'}`}
+          style={{ marginBottom: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}
+          role={ticketFeedback.kind === 'err' ? 'alert' : 'status'}
+        >
+          <p style={{ margin: 0 }}>{ticketFeedback.text}</p>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTicketFeedback(null)}>
+            Fermer
+          </button>
+        </div>
+      ) : null}
+
       <div className="ds-toolbar">
         <div className="ds-search">
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M16.5 16.5 20.5 20.5" /></svg>
@@ -138,7 +225,20 @@ export function PlanBoard({ slug, canManage, risksEnabled, actions, members, vie
       </div>
 
       {view === 'table' ? (
-        <TableView slug={slug} risksEnabled={risksEnabled} actions={shown} canManage={canManage} selected={selected} onToggleSel={toggleSel} onOpen={setOpenId} filtered={filtered} />
+        <TableView
+          slug={slug}
+          risksEnabled={risksEnabled}
+          actions={shown}
+          canManage={canManage}
+          selected={selected}
+          onToggleSel={toggleSel}
+          onOpen={setOpenId}
+          filtered={filtered}
+          primaryTicket={primaryTicket}
+          ticketBusyId={ticketBusyId}
+          onPushTicket={handlePushTicket}
+          onSyncTicket={handleSyncTicket}
+        />
       ) : (
         <KanbanView actions={shown} onOpen={setOpenId} />
       )}
@@ -148,12 +248,47 @@ export function PlanBoard({ slug, canManage, risksEnabled, actions, members, vie
       ) : null}
 
       {creating ? <ActionCreateDialog slug={slug} risksEnabled={risksEnabled} members={members} onClose={() => setCreating(false)} /> : null}
-      {open ? <ActionDrawer slug={slug} members={members} action={open} canManage={canManage} onClose={() => setOpenId(null)} /> : null}
+      {open ? (
+        <ActionDrawer
+          slug={slug}
+          members={members}
+          action={open}
+          canManage={canManage}
+          activeTicketIntegrations={activeTicketIntegrations}
+          onClose={() => setOpenId(null)}
+        />
+      ) : null}
     </>
   );
 }
 
-function TableView({ slug, risksEnabled, actions, canManage, selected, onToggleSel, onOpen, filtered }: { slug: string; risksEnabled: boolean; actions: ActionSummary[]; canManage: boolean; selected: Set<string>; onToggleSel: (id: string) => void; onOpen: (id: string) => void; filtered: boolean }) {
+function TableView({
+  slug,
+  risksEnabled,
+  actions,
+  canManage,
+  selected,
+  onToggleSel,
+  onOpen,
+  filtered,
+  primaryTicket,
+  ticketBusyId,
+  onPushTicket,
+  onSyncTicket,
+}: {
+  slug: string;
+  risksEnabled: boolean;
+  actions: ActionSummary[];
+  canManage: boolean;
+  selected: Set<string>;
+  onToggleSel: (id: string) => void;
+  onOpen: (id: string) => void;
+  filtered: boolean;
+  primaryTicket: TicketIntegrationRow | null;
+  ticketBusyId: string | null;
+  onPushTicket: (actionId: string, integrationId?: string) => void;
+  onSyncTicket: (actionId: string) => void;
+}) {
   if (actions.length === 0) {
     return filtered
       ? <div className="empty-state"><h2>Aucune action ne correspond</h2><p>Élargissez les filtres ou réinitialisez-les.</p></div>
@@ -171,34 +306,110 @@ function TableView({ slug, risksEnabled, actions, canManage, selected, onToggleS
   return (
     <div className="ds-table-card">
       <div className="ds-scroll">
-        <table className="ds-table" style={{ minWidth: 940 }}>
+        <table className="ds-table" style={{ width: '100%', minWidth: 880, tableLayout: 'fixed' }}>
           <thead>
             <tr>
               {canManage ? <th style={{ width: 34 }}></th> : null}
               <th style={{ width: 74 }}>ID</th>
-              <th style={{ minWidth: 260 }}>Action</th>
-              <th style={{ width: 92 }}>Origine</th>
-              <th style={{ width: 54 }}>Prio</th>
-              <th style={{ width: 150 }}>Responsable</th>
+              <th>Action</th>
+              <th style={{ width: 86 }}>Origine</th>
+              <th style={{ width: 52 }}>Prio</th>
+              <th style={{ width: 138 }}>Responsable</th>
               <th style={{ width: 92 }}>Échéance</th>
-              <th style={{ width: 96 }}>Avancement</th>
-              <th style={{ width: 118 }}>Statut</th>
+              <th style={{ width: 76 }}>Avanc.</th>
+              <th style={{ width: 112 }}>Statut</th>
+              {canManage ? <th style={{ width: 46, textAlign: 'right' }}></th> : null}
             </tr>
           </thead>
           <tbody>
-            {actions.map((a) => (
-              <tr key={a.id} tabIndex={0} onClick={() => onOpen(a.id)} onKeyDown={(e) => onEnter(e, () => onOpen(a.id))}>
-                {canManage ? <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={selected.has(a.id)} onChange={() => onToggleSel(a.id)} aria-label={`Sélectionner ${a.title}`} /></td> : null}
-                <td className="ds-id">{refCode('ACT', a.id)}</td>
-                <td><div className="ds-primary">{a.title}</div></td>
-                <td><span className="ds-chip">{ORIGIN_LABEL[a.originType] ?? a.originType}</span></td>
-                <td><span className={`prio prio--${a.priority}`}>{PRIORITY_LABEL[a.priority]}</span></td>
-                <td><div className="ds-owner"><span className="ds-avatar" title={a.ownerName ?? undefined}>{initials(a.ownerName)}</span><span>{a.ownerName ?? '-'}</span></div></td>
-                <td className="ds-mono" style={{ color: a.effectiveStatus === 'en_retard' ? 'var(--danger)' : undefined, fontWeight: a.effectiveStatus === 'en_retard' ? 600 : undefined }}>{fmtDate(a.dueDate)}</td>
-                <td className="ds-mono">{a.subtaskTotal > 0 ? `${a.subtaskDone}/${a.subtaskTotal}` : '-'}</td>
-                <td><StatusTag status={a.effectiveStatus} /></td>
-              </tr>
-            ))}
+            {actions.map((a) => {
+              const busy = ticketBusyId === a.id;
+              const menuItems: RowMenuItem[] = [
+                { label: 'Ouvrir le détail', onClick: () => onOpen(a.id) },
+              ];
+              if (a.externalTicketKey) {
+                if (a.externalTicketUrl) {
+                  menuItems.push({
+                    label: `Ouvrir ${a.externalTicketKey} (${ticketProviderShort(a.externalTicketProvider)})`,
+                    href: a.externalTicketUrl,
+                  });
+                }
+                menuItems.push({
+                  label: busy ? 'Synchronisation...' : `Synchroniser le statut (${ticketProviderShort(a.externalTicketProvider)})`,
+                  disabled: busy,
+                  onClick: () => onSyncTicket(a.id),
+                });
+              } else if (primaryTicket) {
+                menuItems.push({
+                  label: busy ? 'Création du ticket...' : `Créer ticket ${ticketProviderShort(primaryTicket.provider)}`,
+                  disabled: busy,
+                  onClick: () => onPushTicket(a.id, primaryTicket.id),
+                });
+              } else {
+                menuItems.push({
+                  label: 'Configurer Jira / GitHub / Linear',
+                  href: `/t/${slug}/parametres?section=integrations`,
+                });
+              }
+
+              return (
+                <tr key={a.id} tabIndex={0} onClick={() => onOpen(a.id)} onKeyDown={(e) => onEnter(e, () => onOpen(a.id))}>
+                  {canManage ? <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={selected.has(a.id)} onChange={() => onToggleSel(a.id)} aria-label={`Sélectionner ${a.title}`} /></td> : null}
+                  <td className="ds-id">{refCode('ACT', a.id)}</td>
+                  <td>
+                    <div className="ds-primary" style={{ minWidth: 0 }}>
+                      <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={a.title}>
+                        {a.title}
+                      </span>
+                      {a.externalTicketKey ? (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+                          {a.externalTicketUrl ? (
+                            <a
+                              href={a.externalTicketUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="ds-chip accent"
+                              style={{ textDecoration: 'none', fontSize: 10.5 }}
+                              onClick={(e) => e.stopPropagation()}
+                              title={`Ouvrir ${a.externalTicketKey}`}
+                            >
+                              {ticketProviderShort(a.externalTicketProvider)} · {a.externalTicketKey} ↗
+                            </a>
+                          ) : (
+                            <span className="ds-chip accent" style={{ fontSize: 10.5 }}>
+                              {ticketProviderShort(a.externalTicketProvider)} · {a.externalTicketKey}
+                            </span>
+                          )}
+                          {a.externalTicketStatus ? (
+                            <span className="ds-muted" style={{ fontSize: 10.5 }}>
+                              {a.externalTicketStatus}
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  </td>
+                  <td><span className="ds-chip">{ORIGIN_LABEL[a.originType] ?? a.originType}</span></td>
+                  <td><span className={`prio prio--${a.priority}`}>{PRIORITY_LABEL[a.priority]}</span></td>
+                  <td>
+                    <div className="ds-owner" style={{ minWidth: 0 }}>
+                      <span className="ds-avatar" title={a.ownerName ?? undefined}>{initials(a.ownerName)}</span>
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.ownerName ?? '-'}</span>
+                    </div>
+                  </td>
+                  <td className="ds-mono" style={{ color: a.effectiveStatus === 'en_retard' ? 'var(--danger)' : undefined, fontWeight: a.effectiveStatus === 'en_retard' ? 600 : undefined }}>{fmtDate(a.dueDate)}</td>
+                  <td className="ds-mono">{a.subtaskTotal > 0 ? `${a.subtaskDone}/${a.subtaskTotal}` : '-'}</td>
+                  <td><StatusTag status={a.effectiveStatus} /></td>
+                  {canManage ? (
+                    <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                      <div className="tbl-actions">
+                        <RowMenu ariaLabel={`Actions pour ${a.title}`} items={menuItems} />
+                      </div>
+                    </td>
+                  ) : null}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -217,7 +428,16 @@ function KanbanView({ actions, onOpen }: { actions: ActionSummary[]; onOpen: (id
             {items.map((a) => (
               <div className={`action-card st--${a.effectiveStatus}`} key={a.id} role="button" tabIndex={0} onClick={() => onOpen(a.id)} onKeyDown={(e) => onEnter(e, () => onOpen(a.id))}>
                 <div className="action-card-title">{a.title}</div>
-                <div className="action-card-meta"><span className="ds-id">{refCode('ACT', a.id)}</span><span className={`prio prio--${a.priority}`}>{PRIORITY_LABEL[a.priority]}</span><span className="origin-tag">{ORIGIN_LABEL[a.originType] ?? a.originType}</span></div>
+                <div className="action-card-meta">
+                  <span className="ds-id">{refCode('ACT', a.id)}</span>
+                  <span className={`prio prio--${a.priority}`}>{PRIORITY_LABEL[a.priority]}</span>
+                  <span className="origin-tag">{ORIGIN_LABEL[a.originType] ?? a.originType}</span>
+                  {a.externalTicketKey ? (
+                    <span className="ds-chip accent" style={{ fontSize: 10 }}>
+                      {ticketProviderShort(a.externalTicketProvider)} · {a.externalTicketKey}
+                    </span>
+                  ) : null}
+                </div>
                 <div className="action-card-foot"><span className="ds-avatar" title={a.ownerName ?? undefined}>{initials(a.ownerName)}</span>{a.subtaskTotal > 0 ? <span className="mini-progress" title={`${a.subtaskDone}/${a.subtaskTotal}`}><span style={{ width: `${Math.round((a.subtaskDone / a.subtaskTotal) * 100)}%` }} /></span> : null}<span className="ds-mono">{fmtDate(a.dueDate)}</span></div>
               </div>
             ))}
@@ -281,9 +501,27 @@ function ActionCreateDialog({ slug, risksEnabled, members, onClose }: { slug: st
   );
 }
 
-function ActionDrawer({ slug, members, action, canManage, onClose }: { slug: string; members: TenantMember[]; action: ActionSummary; canManage: boolean; onClose: () => void }) {
+function ActionDrawer({
+  slug,
+  members,
+  action,
+  canManage,
+  activeTicketIntegrations,
+  onClose,
+}: {
+  slug: string;
+  members: TenantMember[];
+  action: ActionSummary;
+  canManage: boolean;
+  activeTicketIntegrations: TicketIntegrationRow[];
+  onClose: () => void;
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  const [ticketNotice, setTicketNotice] = useState<string | null>(null);
+  const [selectedTicketIntegrationId, setSelectedTicketIntegrationId] = useState<string>(
+    activeTicketIntegrations[0]?.id ?? '',
+  );
   const [pending, start] = useTransition();
   const [detail, setDetail] = useState<ActionDetail | null>(null);
 
@@ -304,6 +542,41 @@ function ActionDrawer({ slug, members, action, canManage, onClose }: { slug: str
   function saveDetails(fd: FormData) {
     run(() => updateActionAction(slug, { actionId: action.id, title: String(fd.get('title') ?? ''), description: String(fd.get('description') ?? '') || null, ownerUserId: String(fd.get('ownerUserId') ?? '') || null, dueDate: String(fd.get('dueDate') ?? '') || null, priority: String(fd.get('priority') ?? 'p2') }));
   }
+
+  function handlePushTicket() {
+    setError(null);
+    setTicketNotice(null);
+    start(async () => {
+      const res = await pushActionToTicketAction(slug, action.id, selectedTicketIntegrationId || undefined);
+      if (res.ok) {
+        setTicketNotice(res.message);
+        router.refresh();
+        const d = await getActionDetailAction(slug, action.id);
+        if (d.ok) setDetail(d.data);
+      } else {
+        setError(res.message);
+      }
+    });
+  }
+
+  function handleSyncTicket() {
+    setError(null);
+    setTicketNotice(null);
+    start(async () => {
+      const res = await syncActionTicketStatusAction(slug, action.id);
+      if (res.ok) {
+        setTicketNotice(res.message);
+        router.refresh();
+        const d = await getActionDetailAction(slug, action.id);
+        if (d.ok) setDetail(d.data);
+      } else {
+        setError(res.message);
+      }
+    });
+  }
+
+  const chosenIntegration =
+    activeTicketIntegrations.find((t) => t.id === selectedTicketIntegrationId) ?? activeTicketIntegrations[0] ?? null;
 
   const header = (
     <>
@@ -339,6 +612,89 @@ function ActionDrawer({ slug, members, action, canManage, onClose }: { slug: str
             <button key={s} className={`btn btn-ghost btn-sm st--${s}`} aria-pressed={action.status === s} disabled={!canManage || pending} onClick={() => run(() => setActionStatusAction(slug, { actionId: action.id, status: s }))}>{STATUS_LABEL[s]}</button>
           ))}
         </div>
+      </div>
+
+      <div className="drawer-section">
+        <p className="drawer-section-label">Ticketing externe</p>
+        {action.externalTicketKey ? (
+          <div style={{ display: 'grid', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {action.externalTicketUrl ? (
+                <a
+                  href={action.externalTicketUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="ds-chip accent"
+                  style={{ textDecoration: 'none' }}
+                >
+                  {ticketProviderShort(action.externalTicketProvider)} · {action.externalTicketKey} ↗
+                </a>
+              ) : (
+                <span className="ds-chip accent">
+                  {ticketProviderShort(action.externalTicketProvider)} · {action.externalTicketKey}
+                </span>
+              )}
+              {action.externalTicketStatus ? (
+                <span className="pill pill--info">{action.externalTicketStatus}</span>
+              ) : null}
+              {canManage ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={pending}
+                  onClick={handleSyncTicket}
+                >
+                  {pending ? 'Synchronisation...' : 'Synchroniser le statut'}
+                </button>
+              ) : null}
+            </div>
+            {action.externalTicketSyncedAt ? (
+              <span className="ds-muted" style={{ fontSize: 11.5 }}>
+                Dernière synchronisation : {new Date(action.externalTicketSyncedAt).toLocaleString('fr-FR')}
+              </span>
+            ) : null}
+          </div>
+        ) : activeTicketIntegrations.length > 0 && canManage ? (
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            {activeTicketIntegrations.length > 1 ? (
+              <select
+                value={selectedTicketIntegrationId}
+                onChange={(e) => setSelectedTicketIntegrationId(e.target.value)}
+                aria-label="Connecteur ticketing"
+                style={{ minHeight: 34 }}
+              >
+                {activeTicketIntegrations.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({ticketProviderShort(t.provider)} · {t.projectKey})
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={pending}
+              onClick={handlePushTicket}
+            >
+              {pending
+                ? 'Création du ticket...'
+                : `Créer ticket ${ticketProviderShort(chosenIntegration?.provider)}`}
+            </button>
+          </div>
+        ) : (
+          <p className="risk-mut-hint" style={{ margin: 0 }}>
+            Aucun outil de ticketing connecté.{' '}
+            <a href={`/t/${slug}/parametres?section=integrations`}>
+              Configurer Jira / GitHub / Linear dans Paramètres &gt; Intégrations &amp; API
+            </a>
+            .
+          </p>
+        )}
+        {ticketNotice ? (
+          <p className="ds-muted" style={{ margin: '6px 0 0', color: 'var(--ok)', fontSize: 12 }} role="status">
+            {ticketNotice}
+          </p>
+        ) : null}
       </div>
 
       {detail && detail.links.length > 0 ? (

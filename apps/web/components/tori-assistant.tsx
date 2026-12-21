@@ -193,6 +193,19 @@ function renderInlineTokens(text: string, keyPrefix: string): ReactNode[] {
   return nodes;
 }
 
+function formatShortHistoryDate(iso: string, en: boolean): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const now = new Date();
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000);
+  if (diffDays === 0) return en ? 'Today' : 'Auj.';
+  if (diffDays === 1) return en ? 'Yest.' : 'Hier';
+  const dd = String(date.getDate()).padStart(2, '0');
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  return en ? `${mm}/${dd}` : `${dd}/${mm}`;
+}
+
 function SafeMarkdownLite({ content }: { content: string }) {
   const lines = content.replace(/\r\n/g, '\n').split('\n');
   const blocks: ReactNode[] = [];
@@ -206,7 +219,7 @@ function SafeMarkdownLite({ content }: { content: string }) {
     const items = listItems;
     listItems = [];
     blocks.push(
-      <Tag key={`lst-${blockIdx++}`} className="tori-md-list">
+      <Tag key={`lst-${blockIdx++}`} className={`tori-md-list ${ordered ? 'tori-md-list--ol' : 'tori-md-list--ul'}`}>
         {items.map((it, i) => (
           <li key={`li-${blockIdx}-${i}`}>{renderInlineTokens(it.text, `li-${blockIdx}-${i}`)}</li>
         ))}
@@ -218,6 +231,12 @@ function SafeMarkdownLite({ content }: { content: string }) {
     const line = rawLine.trim();
     if (!line) {
       flushList();
+      continue;
+    }
+
+    if (/^[-*_]{3,}$/.test(line)) {
+      flushList();
+      blocks.push(<hr key={`hr-${blockIdx++}`} className="tori-md-hr" />);
       continue;
     }
 
@@ -600,9 +619,12 @@ export function ToriAssistant({
             {showHistory ? (
               <div className="tori-history">
                 <div className="tori-history-head">
-                  <span>{en ? 'Recent conversations' : 'Conversations récentes'}</span>
+                  <span className="tori-history-head-label">
+                    {en ? 'Recent conversations' : 'Conversations récentes'}
+                    <span className="tori-history-count">{conversations.length}</span>
+                  </span>
                   <button type="button" className="tori-link-btn" onClick={startNewChat}>
-                    {en ? '+ New chat' : '+ Nouvelle'}
+                    {en ? '+ New' : '+ Nouvelle'}
                   </button>
                 </div>
                 {conversations.length === 0 ? (
@@ -613,9 +635,28 @@ export function ToriAssistant({
                   <ul className="tori-history-list">
                     {conversations.map((c) => (
                       <li key={c.id} className={c.id === activeConvId ? 'is-active' : ''}>
-                        <button type="button" className="tori-history-item" onClick={() => void selectConversation(c.id)}>
+                        <button
+                          type="button"
+                          className="tori-history-item"
+                          onClick={() => void selectConversation(c.id)}
+                          title={c.title}
+                        >
+                          <svg
+                            className="tori-history-ico"
+                            viewBox="0 0 24 24"
+                            width="13"
+                            height="13"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.9"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z" />
+                          </svg>
                           <span className="tori-history-title">{c.title}</span>
-                          <small>{new Date(c.updatedAt).toLocaleDateString(en ? 'en-GB' : 'fr-FR')}</small>
+                          <small className="tori-history-date">{formatShortHistoryDate(c.updatedAt, en)}</small>
                         </button>
                         <button
                           type="button"
@@ -624,7 +665,21 @@ export function ToriAssistant({
                           title={en ? 'Delete conversation' : 'Supprimer cette conversation'}
                           aria-label={en ? 'Delete conversation' : 'Supprimer'}
                         >
-                          ×
+                          <svg
+                            viewBox="0 0 24 24"
+                            width="13"
+                            height="13"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.9"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M3 6h18" />
+                            <path d="M8 6V4h8v2" />
+                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                          </svg>
                         </button>
                       </li>
                     ))}

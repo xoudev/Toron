@@ -1,10 +1,16 @@
-import type {
-  AiRiskLevel,
-  AutomationAction,
-  AutomationTrigger,
-  RagCitation,
-  UarDecision,
-  WebhookFormat,
+import {
+  normalizeWorkflowDefinition,
+  type AiRiskLevel,
+  type AssetSyncKind,
+  type AutomationAction,
+  type DiscoveredAsset,
+  type RagCitation,
+  type TicketProvider,
+  type UarDecision,
+  type WebhookFormat,
+  type WorkflowDefinition,
+  type WorkflowStepKind,
+  type WorkflowTrigger,
 } from '@toron/core';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 
@@ -44,7 +50,7 @@ function defaultAiConfig(): AiConfigRow {
     enabled: true,
     provider: 'ollama',
     endpointUrl: process.env.TORON_OLLAMA_URL?.trim() || 'http://127.0.0.1:11434',
-    model: process.env.TORON_OLLAMA_MODEL?.trim() || 'qwen2.5:1.5b',
+    model: process.env.TORON_OLLAMA_MODEL?.trim() || 'qwen2.5:3b',
     embeddingModel: '',
     temperature: 0.2,
     maxContextChunks: 6,
@@ -699,13 +705,17 @@ export async function deleteAiSystem(tx: TenantTx, id: string): Promise<boolean>
 
 // ── 4. Automatisations GRC & Webhooks Slack / Teams / Mattermost ────────
 
+export type AutomationRuleActionKind = AutomationAction | WorkflowStepKind | 'workflow';
+
 export interface AutomationRuleRow {
   id: string;
   name: string;
-  triggerKind: AutomationTrigger;
-  actionKind: AutomationAction;
+  description: string;
+  triggerKind: WorkflowTrigger;
+  actionKind: AutomationRuleActionKind;
   webhookFormat: WebhookFormat;
   webhookUrl: string | null;
+  workflowDefinition: WorkflowDefinition;
   enabled: boolean;
   lastRunAt: Date | null;
   runCount: number;
@@ -723,23 +733,47 @@ export interface AutomationRunRow {
   executedAt: Date;
 }
 
+function deriveLegacyActionKind(def?: WorkflowDefinition | null): AutomationRuleActionKind {
+  if (!def || def.steps.length === 0) return 'workflow';
+  if (def.steps.length > 1) return 'workflow';
+  const step = def.steps[0]!;
+  if (step.kind === 'create_action') {
+    return step.priority === 'p1' ? 'create_action_p1' : 'create_action_p2';
+  }
+  if (step.kind === 'create_jira_ticket') return 'create_jira_ticket';
+  if (step.kind === 'notify_managers') return 'notify_managers';
+  if (step.kind === 'send_webhook') return 'send_webhook';
+  return 'workflow';
+}
+
 export async function listAutomationRules(tx: TenantTx): Promise<AutomationRuleRow[]> {
   const rows = await tx
     .select()
     .from(schema.automationRules)
     .orderBy(desc(schema.automationRules.enabled), asc(schema.automationRules.name));
-  return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    triggerKind: r.triggerKind as AutomationTrigger,
-    actionKind: r.actionKind as AutomationAction,
-    webhookFormat: (r.webhookFormat as WebhookFormat) || 'generic',
-    webhookUrl: r.webhookUrl ?? null,
-    enabled: r.enabled,
-    lastRunAt: r.lastRunAt ?? null,
-    runCount: r.runCount,
-    createdAt: r.createdAt,
-  }));
+  return rows.map((r) => {
+    const workflowDefinition = normalizeWorkflowDefinition({
+      triggerKind: r.triggerKind,
+      actionKind: r.actionKind,
+      webhookFormat: r.webhookFormat,
+      webhookUrl: r.webhookUrl,
+      workflowDefinition: r.workflowDefinition,
+    });
+    return {
+      id: r.id,
+      name: r.name,
+      description: r.description ?? '',
+      triggerKind: workflowDefinition.trigger,
+      actionKind: r.actionKind as AutomationRuleActionKind,
+      webhookFormat: (r.webhookFormat as WebhookFormat) || 'generic',
+      webhookUrl: r.webhookUrl ?? null,
+      workflowDefinition,
+      enabled: r.enabled,
+      lastRunAt: r.lastRunAt ?? null,
+      runCount: r.runCount,
+      createdAt: r.createdAt,
+    };
+  });
 }
 
 export async function createAutomationRule(
@@ -747,27 +781,95 @@ export async function createAutomationRule(
   input: {
     tenantId: string;
     name: string;
-    triggerKind: AutomationTrigger;
-    actionKind: AutomationAction;
+    description?: string;
+    triggerKind: WorkflowTrigger;
+    actionKind?: AutomationRuleActionKind;
     webhookFormat?: WebhookFormat;
     webhookUrl?: string | null;
+    workflowDefinition?: WorkflowDefinition | null;
+    enabled?: boolean;
     createdBy?: string | null;
   },
 ): Promise<string> {
+  const normalized = normalizeWorkflowDefinition({
+    triggerKind: input.triggerKind,
+    actionKind: input.actionKind ?? deriveLegacyActionKind(input.workflowDefinition),
+    webhookFormat: input.webhookFormat ?? 'generic',
+    webhookUrl: input.webhookUrl ?? null,
+    workflowDefinition: input.workflowDefinition ?? undefined,
+  });
+  const effectiveActionKind = input.actionKind ?? deriveLegacyActionKind(normalized);
+  const webhookStep = normalized.steps.find((s) => s.kind === 'send_webhook');
+
   const [row] = await tx
     .insert(schema.automationRules)
     .values({
       tenantId: input.tenantId,
       name: input.name,
-      triggerKind: input.triggerKind,
-      actionKind: input.actionKind,
-      webhookFormat: input.webhookFormat ?? 'generic',
-      webhookUrl: input.webhookUrl ?? null,
-      enabled: true,
+      description: input.description?.trim() ?? '',
+      triggerKind: normalized.trigger,
+      actionKind: effectiveActionKind,
+      webhookFormat: input.webhookFormat ?? webhookStep?.webhookFormat ?? 'generic',
+      webhookUrl: input.webhookUrl ?? webhookStep?.webhookUrl ?? null,
+      workflowDefinition: normalized,
+      enabled: input.enabled ?? true,
       createdBy: input.createdBy ?? null,
     })
     .returning({ id: schema.automationRules.id });
   return row!.id;
+}
+
+export async function updateAutomationRule(
+  tx: TenantTx,
+  id: string,
+  input: {
+    name?: string;
+    description?: string;
+    triggerKind?: WorkflowTrigger;
+    actionKind?: AutomationRuleActionKind;
+    webhookFormat?: WebhookFormat;
+    webhookUrl?: string | null;
+    enabled?: boolean;
+    workflowDefinition?: WorkflowDefinition;
+  },
+): Promise<boolean> {
+  const patch: Partial<typeof schema.automationRules.$inferInsert> = {};
+  if (input.name !== undefined) patch.name = input.name;
+  if (input.description !== undefined) patch.description = input.description.trim();
+  if (input.enabled !== undefined) patch.enabled = input.enabled;
+
+  if (input.workflowDefinition !== undefined) {
+    const normalized = normalizeWorkflowDefinition({
+      triggerKind: input.triggerKind ?? input.workflowDefinition.trigger,
+      actionKind: input.actionKind ?? deriveLegacyActionKind(input.workflowDefinition),
+      webhookFormat: input.webhookFormat,
+      webhookUrl: input.webhookUrl,
+      workflowDefinition: input.workflowDefinition,
+    });
+    const webhookStep = normalized.steps.find((s) => s.kind === 'send_webhook');
+    patch.workflowDefinition = normalized;
+    patch.triggerKind = normalized.trigger;
+    patch.actionKind = input.actionKind ?? deriveLegacyActionKind(normalized);
+    if (input.webhookFormat !== undefined || webhookStep?.webhookFormat) {
+      patch.webhookFormat = input.webhookFormat ?? webhookStep?.webhookFormat ?? 'generic';
+    }
+    if (input.webhookUrl !== undefined || webhookStep?.webhookUrl !== undefined) {
+      patch.webhookUrl = input.webhookUrl ?? webhookStep?.webhookUrl ?? null;
+    }
+  } else {
+    if (input.triggerKind !== undefined) patch.triggerKind = input.triggerKind;
+    if (input.actionKind !== undefined) patch.actionKind = input.actionKind;
+    if (input.webhookFormat !== undefined) patch.webhookFormat = input.webhookFormat;
+    if (input.webhookUrl !== undefined) patch.webhookUrl = input.webhookUrl;
+  }
+
+  if (Object.keys(patch).length === 0) return false;
+  const updated = await tx
+    .update(schema.automationRules)
+    .set(patch)
+    .where(eq(schema.automationRules.id, id))
+    .returning({ id: schema.automationRules.id });
+  return updated.length > 0;
 }
 
 export async function toggleAutomationRule(
@@ -853,4 +955,428 @@ export async function listAutomationRuns(tx: TenantTx, limit = 40): Promise<Auto
     summary: r.summary,
     executedAt: new Date(r.executed_at),
   }));
+}
+
+// ── 5. Sources de synchronisation CMDB & Actifs ─────────────────────────
+
+export interface AssetSyncSourceRow {
+  id: string;
+  kind: AssetSyncKind;
+  name: string;
+  target: string;
+  hasSecret: boolean;
+  configJson: Record<string, unknown>;
+  enabled: boolean;
+  lastSyncedAt: Date | null;
+  lastStatus: string | null;
+  lastSummary: string | null;
+  assetsSynced: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface CreateAssetSyncSourceInput {
+  tenantId: string;
+  kind: AssetSyncKind;
+  name: string;
+  target: string;
+  secretEnc?: string | null;
+  configJson?: Record<string, unknown>;
+  enabled?: boolean;
+  createdBy?: string | null;
+}
+
+export async function listAssetSyncSources(tx: TenantTx): Promise<AssetSyncSourceRow[]> {
+  const rows = await tx
+    .select()
+    .from(schema.assetSyncSources)
+    .orderBy(desc(schema.assetSyncSources.enabled), desc(schema.assetSyncSources.createdAt));
+  return rows.map((r) => ({
+    id: r.id,
+    kind: r.kind as AssetSyncKind,
+    name: r.name,
+    target: r.target,
+    hasSecret: Boolean(r.secretEnc),
+    configJson:
+      r.configJson && typeof r.configJson === 'object' && !Array.isArray(r.configJson)
+        ? (r.configJson as Record<string, unknown>)
+        : {},
+    enabled: r.enabled,
+    lastSyncedAt: r.lastSyncedAt ?? null,
+    lastStatus: r.lastStatus ?? null,
+    lastSummary: r.lastSummary ?? null,
+    assetsSynced: r.assetsSynced,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+  }));
+}
+
+export async function getAssetSyncSourceRaw(tx: TenantTx, id: string) {
+  const [row] = await tx
+    .select()
+    .from(schema.assetSyncSources)
+    .where(eq(schema.assetSyncSources.id, id));
+  return row ?? null;
+}
+
+export async function createAssetSyncSource(
+  tx: TenantTx,
+  input: CreateAssetSyncSourceInput,
+): Promise<string> {
+  const [row] = await tx
+    .insert(schema.assetSyncSources)
+    .values({
+      tenantId: input.tenantId,
+      kind: input.kind,
+      name: input.name,
+      target: input.target,
+      secretEnc: input.secretEnc ?? null,
+      configJson: input.configJson ?? {},
+      enabled: input.enabled ?? true,
+      createdBy: input.createdBy ?? null,
+    })
+    .returning({ id: schema.assetSyncSources.id });
+  return row!.id;
+}
+
+export async function recordAssetSyncResult(
+  tx: TenantTx,
+  id: string,
+  result: { status: string; summary: string; assetsSynced: number },
+): Promise<boolean> {
+  const updated = await tx
+    .update(schema.assetSyncSources)
+    .set({
+      lastSyncedAt: new Date(),
+      lastStatus: result.status,
+      lastSummary: result.summary,
+      assetsSynced: Math.max(0, Math.round(result.assetsSynced)),
+    })
+    .where(eq(schema.assetSyncSources.id, id))
+    .returning({ id: schema.assetSyncSources.id });
+  return updated.length > 0;
+}
+
+export async function deleteAssetSyncSource(tx: TenantTx, id: string): Promise<boolean> {
+  const del = await tx
+    .delete(schema.assetSyncSources)
+    .where(eq(schema.assetSyncSources.id, id))
+    .returning({ id: schema.assetSyncSources.id });
+  return del.length > 0;
+}
+
+export interface UpsertSyncedAssetsResult {
+  created: number;
+  updated: number;
+  skipped: number;
+}
+
+function clampAxis(n: number): number {
+  return Math.min(4, Math.max(1, Math.round(Number.isFinite(n) ? n : 1)));
+}
+
+/**
+ * Synchronise un lot d'actifs decouverts dans le registre des actifs du tenant.
+ * Deduplique par (externalSource, externalId) OU par nom normalise (insensible a la casse).
+ */
+export async function upsertSyncedAssets(
+  tx: TenantTx,
+  tenantId: string,
+  sourceName: string,
+  items: readonly DiscoveredAsset[],
+): Promise<UpsertSyncedAssetsResult> {
+  const source = sourceName.trim().slice(0, 160) || 'sync';
+  if (items.length === 0) return { created: 0, updated: 0, skipped: 0 };
+
+  const existingRows = await tx
+    .select({
+      id: schema.assets.id,
+      name: schema.assets.name,
+      category: schema.assets.category,
+      description: schema.assets.description,
+      externalSource: schema.assets.externalSource,
+      externalId: schema.assets.externalId,
+    })
+    .from(schema.assets);
+
+  type ExistingAsset = (typeof existingRows)[number];
+  const byExternal = new Map<string, ExistingAsset>();
+  const byNormName = new Map<string, ExistingAsset>();
+
+  for (const row of existingRows) {
+    if (row.externalSource && row.externalId) {
+      byExternal.set(`${row.externalSource}::${row.externalId}`, row);
+    }
+    byNormName.set(row.name.trim().toLowerCase(), row);
+  }
+
+  const seenBatchExt = new Set<string>();
+  const seenBatchName = new Set<string>();
+  const now = new Date();
+  let created = 0;
+  let updated = 0;
+  let skipped = 0;
+
+  for (const item of items) {
+    const cleanName = item.name.trim().slice(0, 200);
+    if (!cleanName) {
+      skipped += 1;
+      continue;
+    }
+    const cleanExtId = item.externalId.trim().slice(0, 240);
+    const normName = cleanName.toLowerCase();
+
+    if ((cleanExtId && seenBatchExt.has(cleanExtId)) || seenBatchName.has(normName)) {
+      skipped += 1;
+      continue;
+    }
+    if (cleanExtId) seenBatchExt.add(cleanExtId);
+    seenBatchName.add(normName);
+
+    const extKey = cleanExtId ? `${source}::${cleanExtId}` : '';
+    const match = (extKey ? byExternal.get(extKey) : undefined) ?? byNormName.get(normName);
+    const nextDesc = item.description ? item.description.slice(0, 2000) : null;
+
+    if (match) {
+      const changed =
+        match.name !== cleanName ||
+        match.category !== item.category ||
+        (nextDesc !== null && match.description !== nextDesc) ||
+        match.externalSource !== source ||
+        (cleanExtId !== '' && match.externalId !== cleanExtId);
+
+      await tx
+        .update(schema.assets)
+        .set({
+          name: cleanName,
+          category: item.category,
+          ...(nextDesc !== null ? { description: nextDesc } : {}),
+          externalSource: source,
+          externalId: cleanExtId || match.externalId,
+          lastSyncedAt: now,
+        })
+        .where(eq(schema.assets.id, match.id));
+
+      const refreshed: ExistingAsset = {
+        ...match,
+        name: cleanName,
+        category: item.category,
+        description: nextDesc ?? match.description,
+        externalSource: source,
+        externalId: cleanExtId || match.externalId,
+      };
+      if (extKey) byExternal.set(extKey, refreshed);
+      byNormName.set(normName, refreshed);
+
+      if (changed) updated += 1;
+      else skipped += 1;
+    } else {
+      const [inserted] = await tx
+        .insert(schema.assets)
+        .values({
+          tenantId,
+          name: cleanName,
+          category: item.category,
+          description: nextDesc,
+          dicpD: clampAxis(item.dicp.d),
+          dicpI: clampAxis(item.dicp.i),
+          dicpC: clampAxis(item.dicp.c),
+          dicpP: clampAxis(item.dicp.p),
+          externalSource: source,
+          externalId: cleanExtId || null,
+          lastSyncedAt: now,
+        })
+        .returning({ id: schema.assets.id });
+
+      const newEntry: ExistingAsset = {
+        id: inserted!.id,
+        name: cleanName,
+        category: item.category,
+        description: nextDesc,
+        externalSource: source,
+        externalId: cleanExtId || null,
+      };
+      if (extKey) byExternal.set(extKey, newEntry);
+      byNormName.set(normName, newEntry);
+      created += 1;
+    }
+  }
+
+  return { created, updated, skipped };
+}
+
+// ── 6. Integrations Ticketing (Jira / GitHub Issues / Linear) ───────────
+
+export interface TicketIntegrationRow {
+  id: string;
+  provider: TicketProvider;
+  name: string;
+  baseUrl: string;
+  accountEmail: string | null;
+  hasSecret: boolean;
+  projectKey: string;
+  issueType: string;
+  defaultLabels: string;
+  enabled: boolean;
+  lastTestedAt: Date | null;
+  lastTestOk: boolean | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface UpsertTicketIntegrationInput {
+  id?: string;
+  provider: TicketProvider;
+  name: string;
+  baseUrl: string;
+  accountEmail?: string | null;
+  secretEnc?: string | null;
+  projectKey: string;
+  issueType?: string;
+  defaultLabels?: string;
+  enabled?: boolean;
+  createdBy?: string | null;
+}
+
+export async function listTicketIntegrations(tx: TenantTx): Promise<TicketIntegrationRow[]> {
+  const rows = await tx
+    .select()
+    .from(schema.ticketIntegrations)
+    .orderBy(desc(schema.ticketIntegrations.enabled), desc(schema.ticketIntegrations.updatedAt));
+  return rows.map((r) => ({
+    id: r.id,
+    provider: r.provider as TicketProvider,
+    name: r.name,
+    baseUrl: r.baseUrl,
+    accountEmail: r.accountEmail ?? null,
+    hasSecret: Boolean(r.secretEnc),
+    projectKey: r.projectKey,
+    issueType: r.issueType,
+    defaultLabels: r.defaultLabels,
+    enabled: r.enabled,
+    lastTestedAt: r.lastTestedAt ?? null,
+    lastTestOk: r.lastTestOk ?? null,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+  }));
+}
+
+export async function getTicketIntegrationRaw(tx: TenantTx, id: string) {
+  const [row] = await tx
+    .select()
+    .from(schema.ticketIntegrations)
+    .where(eq(schema.ticketIntegrations.id, id));
+  return row ?? null;
+}
+
+export async function getActiveTicketIntegrationRaw(tx: TenantTx, provider?: TicketProvider) {
+  const rows = await tx
+    .select()
+    .from(schema.ticketIntegrations)
+    .where(
+      provider
+        ? and(eq(schema.ticketIntegrations.enabled, true), eq(schema.ticketIntegrations.provider, provider))
+        : eq(schema.ticketIntegrations.enabled, true),
+    )
+    .orderBy(desc(schema.ticketIntegrations.updatedAt))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function upsertTicketIntegration(
+  tx: TenantTx,
+  tenantId: string,
+  input: UpsertTicketIntegrationInput,
+): Promise<string> {
+  let targetId = input.id;
+  if (!targetId) {
+    const [existing] = await tx
+      .select({ id: schema.ticketIntegrations.id })
+      .from(schema.ticketIntegrations)
+      .where(eq(schema.ticketIntegrations.provider, input.provider))
+      .limit(1);
+    targetId = existing?.id;
+  }
+
+  if (targetId) {
+    const [updated] = await tx
+      .update(schema.ticketIntegrations)
+      .set({
+        provider: input.provider,
+        name: input.name,
+        baseUrl: input.baseUrl,
+        accountEmail: input.accountEmail ?? null,
+        ...(input.secretEnc ? { secretEnc: input.secretEnc } : {}),
+        projectKey: input.projectKey,
+        issueType: input.issueType?.trim() || 'Task',
+        defaultLabels: input.defaultLabels ?? 'toron,grc',
+        enabled: input.enabled ?? true,
+      })
+      .where(eq(schema.ticketIntegrations.id, targetId))
+      .returning({ id: schema.ticketIntegrations.id });
+    if (updated) return updated.id;
+  }
+
+  const [inserted] = await tx
+    .insert(schema.ticketIntegrations)
+    .values({
+      tenantId,
+      provider: input.provider,
+      name: input.name,
+      baseUrl: input.baseUrl,
+      accountEmail: input.accountEmail ?? null,
+      secretEnc: input.secretEnc ?? null,
+      projectKey: input.projectKey,
+      issueType: input.issueType?.trim() || 'Task',
+      defaultLabels: input.defaultLabels ?? 'toron,grc',
+      enabled: input.enabled ?? true,
+      createdBy: input.createdBy ?? null,
+    })
+    .returning({ id: schema.ticketIntegrations.id });
+  return inserted!.id;
+}
+
+export async function recordTicketIntegrationTest(
+  tx: TenantTx,
+  id: string,
+  ok: boolean,
+): Promise<boolean> {
+  const updated = await tx
+    .update(schema.ticketIntegrations)
+    .set({ lastTestedAt: new Date(), lastTestOk: ok })
+    .where(eq(schema.ticketIntegrations.id, id))
+    .returning({ id: schema.ticketIntegrations.id });
+  return updated.length > 0;
+}
+
+export async function deleteTicketIntegration(tx: TenantTx, id: string): Promise<boolean> {
+  const del = await tx
+    .delete(schema.ticketIntegrations)
+    .where(eq(schema.ticketIntegrations.id, id))
+    .returning({ id: schema.ticketIntegrations.id });
+  return del.length > 0;
+}
+
+export async function setActionExternalTicket(
+  tx: TenantTx,
+  actionId: string,
+  ticket: {
+    provider: TicketProvider | string | null;
+    key: string | null;
+    url: string | null;
+    status: string | null;
+  },
+): Promise<boolean> {
+  const updated = await tx
+    .update(schema.actions)
+    .set({
+      externalTicketProvider: ticket.provider ?? null,
+      externalTicketKey: ticket.key ?? null,
+      externalTicketUrl: ticket.url ?? null,
+      externalTicketStatus: ticket.status ?? null,
+      externalTicketSyncedAt: ticket.key ? new Date() : null,
+    })
+    .where(eq(schema.actions.id, actionId))
+    .returning({ id: schema.actions.id });
+  return updated.length > 0;
 }

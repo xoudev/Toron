@@ -28,27 +28,30 @@ import {
 } from '@toron/core';
 import {
   getDashboardMetrics,
+  getOrganisationProfile,
   getVersionBody,
   listAccessReviewCampaigns,
   listActions,
   listAiSystems,
+  listAssets,
   listControls,
   listDocuments,
   listEvidences,
+  listFrameworks,
   listIncidents,
   listKnowledgeQa,
   listRisks,
+  listSites,
   listSuppliers,
   listVersions,
   listVulnerabilities,
   type AiConfigRow,
-  type AiMessageRow,
   type TenantTx,
 } from '@toron/db';
 
 const MAX_INDEXED_DOCS = 25;
 const MAX_CHUNKS_PER_DOC = 6;
-const LLM_TIMEOUT_MS = 28_000;
+const LLM_TIMEOUT_MS = 45_000;
 const PROBE_TIMEOUT_MS = 3_000;
 
 export interface LocalAiProbeResult {
@@ -155,7 +158,10 @@ export async function collectTenantRagContext(
   const base = `/t/${input.slug}`;
   const corpus: RagChunk[] = [...buildToronAppDocsCorpus(input.slug)];
 
-  // 1. Indicateurs temps réel & listes métier (RLS active, séquentiel sur la connexion tx)
+  // 1. Profil organisation, indicateurs temps réel & listes métier (RLS active, séquentiel sur tx)
+  const profile = await getOrganisationProfile(tx);
+  const sites = await listSites(tx);
+  const frameworks = await listFrameworks(tx);
   const metrics = await getDashboardMetrics(tx);
   const allDocs = await listDocuments(tx);
   const risks = await listRisks(tx);
@@ -166,8 +172,32 @@ export async function collectTenantRagContext(
   const suppliers = await listSuppliers(tx);
   const incidents = await listIncidents(tx);
   const aiSystems = await listAiSystems(tx);
+  const assets = await listAssets(tx);
   const uarCampaigns = await listAccessReviewCampaigns(tx);
   const knowledgeQa = await listKnowledgeQa(tx);
+
+  const sitesSummary = sites.map((s) => (s.address ? `${s.name} (${s.address})` : s.name));
+  const activeFrameworks = frameworks.filter((f) => f.activatedScopeCount > 0 && !f.hidden);
+  const frameworksActive = activeFrameworks.map((f) => `${f.name} (${f.code})`);
+
+  // Chunk dédié au profil de l'organisation (secteur, effectif, sites, référentiels)
+  corpus.push({
+    id: 'org-profile',
+    sourceType: 'org',
+    refCode: 'ORG-001',
+    title: `Profil de l’organisation : ${profile.name}`,
+    href: `${base}/parametres?section=organisation`,
+    routeHint: '/parametres',
+    content: [
+      `Organisation : ${profile.name}.`,
+      `Secteur d’activité : ${profile.sector?.trim() || 'non renseigné'}.`,
+      `Effectif : ${profile.employeeCount !== null ? `${profile.employeeCount} collaborateurs` : 'non renseigné'}.`,
+      `Région d’hébergement : ${profile.region}.`,
+      sitesSummary.length > 0 ? `Sites et implantations : ${sitesSummary.join(', ')}.` : 'Aucun site déclaré.',
+      frameworksActive.length > 0 ? `Référentiels actifs : ${frameworksActive.join(', ')}.` : 'Aucun référentiel activé.',
+      `Périmètres : ${profile.scopeCount}, entités juridiques : ${profile.entityCount}.`,
+    ].join(' '),
+  });
 
   // 2. Documents autorisés UNIQUEMENT (zéro fuite Confidentiel / Restreint)
   const authorizedDocs = allDocs.filter((doc) => canReadDocument(input.role, input.userId, doc));
@@ -448,7 +478,30 @@ export async function collectTenantRagContext(
     });
   }
 
-  // 12. Base de connaissances Q&A sécurité (plafonné à 40)
+  // 12. Inventaire des actifs / CMDB (plafonné à 40)
+  for (const asset of assets.slice(0, 40)) {
+    const refCode = refCodeFor('actif', asset.id) ?? paddedRef('AST', asset.id);
+    corpus.push({
+      id: `asset-${asset.id}`,
+      sourceType: 'asset',
+      refCode,
+      title: asset.name,
+      href: `${base}/actifs?ouvrir=${asset.id}`,
+      routeHint: '/actifs',
+      content: [
+        `Catégorie : ${asset.category}. Sensibilité DICP max : ${asset.sensitivity}/4 (D${asset.dicp.d} I${asset.dicp.i} C${asset.dicp.c} P${asset.dicp.p}).`,
+        asset.scopeName ? `Périmètre : ${asset.scopeName}.` : null,
+        asset.ownerName ? `Propriétaire : ${asset.ownerName}.` : null,
+        asset.externalSource ? `Source synchronisée : ${asset.externalSource}.` : null,
+        `Risques associés : ${asset.riskCount}.`,
+        asset.description ? `Description : ${asset.description.slice(0, 200)}.` : null,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    });
+  }
+
+  // 13. Base de connaissances Q&A sécurité (plafonné à 40)
   for (const qa of knowledgeQa.slice(0, 40)) {
     corpus.push({
       id: `qa-${qa.id}`,
@@ -468,7 +521,47 @@ export async function collectTenantRagContext(
     });
   }
 
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const overdueActionsList = actions
+    .filter(
+      (a) =>
+        a.effectiveStatus === 'en_retard' ||
+        (a.status !== 'termine' && a.status !== 'verification' && a.dueDate !== null && a.dueDate < todayIso),
+    )
+    .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'))
+    .slice(0, 8)
+    .map((a) => ({
+      ref: refCodeFor('action', a.id) ?? paddedRef('ACT', a.id),
+      title: a.title,
+      dueDate: a.dueDate,
+      owner: a.ownerName,
+    }));
+
+  const topRisksList = risks
+    .filter((r) => r.netBand === 'critique' || r.netBand === 'eleve')
+    .slice(0, 6)
+    .map((r) => ({
+      ref: refCodeFor('risque', r.id) ?? paddedRef('RSK', r.id),
+      title: r.title,
+      band: r.netBand ?? 'eleve',
+    }));
+
   const openVulns = vulnerabilities.filter((v) => isVulnerabilityOpen(v.status));
+  const openVulnsList = openVulns.slice(0, 6).map((v) => ({
+    ref: refCodeFor('vulnerabilite', v.id) ?? paddedRef('VUL', v.id),
+    title: v.title,
+    severity: VULNERABILITY_SEVERITY_LABEL[v.severity] ?? v.severity,
+  }));
+
+  const openIncidentsList = incidents
+    .filter((inc) => inc.status !== 'clos')
+    .slice(0, 5)
+    .map((inc) => ({
+      ref: refCodeFor('incident', inc.id) ?? paddedRef('INC', inc.id),
+      title: inc.title,
+      nis2: inc.nis2Important,
+    }));
+
   const snapshot: LiveTenantSnapshot = {
     tenantName: input.tenantName,
     compliancePct: metrics.coveragePct,
@@ -485,6 +578,14 @@ export async function collectTenantRagContext(
     documentsTotal: authorizedDocs.length,
     aiSystemsTotal: aiSystems.length,
     uarOpen: uarCampaigns.filter((c) => c.status === 'ouverte').length,
+    sector: profile.sector ?? null,
+    employeeCount: profile.employeeCount ?? null,
+    sitesSummary,
+    frameworksActive,
+    overdueActionsList,
+    topRisksList,
+    openVulnsList,
+    openIncidentsList,
   };
 
   return { corpus, snapshot };
@@ -494,9 +595,8 @@ function buildCitations(hits: readonly RagHit[]): RagCitation[] {
   const seen = new Set<string>();
   const citations: RagCitation[] = [];
   for (const h of hits) {
-    const key = `${h.chunk.refCode}::${h.chunk.href}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
+    if (seen.has(h.chunk.refCode)) continue;
+    seen.add(h.chunk.refCode);
     citations.push({
       refCode: h.chunk.refCode,
       title: h.chunk.title,
@@ -504,7 +604,7 @@ function buildCitations(hits: readonly RagHit[]): RagCitation[] {
       href: h.chunk.href,
       excerpt: h.snippet,
     });
-    if (citations.length >= 6) break;
+    if (citations.length >= 4) break;
   }
   return citations;
 }
@@ -537,6 +637,31 @@ function cleanDashes(text: string): string {
 }
 
 /**
+ * Détecte une question générale portant uniquement sur le rôle ou le fonctionnement
+ * de la plateforme Toron (sans demande sur des objets métier du tenant) afin d'éviter
+ * les faux positifs BM25 sur le mot « plateforme » dans les actifs/actions du client.
+ */
+function isPureAppPurposeQuery(query: string): boolean {
+  const norm = query
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+  const asksAboutPlatform =
+    (/\b(but|objectif|quoi sert|a quoi|expliquer|presenter|presentation|fonctionnalite|fonctionnalites|fonctionne|purpose|what is|overview|guide)\b/i.test(norm) &&
+      /\b(plateforme|toron|outil|application|logiciel|platform|tool|app)\b/i.test(norm)) ||
+    /\b(c est quoi|c'est quoi|a quoi sert|what is)\s+(toron|la plateforme|cette plateforme|cet outil|l application|this platform)\b/i.test(norm);
+
+  if (!asksAboutPlatform) return false;
+
+  const mentionsTenantData =
+    /\b(action|actions|retard|retar|tache|taches|risque|risques|vuln|vulnerabilite|vulnerabilites|cve|actif|actifs|serveur|serveurs|incident|incidents|fournisseur|fournisseurs|tiers|preuve|preuves|document|documents|pssi|politique|politiques|audit|audits|secteur|entreprise|organisation|societe|site|sites|effectif|client|questionnaire|questionnaires|revue|revues|campagne|campagnes|mon|ma|mes|notre|nos|my|our)\b/i.test(norm) ||
+    /\b[a-z]{2,4}-\d{2,4}\b/i.test(norm);
+
+  return !mentionsTenantData;
+}
+
+/**
  * Exécute la recherche RAG et appelle Ollama / OpenAI local si actif et joignable,
  * avec bascule automatique zéro-crash vers la synthèse extractive souveraine.
  */
@@ -545,7 +670,7 @@ export async function generateToriAnswer(input: {
   query: string;
   corpus: readonly RagChunk[];
   snapshot: LiveTenantSnapshot;
-  history?: readonly Pick<AiMessageRow, 'role' | 'content'>[];
+  history?: readonly { role: 'user' | 'assistant'; content: string }[];
   currentRoute?: string;
   locale?: 'fr' | 'en';
 }): Promise<ToriAnswerResult> {
@@ -553,10 +678,12 @@ export async function generateToriAnswer(input: {
   const locale: 'fr' | 'en' = input.locale === 'en' ? 'en' : 'fr';
   const topK = Math.min(12, Math.max(2, Number(input.config.maxContextChunks ?? 6)));
 
-  const hits = retrieveRagChunks(input.query, input.corpus, {
+  const rawHits = retrieveRagChunks(input.query, input.corpus, {
     topK,
     currentRoute: input.currentRoute,
   });
+  const appDocHits = rawHits.filter((h) => h.chunk.sourceType === 'doc_app');
+  const hits = isPureAppPurposeQuery(input.query) && appDocHits.length > 0 ? appDocHits : rawHits;
   const citations = buildCitations(hits);
 
   const fallback = (reason?: string): ToriAnswerResult => ({
@@ -576,18 +703,19 @@ export async function generateToriAnswer(input: {
     return fallback(endpointCheck.reason);
   }
 
+  const recentHistory = (input.history ?? []).slice(-6).map((m) => ({
+    role: m.role,
+    content: m.content.slice(0, 900),
+  }));
+
   const systemPrompt = buildToriSystemPrompt({
     tenantName: input.snapshot.tenantName,
     currentRoute: input.currentRoute ?? '/',
     snapshot: input.snapshot,
     customInstructions: input.config.systemInstructions,
     locale,
+    hasPriorMessages: recentHistory.length > 0,
   });
-
-  const recentHistory = (input.history ?? []).slice(-6).map((m) => ({
-    role: m.role,
-    content: m.content.slice(0, 900),
-  }));
 
   const messages = [
     { role: 'system' as const, content: systemPrompt },
@@ -595,8 +723,8 @@ export async function generateToriAnswer(input: {
     { role: 'user' as const, content: buildRagPromptMessage(input.query, hits, locale) },
   ];
 
-  const temperature = Math.min(1, Math.max(0, Number(input.config.temperature ?? 0.2)));
-  const model = input.config.model.trim() || 'qwen2.5:1.5b';
+  const temperature = Math.min(0.25, Math.max(0, Number(input.config.temperature ?? 0.2)));
+  const model = input.config.model.trim() || 'qwen2.5:3b';
 
   try {
     if (input.config.provider === 'openai_compat') {
@@ -636,6 +764,7 @@ export async function generateToriAnswer(input: {
         stream: false,
         options: {
           temperature,
+          num_ctx: 8192,
           num_predict: 650,
         },
         messages,

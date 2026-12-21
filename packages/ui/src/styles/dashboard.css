@@ -36,6 +36,14 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+.cockpit-header-actions > .btn,
+.cockpit-header-actions > .btn-sm,
+.cockpit-header-actions > a.btn,
+.cockpit-header-actions > .page-guide-btn {
+  height: var(--ctrl-h, 36px);
+  min-height: var(--ctrl-h, 36px);
+  border-radius: var(--radius-m);
+}
 
 .cockpit-panel {
   background: var(--surface);
@@ -463,19 +471,25 @@
 
 .cockpit-tabs {
   display: inline-flex;
+  align-items: center;
+  height: 32px;
+  min-height: 32px;
   gap: 2px;
   padding: 3px;
-  border-radius: 9px;
+  border-radius: var(--radius-m);
   background: var(--surface-2);
   border: 1px solid var(--border);
 }
 .cockpit-tabs button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  height: 24px;
   gap: 5px;
-  padding: 4px 10px;
-  border-radius: 6px;
+  padding: 0 10px;
+  border-radius: 5px;
   font-size: 11.5px;
+  line-height: 1;
   font-weight: 500;
   color: var(--text-2);
 }
@@ -762,10 +776,16 @@
 /* ─── Mon travail ───────────────────────────────────────────────────── */
 .work-filters {
   display: inline-flex;
-  flex-wrap: wrap;
+  align-items: center;
+  height: var(--ctrl-h, 36px);
+  min-height: var(--ctrl-h, 36px);
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
   gap: 3px;
   padding: 3px;
-  border-radius: 10px;
+  border-radius: var(--radius-m);
   background: var(--surface-2);
   border: 1px solid var(--border);
   margin-bottom: 18px;
@@ -773,14 +793,18 @@
 .work-filter {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  height: 28px;
   gap: 6px;
-  padding: 5px 11px;
+  padding: 0 11px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: 5px;
   font-size: 12px;
+  line-height: 1;
   font-weight: 500;
   color: var(--text-2);
   background: transparent;
+  white-space: nowrap;
 }
 .work-filter .mono {
   font-size: 10.5px;

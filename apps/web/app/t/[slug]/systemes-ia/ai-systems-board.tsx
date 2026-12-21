@@ -328,7 +328,7 @@ export function AiSystemsBoard({
             au titre du Règlement UE 2024/1689 (EU AI Act) et suivez vos dossiers ISO/IEC 42001.
           </p>
         </div>
-        <div className="page-head-actions" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="page-head-actions">
           <PageGuide
             id="systemes-ia"
             title="Guide EU AI Act (Règlement UE 2024/1689) & ISO/IEC 42001"
@@ -745,11 +745,10 @@ export function AiSystemsBoard({
                         </span>
                       </td>
                       <td style={{ paddingLeft: 6, paddingRight: 14, textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
-                        <div className="tbl-actions" style={{ gap: 4 }}>
+                        <div className="tbl-actions">
                           <button
                             type="button"
                             className="btn btn-ghost btn-sm"
-                            style={{ padding: '0 8px' }}
                             onClick={() => setOpenId(sys.id)}
                           >
                             Détail
@@ -1367,7 +1366,6 @@ function AiSystemFormDialog({
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
-                style={{ minHeight: 24, height: 24, padding: '0 8px', fontSize: 11 }}
                 onClick={() => {
                   setRiskOverridden(false);
                   setManualRisk(liveQualification.level);

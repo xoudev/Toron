@@ -441,15 +441,6 @@ export function AssetSyncPanel({
       <button
         type="button"
         className="btn btn-primary"
-        style={{
-          height: 'var(--ctrl-h, 36px)',
-          minHeight: 'var(--ctrl-h, 36px)',
-          padding: '0 14px',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 7,
-          whiteSpace: 'nowrap',
-        }}
         onClick={() => setOpen(true)}
       >
         <svg
@@ -667,7 +658,6 @@ export function AssetSyncPanel({
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"
-                          style={{ padding: '0 8px', height: 26, fontSize: 11 }}
                           onClick={() => setShowAdvancedCmdb((v) => !v)}
                         >
                           {showAdvancedCmdb
@@ -936,8 +926,7 @@ export function AssetSyncPanel({
                   </label>
                   <button
                     type="button"
-                    className="btn btn-ghost btn-sm"
-                    style={{ height: 34, whiteSpace: 'nowrap' }}
+                    className="btn btn-ghost"
                     onClick={handleLoadExample}
                   >
                     Charger un exemple
@@ -1091,7 +1080,6 @@ export function AssetSyncPanel({
                     <button
                       type="submit"
                       className="btn btn-primary"
-                      style={{ height: 36, minHeight: 36, whiteSpace: 'nowrap' }}
                       disabled={!canManage || pendingDomain || domainInput.trim().length < 3}
                     >
                       {pendingDomain ? 'Scan en cours…' : 'Scanner & importer'}

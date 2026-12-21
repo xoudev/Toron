@@ -114,7 +114,7 @@ export function PageGuide({
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"
-                          style={{ height: 26, minHeight: 26, padding: '0 8px', fontSize: 11, flexShrink: 0 }}
+                          style={{ flexShrink: 0 }}
                           onClick={() => copySnippet(i, step.snippet!)}
                         >
                           {copiedIdx === i ? 'Copié' : 'Copier'}

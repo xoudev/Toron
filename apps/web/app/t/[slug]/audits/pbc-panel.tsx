@@ -211,8 +211,8 @@ export function PbcPanel({
                       </span>
                     </td>
                     <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
-                      <div className="tbl-actions" style={{ justifyContent: 'flex-end', gap: 4 }}>
-                        <button type="button" className="btn btn-ghost btn-sm" style={{ padding: '0 9px' }} onClick={() => openItem(r)}>Traiter</button>
+                      <div className="tbl-actions">
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => openItem(r)}>Traiter</button>
                         {canManage ? (
                           <RowMenu
                             ariaLabel={`Actions pour ${r.code}`}

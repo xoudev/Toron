@@ -215,17 +215,18 @@ export function SectionJournal({ slug, journal }: { slug: string; journal: Journ
                       {a.ip ?? '-'}
                     </td>
                     <td style={{ paddingLeft: 6, paddingRight: 12, textAlign: 'right' }}>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        style={{ height: 26, minHeight: 26, padding: '0 8px', fontSize: 11 }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setExpandedId(isOpen ? null : a.id);
-                        }}
-                      >
-                        {isOpen ? 'Masquer' : 'Voir'}
-                      </button>
+                      <div className="tbl-actions">
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setExpandedId(isOpen ? null : a.id);
+                          }}
+                        >
+                          {isOpen ? 'Masquer' : 'Voir'}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                   {isOpen ? (

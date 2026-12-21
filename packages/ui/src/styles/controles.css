@@ -12,9 +12,13 @@
 .ctl-result,
 .ctl-state {
   display: inline-flex;
-  padding: 2px 8px;
+  align-items: center;
+  justify-content: center;
+  height: var(--pill-h, 22px);
+  padding: 0 8px;
   border-radius: 999px;
   font-size: 11.5px;
+  line-height: 1;
   font-weight: 600;
   white-space: nowrap;
   color: var(--cs, var(--text-2));
@@ -95,6 +99,7 @@
 }
 .ctl-actions {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }

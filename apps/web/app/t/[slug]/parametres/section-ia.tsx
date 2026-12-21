@@ -214,7 +214,6 @@ export function SectionIa({
                       key={m}
                       type="button"
                       className={`btn btn-sm ${selected ? 'btn-primary' : 'btn-ghost'}`}
-                      style={{ minHeight: 28, padding: '3px 9px', fontSize: 11.5 }}
                       disabled={!viewer.canConfigure || isExtractive}
                       onClick={() => setModel(m)}
                     >

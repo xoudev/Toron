@@ -31,10 +31,13 @@
 .band-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 2px 9px;
+  height: var(--pill-h, 22px);
+  padding: 0 9px;
   border-radius: 999px;
   font-size: 11.5px;
+  line-height: 1;
   font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--band, var(--text-2));
@@ -182,10 +185,13 @@
 .acc-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
-  padding: 2px 9px;
+  height: var(--pill-h, 22px);
+  padding: 0 9px;
   border-radius: 999px;
   font-size: 11.5px;
+  line-height: 1;
   font-weight: 600;
   white-space: nowrap;
 }

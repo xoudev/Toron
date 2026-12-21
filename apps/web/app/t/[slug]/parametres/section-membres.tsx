@@ -190,7 +190,7 @@ function MembersCard({
                           aria-label={`Expiration d’accès de ${m.name}`}
                           defaultValue={expDateStr}
                           disabled={pending}
-                          style={{ padding: '4px 8px', fontSize: 12, minHeight: 30, width: 132 }}
+                          style={{ height: 30, minHeight: 30, padding: '0 8px', fontSize: 12, width: 132 }}
                           onChange={(e) => updateExpiry(m, e.target.value)}
                         />
                         {isExpired ? <span className="pill pill--danger">Expiré</span> : null}

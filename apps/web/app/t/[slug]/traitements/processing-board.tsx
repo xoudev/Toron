@@ -68,11 +68,11 @@ export function ProcessingBoard({ slug, today, canManage, items, suppliers, memb
         </div>
       ) : (
         <div className="ds-table-card"><div className="ds-scroll">
-          <table className="ds-table" style={{ minWidth: 1040 }}>
+          <table className="ds-table" style={{ minWidth: 920 }}>
             <thead><tr>
-              <th style={{ width: 74 }}>ID</th><th style={{ minWidth: 260 }}>Traitement</th><th style={{ width: 130 }}>Base légale</th>
-              <th style={{ minWidth: 170 }}>Personnes concernées</th><th style={{ minWidth: 170 }}>Sous-traitants</th>
-              <th style={{ width: 120 }}>Fiche</th><th style={{ width: 140 }}>Responsable</th><th style={{ width: 96 }}>Révision</th>
+              <th style={{ width: 74 }}>ID</th><th style={{ minWidth: 210 }}>Traitement</th><th style={{ width: 115 }}>Base légale</th>
+              <th style={{ minWidth: 145 }}>Personnes concernées</th><th style={{ minWidth: 140 }}>Sous-traitants</th>
+              <th style={{ width: 100 }}>Fiche</th><th style={{ width: 125 }}>Responsable</th><th style={{ width: 90 }}>Révision</th>
             </tr></thead>
             <tbody>
               {items.map((p) => {

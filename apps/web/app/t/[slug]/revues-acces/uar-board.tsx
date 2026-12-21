@@ -411,7 +411,7 @@ export function UarBoard({
             Recensez et réexaminez périodiquement les droits d’accès (ISO 27001 A.5.18 / A.8.2, SOC 2 CC6.2), déclenchez les actions de révocation P1 et scellez un rapport SHA-256 opposable.
           </p>
         </div>
-        <div className="page-head-actions" style={{ alignItems: 'center' }}>
+        <div className="page-head-actions">
           <PageGuide
             id="revues-acces"
             title="Mener une revue d’accès (ISO 27001 A.5.18 / SOC 2 CC6.2)"
@@ -944,10 +944,8 @@ export function UarBoard({
                             item.decision === 'revoquer' || item.decision === 'reduire';
                           const isEditingNote = editingNoteId === item.id;
                           const compactActionBtn = {
-                            padding: '0 7px',
-                            minHeight: 28,
-                            height: 28,
-                            fontSize: 11,
+                            padding: '0 8px',
+                            fontSize: 11.5,
                           } as const;
                           const menuItems: RowMenuItem[] = [];
                           if (canEdit && isSelectedOpen) {
@@ -1151,7 +1149,7 @@ export function UarBoard({
 
                               {canEdit && isSelectedOpen ? (
                                 <td style={{ textAlign: 'right', paddingLeft: 10 }}>
-                                  <div className="tbl-actions" style={{ gap: 4 }}>
+                                  <div className="tbl-actions">
                                     <button
                                       type="button"
                                       className="btn btn-ghost btn-sm"

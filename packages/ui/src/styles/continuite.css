@@ -30,9 +30,13 @@
 .bcp-crit,
 .bcp-state {
   display: inline-flex;
-  padding: 2px 9px;
+  align-items: center;
+  justify-content: center;
+  height: var(--pill-h, 22px);
+  padding: 0 9px;
   border-radius: 999px;
   font-size: 11.5px;
+  line-height: 1;
   font-weight: 600;
   white-space: nowrap;
   color: var(--bs, var(--text-2));
@@ -171,7 +175,7 @@
 .bcp-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
 }
 .bcp-confirm {

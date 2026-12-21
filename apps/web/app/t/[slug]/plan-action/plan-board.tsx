@@ -661,7 +661,6 @@ function ActionDrawer({
                 value={selectedTicketIntegrationId}
                 onChange={(e) => setSelectedTicketIntegrationId(e.target.value)}
                 aria-label="Connecteur ticketing"
-                style={{ minHeight: 34 }}
               >
                 {activeTicketIntegrations.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -672,7 +671,7 @@ function ActionDrawer({
             ) : null}
             <button
               type="button"
-              className="btn btn-primary btn-sm"
+              className="btn btn-primary"
               disabled={pending}
               onClick={handlePushTicket}
             >

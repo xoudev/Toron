@@ -70,6 +70,16 @@
 .settings-card-head > :last-child:not(:first-child) {
   flex: none;
 }
+.settings-card-head .btn,
+.settings-card-head .btn-sm,
+.settings-card-head a.btn,
+.settings-card-head .page-guide-btn {
+  height: var(--ctrl-h-sm, 30px);
+  min-height: var(--ctrl-h-sm, 30px);
+  padding: 0 11px;
+  font-size: 12px;
+  border-radius: var(--radius-m);
+}
 .settings-card h2 {
   font-size: 15px;
   font-weight: 600;
@@ -102,11 +112,20 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
   margin-top: 14px;
   padding-top: 14px;
   border-top: 1px solid var(--border);
   flex-wrap: wrap;
+}
+.settings-actions > .btn,
+.settings-actions > .btn-sm,
+.settings-actions > a.btn {
+  height: var(--ctrl-h, 36px);
+  min-height: var(--ctrl-h, 36px);
+  padding: 0 14px;
+  font-size: 12.5px;
+  border-radius: var(--radius-m);
 }
 .settings-actions .status {
   margin-right: auto;
@@ -365,16 +384,25 @@
   gap: 8px;
   align-items: center;
 }
+.invite-link-row > .btn,
+.invite-link-row > .btn-sm {
+  height: var(--ctrl-h, 36px);
+  min-height: var(--ctrl-h, 36px);
+  padding: 0 13px;
+  border-radius: var(--radius-m);
+}
 .invite-link input {
   flex: 1;
   min-width: 0;
+  height: var(--ctrl-h, 36px);
+  min-height: var(--ctrl-h, 36px);
   font-family: var(--font-mono);
   font-size: 11.5px;
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  padding: 6px 8px;
+  border-radius: var(--radius-m);
+  padding: 0 10px;
 }
 .invite-link p {
   font-size: 12px;
@@ -389,13 +417,14 @@
   background-color: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-m);
-  min-height: 30px;
-  padding: 4px 30px 4px 10px;
+  height: var(--ctrl-h-sm, 30px);
+  min-height: var(--ctrl-h-sm, 30px);
+  padding: 0 30px 0 10px;
   max-width: 100%;
 }
 @supports (appearance: base-select) {
   .role-select {
-    padding: 4px 10px;
+    padding: 0 10px;
   }
 }
 .role-select:disabled {
@@ -462,6 +491,14 @@
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+}
+.journal-filters > .btn,
+.journal-filters > .btn-sm,
+.journal-filters > select,
+.journal-filters > input {
+  height: var(--ctrl-h, 36px);
+  min-height: var(--ctrl-h, 36px);
+  border-radius: var(--radius-m);
 }
 
 .check-list {

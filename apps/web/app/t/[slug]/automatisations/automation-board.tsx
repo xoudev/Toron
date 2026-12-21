@@ -1114,7 +1114,6 @@ export function AutomationBoard({
                           <button
                             type="button"
                             className="btn btn-danger-ghost btn-sm"
-                            style={{ minHeight: 26, padding: '2px 8px', fontSize: 11 }}
                             onClick={() => removeCondition(cIdx)}
                           >
                             Retirer
@@ -1251,11 +1250,10 @@ export function AutomationBoard({
                             <span className="ds-chip">{WORKFLOW_STEP_META[step.kind].badge}</span>
                           </div>
 
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                             <button
                               type="button"
                               className="btn btn-ghost btn-sm"
-                              style={{ minHeight: 26, padding: '0 8px', fontSize: 11.5 }}
                               disabled={sIdx === 0}
                               title="Monter cette étape"
                               onClick={() => moveStep(sIdx, -1)}
@@ -1265,7 +1263,6 @@ export function AutomationBoard({
                             <button
                               type="button"
                               className="btn btn-ghost btn-sm"
-                              style={{ minHeight: 26, padding: '0 8px', fontSize: 11.5 }}
                               disabled={sIdx === draftDef.steps.length - 1}
                               title="Descendre cette étape"
                               onClick={() => moveStep(sIdx, 1)}
@@ -1275,7 +1272,6 @@ export function AutomationBoard({
                             <button
                               type="button"
                               className="btn btn-danger-ghost btn-sm"
-                              style={{ minHeight: 26, padding: '0 8px', fontSize: 11.5 }}
                               disabled={draftDef.steps.length <= 1}
                               onClick={() => removeStep(sIdx)}
                             >
@@ -2289,13 +2285,12 @@ export function AutomationBoard({
                                 </div>
                               </td>
                               <td style={{ textAlign: 'right' }}>
-                                <div className="tbl-actions" style={{ gap: 5 }}>
+                                <div className="tbl-actions">
                                   {canManage ? (
                                     <>
                                       <button
                                         type="button"
                                         className="btn btn-ghost btn-sm"
-                                        style={{ padding: '0 9px', height: 29, minHeight: 29 }}
                                         disabled={pending}
                                         onClick={() => openEditWorkflow(rule)}
                                       >
@@ -2304,7 +2299,6 @@ export function AutomationBoard({
                                       <button
                                         type="button"
                                         className="btn btn-primary btn-sm"
-                                        style={{ padding: '0 10px', height: 29, minHeight: 29 }}
                                         disabled={pending}
                                         onClick={() => handleRunRule(rule)}
                                       >

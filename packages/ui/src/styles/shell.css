@@ -555,15 +555,19 @@ a.nav-item:hover .nav-item-icon {
 .page-guide-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  height: 30px;
-  padding: 0 10px;
-  border-radius: 999px;
+  height: var(--ctrl-h, 36px);
+  min-height: var(--ctrl-h, 36px);
+  padding: 0 12px;
+  border-radius: var(--radius-m);
   border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--text-2);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
 }
 .page-guide-btn:hover {
@@ -630,6 +634,21 @@ a.nav-item:hover .nav-item-icon {
   gap: 8px;
 }
 
+/* Tier 1 : tous les contrôles interactifs de la topbar sont strictement à 32px */
+.topbar-actions > .btn,
+.topbar-actions > .btn-sm,
+.topbar-actions > a.btn,
+.topbar-actions > .page-guide-btn,
+.topbar-actions > select,
+.topbar-actions > .export-csv {
+  height: var(--ctrl-h-topbar, 32px);
+  min-height: var(--ctrl-h-topbar, 32px);
+  padding: 0 11px;
+  border-radius: var(--radius-m);
+  font-size: 12px;
+  line-height: 1;
+}
+
 /* Téléphone : le fil d'Ariane se réduit à l'écran courant, le compteur de
    l'écran (déjà lisible dans la page) disparaît, l'export devient une icône.
    La barre tient sur une ligne, sans défilement horizontal de la page. */
@@ -657,14 +676,16 @@ a.nav-item:hover .nav-item-icon {
 }
 
 .icon-btn {
-  width: 34px;
-  height: 34px;
+  width: var(--ctrl-h-topbar, 32px);
+  height: var(--ctrl-h-topbar, 32px);
+  min-height: var(--ctrl-h-topbar, 32px);
   border-radius: var(--radius-m);
   border: 1px solid var(--border);
   background: var(--surface);
   display: grid;
   place-items: center;
   color: var(--text-2);
+  flex-shrink: 0;
 }
 
 .icon-btn:hover {
@@ -687,12 +708,14 @@ a.nav-item:hover .nav-item-icon {
 /* ─── Boutons ───────────────────────────────────────────────────────── */
 
 .btn {
-  padding: 8px 15px;
-  min-height: 36px;
+  box-sizing: border-box;
+  height: var(--ctrl-h, 36px);
+  min-height: var(--ctrl-h, 36px);
+  padding: 0 15px;
   border-radius: var(--radius-m);
   font-size: 12.5px;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1;
   letter-spacing: -0.005em;
   border: 1px solid transparent;
   display: inline-flex;
@@ -719,9 +742,12 @@ a.nav-item:hover .nav-item-icon {
   cursor: not-allowed;
 }
 .btn-sm {
-  padding: 6px 12px;
-  min-height: 30px;
+  height: var(--ctrl-h-sm, 30px);
+  min-height: var(--ctrl-h-sm, 30px);
+  padding: 0 12px;
+  border-radius: var(--radius-m);
   font-size: 12px;
+  line-height: 1;
   gap: 6px;
 }
 
@@ -784,6 +810,38 @@ a.nav-item:hover .nav-item-icon {
   justify-content: flex-end;
   gap: 8px;
   flex-wrap: wrap;
+}
+.row-actions > .btn,
+.row-actions > .btn-sm,
+.row-actions > a.btn,
+.row-actions > .page-guide-btn,
+.row-actions > select {
+  height: var(--ctrl-h-sm, 30px);
+  min-height: var(--ctrl-h-sm, 30px);
+  padding-top: 0;
+  padding-bottom: 0;
+  border-radius: var(--radius-m);
+}
+.row-actions > .tbl-menu-trigger {
+  width: var(--ctrl-h-sm, 30px);
+  height: var(--ctrl-h-sm, 30px);
+  min-height: var(--ctrl-h-sm, 30px);
+}
+.form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.form-actions > .btn,
+.form-actions > .btn-sm,
+.form-actions > a.btn {
+  height: var(--ctrl-h, 36px);
+  min-height: var(--ctrl-h, 36px);
+  padding: 0 15px;
+  font-size: 12.5px;
+  border-radius: var(--radius-m);
 }
 
 /* Disclosures natifs (<details>/<summary>) personnalisés hors navigation rail */
@@ -1190,8 +1248,18 @@ details:not(.nav-group)[open] > summary::before {
 }
 .org-form-actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
+}
+.org-form-actions > .btn,
+.org-form-actions > .btn-sm,
+.org-form-actions > a.btn {
+  height: var(--ctrl-h, 36px);
+  min-height: var(--ctrl-h, 36px);
+  padding: 0 15px;
+  font-size: 12.5px;
+  border-radius: var(--radius-m);
 }
 
 /* ─── Recherche transverse (palette Ctrl+K) ─────────────────────────── */
@@ -1199,7 +1267,8 @@ details:not(.nav-group)[open] > summary::before {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 34px;
+  height: var(--ctrl-h-topbar, 32px);
+  min-height: var(--ctrl-h-topbar, 32px);
   padding: 0 8px 0 11px;
   min-width: 240px;
   border: 1px solid var(--border);
@@ -1207,6 +1276,7 @@ details:not(.nav-group)[open] > summary::before {
   background: var(--surface);
   color: var(--text-3);
   font-size: 12px;
+  line-height: 1;
 }
 .search-trigger:hover {
   color: var(--text-2);
@@ -1463,13 +1533,15 @@ kbd {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: var(--ctrl-h-topbar, 32px);
+  height: var(--ctrl-h-topbar, 32px);
+  min-height: var(--ctrl-h-topbar, 32px);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--surface);
   color: var(--text-2);
   cursor: pointer;
+  flex-shrink: 0;
 }
 .notif-trigger:hover {
   color: var(--text);

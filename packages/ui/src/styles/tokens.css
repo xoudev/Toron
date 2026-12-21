@@ -34,7 +34,11 @@
   --risk-med: #a16207;
   --risk-high: #c2410c;
   --risk-crit: #b91c1c;
+  --ctrl-h-topbar: 32px;
   --ctrl-h: 36px;
+  --ctrl-h-sm: 30px;
+  --ctrl-h-row: 28px;
+  --pill-h: 22px;
   --focus: #3e5900;
   --shadow: 0 1px 2px rgba(11, 14, 18, 0.05), 0 6px 18px rgba(11, 14, 18, 0.04);
   --shadow-lg: 0 22px 54px rgba(11, 14, 18, 0.16);

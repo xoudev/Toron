@@ -38,9 +38,13 @@ export default async function DocumentEditorPage({
 
   const data = await withTenant(appDb().db, ctx.tenantId, async (tx) => {
     const profile = await getOrganisationProfile(tx);
-    const doc = (await listDocuments(tx, { includeArchived: true, tenantBrandColor: profile.brandColor, orgDocStyle: profile.docStyleConfig })).find(
-      (d) => d.id === documentId,
-    );
+    const doc = (
+      await listDocuments(tx, {
+        includeArchived: true,
+        tenantBrandColor: profile.brandColor,
+        orgDocStyle: profile.docStyleConfig,
+      })
+    ).find((d) => d.id === documentId);
     if (!doc) return null;
     if (!canReadDocument(ctx.role, ctx.userId, doc)) return null;
     const versions = await listVersions(tx, documentId);

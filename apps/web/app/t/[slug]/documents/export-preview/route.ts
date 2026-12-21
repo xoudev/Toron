@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import {
   DOCUMENT_CLASSIFICATIONS,
+  buildDocumentExportFilename,
   canManageControls,
   canReadDocument,
   hardenDocumentHtml,
@@ -12,9 +13,10 @@ import { z } from 'zod';
 
 import { appDb } from '@/lib/db';
 import {
-  buildRealDocxBuffer,
-  buildRealPdfBuffer,
-  buildStandaloneHtml,
+  generateDocumentDocxBuffer,
+  generateDocumentPdfBuffer,
+  generateDocumentPrintHtml,
+  type DocumentExportPayload,
 } from '@/lib/document-server-export';
 import { getTenantContext } from '@/lib/tenant-context-cache';
 
@@ -66,8 +68,12 @@ export async function POST(
   }
 
   const cleanHtml = hardenDocumentHtml(d.html);
-  const style = normalizeDocumentStyle(d.styleConfig, tenantData.brandColor, tenantData.docStyleConfig);
-  const payload = {
+  const style = normalizeDocumentStyle(
+    d.styleConfig,
+    tenantData.brandColor,
+    tenantData.docStyleConfig,
+  );
+  const payload: DocumentExportPayload = {
     title: d.title,
     docCode: d.docCode,
     docTypeLabel: d.docTypeLabel,
@@ -84,34 +90,40 @@ export async function POST(
     style,
   };
 
-  const baseName = `${d.title.toLowerCase().replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'document'}-v${d.semver}`;
+  const filename = buildDocumentExportFilename(
+    payload.tenantName,
+    payload.docCode,
+    payload.title,
+    payload.semver,
+    d.format,
+  );
 
   if (d.format === 'docx') {
-    const buf = await buildRealDocxBuffer(payload);
+    const buf = await generateDocumentDocxBuffer(payload);
     return new Response(new Uint8Array(buf), {
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'Content-Disposition': `attachment; filename="${baseName}.docx"`,
+        'Content-Disposition': `attachment; filename="${filename}"`,
         'X-Content-Type-Options': 'nosniff',
         'Cache-Control': 'private, no-store',
       },
     });
   }
   if (d.format === 'pdf') {
-    const buf = await buildRealPdfBuffer(payload);
+    const buf = await generateDocumentPdfBuffer(payload);
     return new Response(new Uint8Array(buf), {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="${baseName}.pdf"`,
+        'Content-Disposition': `attachment; filename="${filename}"`,
         'X-Content-Type-Options': 'nosniff',
         'Cache-Control': 'private, no-store',
       },
     });
   }
-  return new Response(buildStandaloneHtml(payload), {
+  return new Response(generateDocumentPrintHtml(payload), {
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
-      'Content-Disposition': `attachment; filename="${baseName}.html"`,
+      'Content-Disposition': `attachment; filename="${filename}"`,
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'private, no-store',
     },

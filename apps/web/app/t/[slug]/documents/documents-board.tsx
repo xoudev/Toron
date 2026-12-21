@@ -10,6 +10,7 @@ import {
   TEMPLATE_CATEGORY_LABEL,
   acknowledgementProgress,
   type DocumentClassification,
+  type DocumentType,
   type RichDocumentTemplate,
   type TemplateCategory,
 } from '@toron/core';
@@ -20,7 +21,7 @@ import { useEffect, useMemo, useRef, useState, useTransition, type KeyboardEvent
 
 import { CommentsThread } from '@/components/comments-thread';
 import { RequirementPicker } from '@/components/requirement-picker';
-import { exportDocx } from '@/lib/document-export';
+import { RowMenu, type RowMenuItem } from '@/components/row-menu';
 import { initials, refCode } from '@/lib/format';
 import { keepValues } from '@/lib/forms';
 import type { RequirementOption } from '@/lib/requirements';
@@ -78,7 +79,6 @@ export function DocumentsBoard({
   members,
   processes,
   requirements,
-  tenantName,
 }: {
   slug: string;
   canManage: boolean;
@@ -115,6 +115,20 @@ export function DocumentsBoard({
   }, [documents, query, processFilter, classFilter, showArchived]);
   const open = openId ? documents.find((d) => d.id === openId) ?? null : null;
 
+  function buildRowMenuItems(d: DocumentSummary): RowMenuItem[] {
+    const items: RowMenuItem[] = [];
+    if (canManage) {
+      items.push({ label: 'Ouvrir le Studio', href: `/t/${slug}/documents/editer/${d.id}` });
+    }
+    if (d.latestVersionId) {
+      items.push({ label: 'Exporter en PDF (.pdf)', href: `/t/${slug}/documents/${d.latestVersionId}/export?format=pdf` });
+      items.push({ label: 'Exporter en Word (.docx)', href: `/t/${slug}/documents/${d.latestVersionId}/export?format=docx` });
+      items.push({ label: 'Exporter en Markdown (.md)', href: `/t/${slug}/documents/${d.latestVersionId}/export?format=md` });
+    }
+    items.push({ label: 'Versions & gouvernance', onClick: () => setOpenId(d.id) });
+    return items;
+  }
+
   return (
     <>
       <div className="ds-toolbar">
@@ -132,7 +146,7 @@ export function DocumentsBoard({
           <select value={processFilter} onChange={(e) => setProcessFilter(e.target.value)} aria-label="Filtrer par processus" style={{ maxWidth: 205 }}>
             <option value="">Tous les processus</option>
             {processes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            <option value="__none">- Sans processus -</option>
+            <option value="__none">Sans processus</option>
           </select>
         ) : null}
         {archivedCount > 0 ? (
@@ -142,7 +156,7 @@ export function DocumentsBoard({
           </label>
         ) : null}
         <span className="spacer" />
-        <button className="btn btn-ghost btn-sm" onClick={() => setTemplatesOpen(true)}>Modèles</button>
+        <button className="btn btn-ghost btn-sm" onClick={() => setTemplatesOpen(true)}>Modèles ISO</button>
         {canManage ? <button className="btn btn-primary btn-sm" onClick={() => setCreating(true)}>+ Nouveau document</button> : null}
       </div>
 
@@ -151,65 +165,134 @@ export function DocumentsBoard({
       ) : (
         <div className="ds-table-card">
           <div className="ds-scroll">
-            <table className="ds-table" style={{ minWidth: 840 }}>
+            <table className="ds-table doc-register-table">
               <thead>
                 <tr>
-                  <th style={{ width: 86 }}>ID</th>
-                  <th style={{ minWidth: 210 }}>Document</th>
-                  <th style={{ width: 104 }}>Type</th>
-                  <th style={{ width: 112 }}>Accès</th>
-                  <th style={{ width: 132 }}>Processus</th>
-                  <th style={{ width: 64 }}>Ver.</th>
-                  <th style={{ width: 102 }}>Statut</th>
+                  <th style={{ width: 78 }}>ID</th>
+                  <th>Document</th>
+                  <th style={{ width: 96 }}>Type</th>
+                  <th style={{ width: 108 }}>Accès</th>
+                  <th style={{ width: 60 }}>Ver.</th>
+                  <th style={{ width: 108 }}>Statut</th>
                   <th style={{ width: 132 }}>Propriétaire</th>
-                  <th style={{ width: 126 }}>Revue</th>
-                  <th style={{ width: 76 }}>Lecture</th>
+                  <th style={{ width: 106 }}>Revue</th>
+                  <th style={{ width: 112, textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {shown.map((d) => (
-                  <tr
-                    key={d.id}
-                    tabIndex={0}
-                    style={d.archivedAt ? { opacity: 0.62 } : undefined}
-                    onClick={() => setOpenId(d.id)}
-                    onKeyDown={(e) => onEnter(e, () => setOpenId(d.id))}
-                  >
-                    <td className="ds-id">{refCode('DOC', d.id)}</td>
-                    <td>
-                      <div className="ds-primary">
-                        {d.title}
-                        {d.archivedAt ? <span className="ds-chip" style={{ marginLeft: 8 }}>Archivé</span> : null}
-                        {d.requirementCount > 0 ? <small>{d.requirementCount} exigence{d.requirementCount > 1 ? 's' : ''} couverte{d.requirementCount > 1 ? 's' : ''}</small> : null}
-                      </div>
-                    </td>
-                    <td><span className="ds-chip">{DOCUMENT_TYPE_LABEL[d.type]}</span></td>
-                    <td>
-                      <span className={`doc-class ${CLASS_TONE[d.classification]}`} title={DOCUMENT_CLASSIFICATION_HINT[d.classification]}>
-                        {DOCUMENT_CLASSIFICATION_LABEL[d.classification]}
-                      </span>
-                    </td>
-                    <td className="ds-muted">{d.processName ?? '-'}</td>
-                    <td className="ds-mono">{d.latestSemver ? `v${d.latestSemver}` : '-'}</td>
-                    <td>{d.latestStatus ? <span className={`doc-status doc-status--${d.latestStatus}`}>{d.latestStatus === 'publie' ? 'Publié' : d.latestStatus === 'en_revue' ? 'En approbation' : 'Brouillon'}</span> : <span className="ds-mono">-</span>}</td>
-                    <td><div className="ds-owner"><span className="ds-avatar" title={d.ownerName ?? undefined}>{initials(d.ownerName)}</span><span>{d.ownerName ?? '-'}</span></div></td>
-                    <td className="ds-mono" style={{ color: d.reviewOverdue ? 'var(--danger)' : undefined, fontWeight: d.reviewOverdue ? 600 : undefined }}>{fmtDate(d.reviewDue)}{d.reviewOverdue ? ' · échue' : ''}</td>
-                    <td>{d.acknowledgementRequired && d.publishedVersionId ? (
-                      <span className={`ds-chip${acknowledgementProgress(d.ackCount, d.memberCount).complete ? '' : ' accent'}`} title={`Acceptations de la v${d.publishedSemver} : ${d.ackCount} sur ${d.memberCount}`}>
-                        {d.ackCount}/{d.memberCount}
-                      </span>
-                    ) : d.acknowledgementRequired ? <span className="ds-muted">À publier</span> : <span className="ds-mono">-</span>}</td>
-                  </tr>
-                ))}
+                {shown.map((d) => {
+                  const subParts: string[] = [];
+                  if (d.processName) subParts.push(d.processName);
+                  if (d.requirementCount > 0) {
+                    subParts.push(`${d.requirementCount} exigence${d.requirementCount > 1 ? 's' : ''}`);
+                  }
+                  if (d.acknowledgementRequired && d.publishedVersionId) {
+                    const prog = acknowledgementProgress(d.ackCount, d.memberCount);
+                    subParts.push(`Lecture ${prog.acknowledged}/${prog.total}`);
+                  }
+                  return (
+                    <tr
+                      key={d.id}
+                      tabIndex={0}
+                      style={d.archivedAt ? { opacity: 0.62 } : undefined}
+                      onClick={() => setOpenId(d.id)}
+                      onKeyDown={(e) => onEnter(e, () => setOpenId(d.id))}
+                    >
+                      <td className="ds-id">{refCode('DOC', d.id)}</td>
+                      <td>
+                        <div className="ds-primary">
+                          <span>{d.title}</span>
+                          {d.archivedAt ? <span className="ds-chip" style={{ marginLeft: 8 }}>Archivé</span> : null}
+                          {subParts.length > 0 ? <small>{subParts.join(' · ')}</small> : null}
+                        </div>
+                      </td>
+                      <td><span className="ds-chip">{DOCUMENT_TYPE_LABEL[d.type]}</span></td>
+                      <td>
+                        <span className={`doc-class ${CLASS_TONE[d.classification]}`} title={DOCUMENT_CLASSIFICATION_HINT[d.classification]}>
+                          {DOCUMENT_CLASSIFICATION_LABEL[d.classification]}
+                        </span>
+                      </td>
+                      <td className="ds-mono">{d.latestSemver ? `v${d.latestSemver}` : '-'}</td>
+                      <td>
+                        {d.latestStatus ? (
+                          <span className={`doc-status doc-status--${d.latestStatus}`}>
+                            {d.latestStatus === 'publie' ? 'Publié' : d.latestStatus === 'en_revue' ? 'En approbation' : 'Brouillon'}
+                          </span>
+                        ) : (
+                          <span className="ds-mono">-</span>
+                        )}
+                      </td>
+                      <td>
+                        <div className="ds-owner">
+                          <span className="ds-avatar" title={d.ownerName ?? undefined}>{initials(d.ownerName)}</span>
+                          <span className="doc-owner-name">{d.ownerName ?? '-'}</span>
+                        </div>
+                      </td>
+                      <td
+                        className="ds-mono"
+                        style={{
+                          color: d.reviewOverdue ? 'var(--danger)' : undefined,
+                          fontWeight: d.reviewOverdue ? 600 : undefined,
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {fmtDate(d.reviewDue)}
+                        {d.reviewOverdue ? ' · échue' : ''}
+                      </td>
+                      <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                        <div className="tbl-actions">
+                          {canManage ? (
+                            <a className="btn btn-ghost btn-sm" href={`/t/${slug}/documents/editer/${d.id}`}>
+                              Studio
+                            </a>
+                          ) : d.latestVersionId ? (
+                            <a className="btn btn-ghost btn-sm" href={`/t/${slug}/documents/${d.latestVersionId}/export?format=pdf`}>
+                              PDF
+                            </a>
+                          ) : null}
+                          <RowMenu items={buildRowMenuItems(d)} ariaLabel={`Actions pour ${d.title}`} />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </div>
       )}
 
-      {templatesOpen ? <TemplatesDialog slug={slug} canManage={canManage} currentUserId={currentUserId} scopes={scopes} tenantName={tenantName} onClose={() => setTemplatesOpen(false)} /> : null}
-      {creating ? <CreateDialog slug={slug} currentUserId={currentUserId} scopes={scopes} members={members} processes={processes} onClose={() => setCreating(false)} /> : null}
-      {open ? <VersionsDrawer key={open.id} slug={slug} doc={open} canManage={canManage} members={members} processes={processes} requirements={requirements} onClose={() => setOpenId(null)} /> : null}
+      {templatesOpen ? (
+        <TemplatesDialog
+          slug={slug}
+          canManage={canManage}
+          currentUserId={currentUserId}
+          scopes={scopes}
+          onClose={() => setTemplatesOpen(false)}
+        />
+      ) : null}
+      {creating ? (
+        <CreateDialog
+          slug={slug}
+          currentUserId={currentUserId}
+          scopes={scopes}
+          members={members}
+          processes={processes}
+          onClose={() => setCreating(false)}
+        />
+      ) : null}
+      {open ? (
+        <VersionsDrawer
+          key={open.id}
+          slug={slug}
+          doc={open}
+          canManage={canManage}
+          members={members}
+          processes={processes}
+          requirements={requirements}
+          onClose={() => setOpenId(null)}
+        />
+      ) : null}
     </>
   );
 }
@@ -219,14 +302,12 @@ function TemplatesDialog({
   canManage,
   currentUserId,
   scopes,
-  tenantName,
   onClose,
 }: {
   slug: string;
   canManage: boolean;
   currentUserId: string;
   scopes: ScopeSummary[];
-  tenantName?: string;
   onClose: () => void;
 }) {
   const [cat, setCat] = useState<'tous' | TemplateCategory>('tous');
@@ -258,10 +339,12 @@ function TemplatesDialog({
   return (
     <Dialog title="Bibliothèque de modèles ISO / SMSI / QMS" onClose={onClose}>
       <p className="risk-mut-hint" style={{ marginTop: 0 }}>
-        12 modèles auditables (ISO 27001, ISO 9001, NIS 2, RGPD). Créez un document pré-rempli dans le Studio avec le logo de votre entreprise.
+        12 modèles auditables (ISO 27001, ISO 9001, NIS 2, RGPD). Créez un document pré-rempli dans le Studio avec la charte de votre organisation.
       </p>
-      <div className="ds-tabs" style={{ marginBottom: 4 }}>
-        <button type="button" className={`ds-tab${cat === 'tous' ? ' is-active' : ''}`} onClick={() => setCat('tous')}>Tous ({DOCUMENT_TEMPLATE_CATALOG.length})</button>
+      <div className="ds-tabs" style={{ marginBottom: 8 }}>
+        <button type="button" className={`ds-tab${cat === 'tous' ? ' is-active' : ''}`} onClick={() => setCat('tous')}>
+          Tous ({DOCUMENT_TEMPLATE_CATALOG.length})
+        </button>
         {(Object.keys(TEMPLATE_CATEGORY_LABEL) as TemplateCategory[]).map((c) => (
           <button key={c} type="button" className={`ds-tab${cat === c ? ' is-active' : ''}`} onClick={() => setCat(c)}>
             {TEMPLATE_CATEGORY_LABEL[c]}
@@ -279,14 +362,13 @@ function TemplatesDialog({
               </div>
               <p className="ds-muted" style={{ fontSize: 12, margin: '3px 0 0' }}>{t.description}</p>
             </div>
-            <div className="row-actions">
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => exportDocx(t.defaultTitle, `${t.normRef} · ${tenantName ?? 'Document maîtrisé'}`, t.html)}>Word</button>
-              {canManage ? (
+            {canManage ? (
+              <div className="row-actions">
                 <button type="button" className="btn btn-primary btn-sm" disabled={pending} onClick={() => createFromTemplate(t)}>
-                  Créer &amp; éditer
+                  Créer dans le Studio
                 </button>
-              ) : null}
-            </div>
+              </div>
+            ) : null}
           </div>
         ))}
       </div>
@@ -295,14 +377,46 @@ function TemplatesDialog({
   );
 }
 
-function CreateDialog({ slug, currentUserId, scopes, members, processes, onClose }: { slug: string; currentUserId: string; scopes: ScopeSummary[]; members: TenantMember[]; processes: ProcessOption[]; onClose: () => void }) {
+function CreateDialog({
+  slug,
+  currentUserId,
+  scopes,
+  members,
+  processes,
+  onClose,
+}: {
+  slug: string;
+  currentUserId: string;
+  scopes: ScopeSummary[];
+  members: TenantMember[];
+  processes: ProcessOption[];
+  onClose: () => void;
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  const [titleValue, setTitleValue] = useState('');
+  const [docType, setDocType] = useState<DocumentType>('politique');
   const [templateKey, setTemplateKey] = useState<string>('');
+  const [tplCat, setTplCat] = useState<'tous' | TemplateCategory>('tous');
   const [classification, setClassification] = useState<DocumentClassification>('interne');
   const [allowedUserIds, setAllowedUserIds] = useState<string[]>([]);
   const [pending, start] = useTransition();
-  const toEditor = useRef(false);
+  const toEditor = useRef(true);
+
+  const visibleTemplates =
+    tplCat === 'tous' ? DOCUMENT_TEMPLATE_CATALOG : DOCUMENT_TEMPLATE_CATALOG.filter((t) => t.category === tplCat);
+
+  function selectTemplate(tpl: RichDocumentTemplate | null) {
+    if (!tpl) {
+      setTemplateKey('');
+      return;
+    }
+    setTemplateKey(tpl.key);
+    setDocType(tpl.docType);
+    if (!titleValue.trim()) {
+      setTitleValue(tpl.defaultTitle);
+    }
+  }
 
   function toggleUser(id: string) {
     setAllowedUserIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -311,11 +425,10 @@ function CreateDialog({ slug, currentUserId, scopes, members, processes, onClose
   function submit(fd: FormData) {
     setError(null);
     const openEditor = toEditor.current;
-    const chosenTpl = String(fd.get('templateKey') ?? '');
     start(async () => {
       const res = await createDocumentAction(slug, {
-        type: String(fd.get('type') ?? 'autre'),
-        title: String(fd.get('title') ?? ''),
+        type: docType,
+        title: titleValue.trim(),
         scopeId: String(fd.get('scopeId') ?? '') || null,
         processId: String(fd.get('processId') ?? '') || null,
         ownerUserId: String(fd.get('ownerUserId') ?? '') || null,
@@ -326,35 +439,107 @@ function CreateDialog({ slug, currentUserId, scopes, members, processes, onClose
       if (res.ok) {
         onClose();
         if (openEditor) {
-          const qs = chosenTpl ? `?modele=${encodeURIComponent(chosenTpl)}` : '';
+          const qs = templateKey ? `?modele=${encodeURIComponent(templateKey)}` : '';
           window.location.assign(`/t/${slug}/documents/editer/${res.data.documentId}${qs}`);
         } else router.refresh();
       } else setError(res.error.message);
     });
   }
+
   return (
-    <Dialog title="Nouveau document" onClose={onClose}>
+    <Dialog title="Nouveau document maîtrisé" onClose={onClose}>
       <form onSubmit={keepValues(submit)}>
-        <label className="field">Intitulé<input name="title" minLength={2} required placeholder="Politique Qualité, PSSI, Procédure CAPA…" /></label>
+        <div className="doc-create-tpl-block">
+          <div className="doc-create-tpl-head">
+            <span className="drawer-section-label" style={{ margin: 0 }}>Modèle de départ (facultatif)</span>
+            <div className="doc-create-tpl-cats">
+              <button type="button" className={tplCat === 'tous' ? 'is-active' : undefined} onClick={() => setTplCat('tous')}>Tous</button>
+              {(Object.keys(TEMPLATE_CATEGORY_LABEL) as TemplateCategory[]).map((c) => (
+                <button key={c} type="button" className={tplCat === c ? 'is-active' : undefined} onClick={() => setTplCat(c)}>
+                  {c === 'smsi' ? 'SMSI' : c === 'qms' ? 'Qualité' : c === 'continuite' ? 'Continuité' : 'Gouvernance'}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="doc-tpl-picker-grid">
+            <button
+              type="button"
+              className={`doc-tpl-pick${templateKey === '' ? ' is-selected' : ''}`}
+              onClick={() => selectTemplate(null)}
+            >
+              <strong>Structure standard</strong>
+              <span>Selon le type choisi</span>
+            </button>
+            {visibleTemplates.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                className={`doc-tpl-pick${templateKey === t.key ? ' is-selected' : ''}`}
+                onClick={() => selectTemplate(t)}
+              >
+                <strong>{t.title}</strong>
+                <span>{t.normRef}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <label className="field">
+          Intitulé
+          <input
+            name="title"
+            value={titleValue}
+            onChange={(e) => setTitleValue(e.target.value)}
+            minLength={2}
+            required
+            placeholder="Politique Qualité, PSSI, Procédure CAPA…"
+          />
+        </label>
+
         <div className="risk-form-grid">
-          <label className="field">Type<select name="type" defaultValue="politique">{DOCUMENT_TYPES.map((t) => <option key={t} value={t}>{DOCUMENT_TYPE_LABEL[t]}</option>)}</select></label>
-          <label className="field">Modèle de départ (Studio)
-            <select name="templateKey" value={templateKey} onChange={(e) => setTemplateKey(e.target.value)}>
-              <option value="">Automatique selon le type</option>
-              {DOCUMENT_TEMPLATE_CATALOG.map((t) => <option key={t.key} value={t.key}>{t.title} ({t.normRef})</option>)}
+          <label className="field">
+            Type
+            <select name="type" value={docType} onChange={(e) => setDocType(e.target.value as DocumentType)}>
+              {DOCUMENT_TYPES.map((t) => <option key={t} value={t}>{DOCUMENT_TYPE_LABEL[t]}</option>)}
             </select>
           </label>
-          <label className="field">Classification &amp; confidentialité
+          <label className="field">
+            Classification &amp; confidentialité
             <select value={classification} onChange={(e) => setClassification(e.target.value as DocumentClassification)}>
               {DOCUMENT_CLASSIFICATIONS.map((c) => <option key={c} value={c}>{DOCUMENT_CLASSIFICATION_LABEL[c]}</option>)}
             </select>
           </label>
-          <label className="field">Périmètre<select name="scopeId" defaultValue={scopes[0]?.id ?? ''}><option value="">-</option>{scopes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-          {processes.length > 0 ? <label className="field">Processus<select name="processId" defaultValue=""><option value="">Aucun</option>{processes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : null}
-          <label className="field">Propriétaire<select name="ownerUserId" defaultValue={currentUserId}><option value="">- Non attribué -</option>{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select></label>
-          <label className="field">Date de revue<input type="date" name="reviewDue" /></label>
+          <label className="field">
+            Périmètre
+            <select name="scopeId" defaultValue={scopes[0]?.id ?? ''}>
+              <option value="">-</option>
+              {scopes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </label>
+          {processes.length > 0 ? (
+            <label className="field">
+              Processus
+              <select name="processId" defaultValue="">
+                <option value="">Aucun</option>
+                {processes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </label>
+          ) : null}
+          <label className="field">
+            Propriétaire
+            <select name="ownerUserId" defaultValue={currentUserId}>
+              <option value="">Non attribué</option>
+              {members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            Date de revue
+            <input type="date" name="reviewDue" />
+          </label>
         </div>
+
         <p className="risk-mut-hint" style={{ marginTop: 0 }}>{DOCUMENT_CLASSIFICATION_HINT[classification]}</p>
+
         {(classification === 'confidentiel' || classification === 'restreint') && members.length > 0 ? (
           <div style={{ marginBottom: 12 }}>
             <span className="drawer-section-label">Accès nominatif additionnel (facultatif)</span>
@@ -368,18 +553,40 @@ function CreateDialog({ slug, currentUserId, scopes, members, processes, onClose
             </div>
           </div>
         ) : null}
+
         {error ? <p className="form-error" role="alert">{error}</p> : null}
+
         <div className="dialog-actions">
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Annuler</button>
-          <button type="submit" className="btn btn-ghost btn-sm" disabled={pending} onClick={() => { toEditor.current = false; }}>Créer</button>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={pending} onClick={() => { toEditor.current = true; }}>{pending ? 'Création…' : 'Créer & ouvrir le Studio'}</button>
+          <button type="submit" className="btn btn-ghost btn-sm" disabled={pending} onClick={() => { toEditor.current = false; }}>
+            Créer la fiche
+          </button>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={pending} onClick={() => { toEditor.current = true; }}>
+            {pending ? 'Création…' : 'Créer & ouvrir le Studio'}
+          </button>
         </div>
       </form>
     </Dialog>
   );
 }
 
-function VersionsDrawer({ slug, doc, canManage, members, processes, requirements, onClose }: { slug: string; doc: DocumentSummary; canManage: boolean; members: TenantMember[]; processes: ProcessOption[]; requirements: RequirementOption[]; onClose: () => void }) {
+function VersionsDrawer({
+  slug,
+  doc,
+  canManage,
+  members,
+  processes,
+  requirements,
+  onClose,
+}: {
+  slug: string;
+  doc: DocumentSummary;
+  canManage: boolean;
+  members: TenantMember[];
+  processes: ProcessOption[];
+  requirements: RequirementOption[];
+  onClose: () => void;
+}) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -392,18 +599,34 @@ function VersionsDrawer({ slug, doc, canManage, members, processes, requirements
   const semverRef = useRef<HTMLInputElement>(null);
   const noteRef = useRef<HTMLInputElement>(null);
 
-  const reload = () => getVersionsAction(slug, { documentId: doc.id }).then((res) => { if (res.ok) { setVersions(res.data.versions); setNextSemver(res.data.nextSemver); } });
+  const reload = () =>
+    getVersionsAction(slug, { documentId: doc.id }).then((res) => {
+      if (res.ok) {
+        setVersions(res.data.versions);
+        setNextSemver(res.data.nextSemver);
+      }
+    });
   useEffect(() => {
     let alive = true;
-    getVersionsAction(slug, { documentId: doc.id }).then((res) => { if (alive && res.ok) { setVersions(res.data.versions); setNextSemver(res.data.nextSemver); } });
-    return () => { alive = false; };
+    getVersionsAction(slug, { documentId: doc.id }).then((res) => {
+      if (alive && res.ok) {
+        setVersions(res.data.versions);
+        setNextSemver(res.data.nextSemver);
+      }
+    });
+    return () => {
+      alive = false;
+    };
   }, [slug, doc.id]);
 
   function upload() {
     setError(null);
     const file = fileRef.current?.files?.[0];
     const semver = semverRef.current?.value ?? nextSemver;
-    if (!file) { setError('Choisissez un fichier.'); return; }
+    if (!file) {
+      setError('Choisissez un fichier.');
+      return;
+    }
     const fd = new FormData();
     fd.set('documentId', doc.id);
     fd.set('semver', semver);
@@ -421,15 +644,33 @@ function VersionsDrawer({ slug, doc, canManage, members, processes, requirements
   }
   function publish(versionId: string) {
     setError(null);
-    start(async () => { const res = await publishVersionAction(slug, { versionId }); if (res.ok) { await reload(); router.refresh(); } else setError(res.error.message); });
+    start(async () => {
+      const res = await publishVersionAction(slug, { versionId });
+      if (res.ok) {
+        await reload();
+        router.refresh();
+      } else setError(res.error.message);
+    });
   }
   function submitReview(versionId: string) {
     setError(null);
-    start(async () => { const res = await submitVersionForReviewAction(slug, { versionId }); if (res.ok) { await reload(); router.refresh(); } else setError(res.error.message); });
+    start(async () => {
+      const res = await submitVersionForReviewAction(slug, { versionId });
+      if (res.ok) {
+        await reload();
+        router.refresh();
+      } else setError(res.error.message);
+    });
   }
   function returnDraft(versionId: string) {
     setError(null);
-    start(async () => { const res = await returnVersionToDraftAction(slug, { versionId }); if (res.ok) { await reload(); router.refresh(); } else setError(res.error.message); });
+    start(async () => {
+      const res = await returnVersionToDraftAction(slug, { versionId });
+      if (res.ok) {
+        await reload();
+        router.refresh();
+      } else setError(res.error.message);
+    });
   }
   function viewBody(v: DocumentVersionRow) {
     setError(null);
@@ -440,22 +681,31 @@ function VersionsDrawer({ slug, doc, canManage, members, processes, requirements
   }
   function reassignProcess(processId: string | null) {
     setError(null);
-    start(async () => { const res = await setDocumentProcessAction(slug, { documentId: doc.id, processId }); if (res.ok) router.refresh(); else setError(res.error?.message ?? 'Refusé.'); });
+    start(async () => {
+      const res = await setDocumentProcessAction(slug, { documentId: doc.id, processId });
+      if (res.ok) router.refresh();
+      else setError(res.error?.message ?? 'Refusé.');
+    });
   }
   function toggleArchive() {
     setError(null);
     start(async () => {
       const res = await archiveDocumentAction(slug, { documentId: doc.id, archived: !doc.archivedAt });
-      if (res.ok) { router.refresh(); if (!doc.archivedAt) onClose(); }
-      else setError(res.error.message);
+      if (res.ok) {
+        router.refresh();
+        if (!doc.archivedAt) onClose();
+      } else setError(res.error.message);
     });
   }
   function removeForever() {
     setError(null);
     start(async () => {
       const res = await deleteDocumentAction(slug, { documentId: doc.id });
-      if (res.ok) { setConfirmDelete(false); onClose(); router.refresh(); }
-      else setError(res.error.message);
+      if (res.ok) {
+        setConfirmDelete(false);
+        onClose();
+        router.refresh();
+      } else setError(res.error.message);
     });
   }
 
@@ -470,11 +720,14 @@ function VersionsDrawer({ slug, doc, canManage, members, processes, requirements
 
   return (
     <Drawer header={header} labelId="doc-drawer-title" onClose={onClose}>
-      {editing ? <DocumentForm key={doc.id} slug={slug} doc={doc} members={members} onDone={() => setEditing(false)} /> : (
+      {editing ? (
+        <DocumentForm key={doc.id} slug={slug} doc={doc} members={members} onDone={() => setEditing(false)} />
+      ) : (
         <div className="drawer-section">
           <div className="ds-primary" style={{ fontSize: 15 }}>{doc.title}</div>
           <p className="ds-muted" style={{ marginTop: 4 }}>
-            Propriétaire : {doc.ownerName ?? 'non attribué'} · Prochaine revue : {fmtDate(doc.reviewDue)}{doc.reviewOverdue ? ' · échue' : ''}
+            Propriétaire : {doc.ownerName ?? 'non attribué'} · Prochaine revue : {fmtDate(doc.reviewDue)}
+            {doc.reviewOverdue ? ' · échue' : ''}
           </p>
           <p className="risk-mut-hint" style={{ margin: '4px 0 0' }}>{DOCUMENT_CLASSIFICATION_HINT[doc.classification]}</p>
           {processes.length > 0 || doc.processId ? (
@@ -485,12 +738,14 @@ function VersionsDrawer({ slug, doc, canManage, members, processes, requirements
                   <option value="">Aucun</option>
                   {processes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
-              ) : <span style={{ fontSize: 12.5 }}>{doc.processName ?? '-'}</span>}
+              ) : (
+                <span style={{ fontSize: 12.5 }}>{doc.processName ?? '-'}</span>
+              )}
             </div>
           ) : null}
           {canManage ? (
             <div style={{ marginTop: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <a className="btn btn-primary btn-sm" href={`/t/${slug}/documents/editer/${doc.id}`}>✎ Ouvrir le Studio</a>
+              <a className="btn btn-primary btn-sm" href={`/t/${slug}/documents/editer/${doc.id}`}>Ouvrir le Studio</a>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>Fiche &amp; droits</button>
               <button type="button" className="btn btn-ghost btn-sm" disabled={pending} onClick={toggleArchive}>
                 {doc.archivedAt ? 'Restaurer' : 'Archiver'}
@@ -509,7 +764,11 @@ function VersionsDrawer({ slug, doc, canManage, members, processes, requirements
 
       <div className="drawer-section">
         <p className="drawer-section-label">Historique des versions ({versions?.length ?? 0})</p>
-        {versions === null ? <p className="risk-mut-hint">Chargement…</p> : versions.length === 0 ? <p className="risk-mut-hint">Aucune version : ouvrez le Studio ou téléversez un fichier.</p> : (
+        {versions === null ? (
+          <p className="risk-mut-hint">Chargement…</p>
+        ) : versions.length === 0 ? (
+          <p className="risk-mut-hint">Aucune version : ouvrez le Studio ou téléversez un fichier.</p>
+        ) : (
           <div className="version-list">
             {versions.map((v) => (
               <div className="version-row" key={v.id} style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
@@ -621,7 +880,10 @@ function DocumentForm({ slug, doc, members, onDone }: { slug: string; doc: Docum
         classification,
         allowedUserIds: classification === 'confidentiel' || classification === 'restreint' ? allowedUserIds : [],
       });
-      if (res.ok) { router.refresh(); onDone(); } else setError(res.error.message);
+      if (res.ok) {
+        router.refresh();
+        onDone();
+      } else setError(res.error.message);
     });
   }
 
@@ -636,7 +898,11 @@ function DocumentForm({ slug, doc, members, onDone }: { slug: string; doc: Docum
           </select>
         </label>
         <label className="field">Propriétaire
-          <select name="ownerUserId" defaultValue={doc.ownerUserId ?? ''}><option value="">- Non attribué -</option>{formerOwner ? <option value={formerOwner}>{doc.ownerName ?? 'Propriétaire actuel'} (ancien membre)</option> : null}{members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</select>
+          <select name="ownerUserId" defaultValue={doc.ownerUserId ?? ''}>
+            <option value="">Non attribué</option>
+            {formerOwner ? <option value={formerOwner}>{doc.ownerName ?? 'Propriétaire actuel'} (ancien membre)</option> : null}
+            {members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
+          </select>
         </label>
         <label className="field">Date de revue<input type="date" name="reviewDue" defaultValue={doc.reviewDue?.slice(0, 10) ?? ''} /></label>
       </div>
@@ -669,11 +935,18 @@ function AcknowledgementSection({ slug, doc, canManage }: { slug: string; doc: D
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  const reload = () => getAcknowledgementsAction(slug, { documentId: doc.id }).then((res) => { if (res.ok) setView(res.data); });
+  const reload = () =>
+    getAcknowledgementsAction(slug, { documentId: doc.id }).then((res) => {
+      if (res.ok) setView(res.data);
+    });
   useEffect(() => {
     let alive = true;
-    getAcknowledgementsAction(slug, { documentId: doc.id }).then((res) => { if (alive && res.ok) setView(res.data); });
-    return () => { alive = false; };
+    getAcknowledgementsAction(slug, { documentId: doc.id }).then((res) => {
+      if (alive && res.ok) setView(res.data);
+    });
+    return () => {
+      alive = false;
+    };
   }, [slug, doc.id]);
 
   if (!view) return null;
@@ -683,14 +956,20 @@ function AcknowledgementSection({ slug, doc, canManage }: { slug: string; doc: D
     setError(null);
     start(async () => {
       const res = await setAcknowledgementRequiredAction(slug, { documentId: doc.id, required });
-      if (res.ok) { await reload(); router.refresh(); } else setError(res.error.message);
+      if (res.ok) {
+        await reload();
+        router.refresh();
+      } else setError(res.error.message);
     });
   }
   function acknowledge() {
     setError(null);
     start(async () => {
       const res = await acknowledgeDocumentAction(slug, { documentId: doc.id });
-      if (res.ok) { await reload(); router.refresh(); } else setError(res.error.message);
+      if (res.ok) {
+        await reload();
+        router.refresh();
+      } else setError(res.error.message);
     });
   }
 
@@ -712,7 +991,9 @@ function AcknowledgementSection({ slug, doc, canManage }: { slug: string; doc: D
         view.semver ? (
           <>
             <div className="ack-progress">
-              <div className="ack-bar" aria-hidden="true"><span style={{ width: `${progress.total > 0 ? Math.round((progress.acknowledged / progress.total) * 100) : 0}%` }} /></div>
+              <div className="ack-bar" aria-hidden="true">
+                <span style={{ width: `${progress.total > 0 ? Math.round((progress.acknowledged / progress.total) * 100) : 0}%` }} />
+              </div>
               <span className="ds-muted">
                 {progress.complete
                   ? `Tous les membres (${progress.total}) ont accepté la v${view.semver}`

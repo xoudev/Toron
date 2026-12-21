@@ -17,16 +17,26 @@ const DROP_SUBTREE_TAGS = new Set([
 const ATTRS_BY_TAG: Record<string, Set<string>> = {
   a: new Set(['href', 'title', 'name']),
   font: new Set(['color', 'size', 'face']),
-  td: new Set(['colspan', 'rowspan', 'colwidth']),
-  th: new Set(['colspan', 'rowspan', 'colwidth']),
+  td: new Set(['colspan', 'rowspan', 'colwidth', 'data-background-color']),
+  th: new Set(['colspan', 'rowspan', 'colwidth', 'data-background-color']),
   col: new Set(['span']),
   img: new Set(['src', 'alt', 'title', 'width', 'height']),
   ul: new Set(['data-type']),
   li: new Set(['data-type', 'data-checked']),
   mark: new Set(['data-color']),
   input: new Set(['type', 'checked', 'disabled']),
-  div: new Set(['data-page-break']),
+  pre: new Set(['data-language']),
+  code: new Set(['data-language']),
+  div: new Set(['data-page-break', 'data-callout', 'data-callout-title']),
 };
+const SAFE_DIV_CLASSES = new Set([
+  'doc-callout',
+  'doc-callout--info',
+  'doc-callout--warning',
+  'doc-callout--critical',
+  'doc-callout--success',
+  'doc-page-break',
+]);
 // Balises pouvant porter un id (ancres du sommaire cliquable).
 const ID_ALLOWED_TAGS = new Set(['h1', 'h2', 'h3', 'h4']);
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -113,6 +123,14 @@ function cleanNode(node: Node): void {
       }
       if (name === 'name' && tag === 'a') {
         if (!SAFE_ID.test(attr.value)) el.removeAttribute('name');
+        return;
+      }
+      if (name === 'class' && tag === 'div') {
+        const safe = attr.value
+          .split(/\s+/)
+          .filter((cls) => SAFE_DIV_CLASSES.has(cls));
+        if (safe.length > 0) el.setAttribute('class', safe.join(' '));
+        else el.removeAttribute('class');
         return;
       }
       if (!(ATTRS_BY_TAG[tag]?.has(name))) el.removeAttribute(attr.name);

@@ -1,0 +1,4 @@
+IBM Plex Sans, IBM Plex Serif, and IBM Plex Mono TrueType (.ttf) fonts.
+Copyright (c) 2017 IBM Corp.
+Licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org/).
+Self-hosted in Toron for deterministic offline PDF embedding via pdf-lib + @pdf-lib/fontkit.

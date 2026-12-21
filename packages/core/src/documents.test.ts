@@ -163,4 +163,23 @@ describe('classification documentaire (RBAC réel) et style personnalisable', ()
     expect(clean).toContain('data:image/png;base64,iVBORw0KGgo=');
     expect(clean).not.toContain('data:image/svg+xml');
   });
+
+  it('préserve data-callout, data-page-break, taskList, styles sûrs et bloque les vecteurs CSS/src', () => {
+    const html =
+      '<div data-callout="warning" data-callout-title="Alerte"><p style="color:#92400e; background-color:#fffbeb; text-align:center; background-image:url(javascript:alert(1))">Texte</p></div>' +
+      '<div data-page-break="true"></div>' +
+      '<ul data-type="taskList"><li data-type="taskItem" data-checked="true">Fait</li></ul>' +
+      '<img src=javascript:alert(1) alt="x">';
+    const clean = hardenDocumentHtml(html);
+    expect(clean).toContain('data-callout="warning"');
+    expect(clean).toContain('data-callout-title="Alerte"');
+    expect(clean).toContain('data-page-break="true"');
+    expect(clean).toContain('data-type="taskList"');
+    expect(clean).toContain('data-checked="true"');
+    expect(clean).toContain('color:#92400e');
+    expect(clean).toContain('background-color:#fffbeb');
+    expect(clean).toContain('text-align:center');
+    expect(clean).not.toContain('background-image');
+    expect(clean).not.toContain('javascript:');
+  });
 });

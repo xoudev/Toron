@@ -27,7 +27,7 @@ const nextConfig: NextConfig = {
   // Image autonome pour le déploiement conteneurisé (ADR-9)
   output: 'standalone',
   outputFileTracingIncludes: {
-    '/**': ['../../packages/frameworks/data/*.json'],
+    '/**': ['../../packages/frameworks/data/*.json', './assets/fonts/*.ttf'],
   },
   // Les paquets internes sont consommés en source TypeScript
   transpilePackages: ['@toron/core', '@toron/db', '@toron/ui', '@toron/frameworks', '@toron/mail'],

@@ -734,12 +734,46 @@ export function normalizeDocumentStyle(
   };
 }
 
+const SAFE_STYLE_PROPS = new Set([
+  'color',
+  'background-color',
+  'text-align',
+  'font-family',
+  'font-size',
+  'font-weight',
+  'font-style',
+  'text-decoration',
+  'text-decoration-line',
+]);
+
+function sanitizeInlineStyleValue(rawStyle: string): string {
+  const kept: string[] = [];
+  for (const part of rawStyle.split(';')) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const colon = trimmed.indexOf(':');
+    if (colon === -1) continue;
+    const prop = trimmed.slice(0, colon).trim().toLowerCase();
+    const val = trimmed.slice(colon + 1).trim();
+    if (!SAFE_STYLE_PROPS.has(prop) || !val) continue;
+    if (/(?:url\s*\(|expression\s*\(|javascript\s*:|vbscript\s*:|@import|behavior\s*:)/i.test(val)) {
+      continue;
+    }
+    kept.push(trimmed);
+  }
+  return kept.join('; ');
+}
+
 /**
  * Durcit un fragment HTML avant stockage (défense en profondeur) : retire les
  * balises exécutables et les vecteurs d'événement en itérant jusqu'au point
  * fixe (empêche les contournements par imbrication de type `<scr<script>ipt>`).
- * Autorise les images raster embarquées (`data:image/png|jpeg|webp|gif`) tout
- * en bloquant `data:image/svg+xml`, `data:text/html`, `javascript:` et `vbscript:`.
+ * Préserve les attributs structurels du Studio (`data-callout`,
+ * `data-callout-title`, `data-page-break`, `data-type="taskList"`,
+ * `data-checked`), les déclarations CSS sûres (`color`, `background-color`,
+ * `text-align`, etc.) et les images raster embarquées
+ * (`data:image/png|jpeg|jpg|webp|gif`), tout en bloquant `data:image/svg+xml`,
+ * `data:text/html`, `javascript:` et `vbscript:`.
  */
 export function hardenDocumentHtml(html: string): string {
   let prev = '';
@@ -755,7 +789,13 @@ export function hardenDocumentHtml(html: string): string {
       .replace(/(href|xlink:href)\s*=\s*("|')\s*(?:javascript|data|vbscript)\s*:[^"']*\2/gi, '$1=$2#$2')
       .replace(/(href|xlink:href)\s*=\s*(?:javascript|data|vbscript)\s*:[^\s>]+/gi, '$1="#"')
       .replace(/src\s*=\s*("|')\s*(?:javascript|vbscript)\s*:[^"']*\1/gi, 'src=$1#$1')
-      .replace(/src\s*=\s*("|')\s*data:(?!image\/(?:png|jpeg|jpg|webp|gif);base64,)[^"']*\1/gi, 'src=$1#$1');
+      .replace(/src\s*=\s*(?:javascript|vbscript)\s*:[^\s>]+/gi, 'src="#"')
+      .replace(/src\s*=\s*("|')\s*data:(?!image\/(?:png|jpeg|jpg|webp|gif);base64,)[^"']*\1/gi, 'src=$1#$1')
+      .replace(/src\s*=\s*data:(?!image\/(?:png|jpeg|jpg|webp|gif);base64,)[^\s>]+/gi, 'src="#"')
+      .replace(/\sstyle\s*=\s*("|')([^"']*)\1/gi, (_full, quote: string, val: string) => {
+        const clean = sanitizeInlineStyleValue(val);
+        return clean ? ` style=${quote}${clean}${quote}` : '';
+      });
   }
   return cur;
 }

@@ -1,5 +1,6 @@
 import {
   DOCUMENT_TYPE_LABEL,
+  buildDocumentExportFilename,
   canManageControls,
   canReadDocument,
 } from '@toron/core';
@@ -14,10 +15,11 @@ import { z } from 'zod';
 
 import { appDb } from '@/lib/db';
 import {
-  buildMarkdownExport,
-  buildRealDocxBuffer,
-  buildRealPdfBuffer,
-  buildStandaloneHtml,
+  generateDocumentDocxBuffer,
+  generateDocumentMarkdownBuffer,
+  generateDocumentPdfBuffer,
+  generateDocumentPrintHtml,
+  type DocumentExportPayload,
 } from '@/lib/document-server-export';
 import { refCode } from '@/lib/format';
 import { getTenantContext } from '@/lib/tenant-context-cache';
@@ -56,14 +58,16 @@ export async function GET(
     );
     if (!snapshot || !snapshot.body) return { status: 404 as const };
     const members = await listTenantMembers(tx);
-    const ownerName = meta.ownerUserId ? members.find((m) => m.userId === meta.ownerUserId)?.name ?? null : null;
+    const ownerName = meta.ownerUserId
+      ? (members.find((m) => m.userId === meta.ownerUserId)?.name ?? null)
+      : null;
     return { status: 200 as const, meta, profile, snapshot, ownerName };
   });
 
   if (res.status === 403) return new Response('Document classifié : accès refusé', { status: 403 });
   if (res.status === 404) return new Response('Version introuvable ou sans texte', { status: 404 });
 
-  const payload = {
+  const payload: DocumentExportPayload = {
     title: res.meta.title,
     docCode: refCode('DOC', res.meta.documentId),
     docTypeLabel: DOCUMENT_TYPE_LABEL[res.meta.type],
@@ -80,46 +84,52 @@ export async function GET(
     style: res.snapshot.styleConfig,
   };
 
-  const baseName = `${res.meta.title.toLowerCase().replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'document'}-v${res.snapshot.semver}`;
+  const filename = buildDocumentExportFilename(
+    payload.tenantName,
+    payload.docCode,
+    payload.title,
+    payload.semver,
+    format,
+  );
 
   if (format === 'docx') {
-    const buf = await buildRealDocxBuffer(payload);
+    const buf = await generateDocumentDocxBuffer(payload);
     return new Response(new Uint8Array(buf), {
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'Content-Disposition': `attachment; filename="${baseName}.docx"`,
+        'Content-Disposition': `attachment; filename="${filename}"`,
         'X-Content-Type-Options': 'nosniff',
         'Cache-Control': 'private, no-store',
       },
     });
   }
   if (format === 'pdf') {
-    const buf = await buildRealPdfBuffer(payload);
+    const buf = await generateDocumentPdfBuffer(payload);
     return new Response(new Uint8Array(buf), {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="${baseName}.pdf"`,
+        'Content-Disposition': `attachment; filename="${filename}"`,
         'X-Content-Type-Options': 'nosniff',
         'Cache-Control': 'private, no-store',
       },
     });
   }
   if (format === 'html') {
-    const html = buildStandaloneHtml(payload);
+    const html = generateDocumentPrintHtml(payload);
     return new Response(html, {
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
-        'Content-Disposition': `attachment; filename="${baseName}.html"`,
+        'Content-Disposition': `attachment; filename="${filename}"`,
         'X-Content-Type-Options': 'nosniff',
         'Cache-Control': 'private, no-store',
       },
     });
   }
-  const md = buildMarkdownExport(payload);
-  return new Response(md, {
+  const mdBuf = generateDocumentMarkdownBuffer(payload);
+  return new Response(new Uint8Array(mdBuf), {
     headers: {
       'Content-Type': 'text/markdown; charset=utf-8',
-      'Content-Disposition': `attachment; filename="${baseName}.md"`,
+      'Content-Disposition': `attachment; filename="${filename}"`,
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'private, no-store',
     },

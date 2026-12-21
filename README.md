@@ -5,114 +5,278 @@
 <h1 align="center">TORON</h1>
 
 <p align="center">
-  <strong>La conformité qui se tisse, pas celle qui se duplique.</strong><br />
-  <sub>Un socle unique · Plusieurs référentiels · Des preuves qui tiennent la route</sub>
+  <strong>La plateforme GRC, SMSI, QMS & gouvernance IA 100 % auto-hébergée.</strong><br />
+  <sub>Un socle unique · Plusieurs référentiels · PostgreSQL RLS · Zéro fuite cloud</sub>
 </p>
 
 <p align="center">
-  <a href="docs/PLAN.md"><img src="https://img.shields.io/badge/DAT-architecture-171717?style=for-the-badge&logo=readthedocs&logoColor=F97316" alt="DAT architecture" /></a>
-  <a href="docs/BACKLOG.md"><img src="https://img.shields.io/badge/roadmap-en%20cours-F97316?style=for-the-badge" alt="Roadmap en cours" /></a>
-  <a href="SECURITY.md"><img src="https://img.shields.io/badge/security-by%20design-0F766E?style=for-the-badge&logo=shield&logoColor=white" alt="Security by design" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-171717?style=for-the-badge" alt="Licence Apache 2.0" /></a>
+  <a href="docs/DEPLOIEMENT_AUTO_HEBERGE.md"><img src="https://img.shields.io/badge/auto--hébergé-Docker%20%7C%20Podman%20%7C%20K8s-0F766E?style=for-the-badge" alt="Auto-hébergé" /></a>
+  <a href="ROADMAP.md"><img src="https://img.shields.io/badge/feuille%20de%20route-ROADMAP.md-F97316?style=for-the-badge" alt="Feuille de route" /></a>
+  <a href="SECURITY.md"><img src="https://img.shields.io/badge/sécurité-RLS%20%2B%20ClamAV-1E293B?style=for-the-badge" alt="Sécurité" /></a>
 </p>
 
 <p align="center">
-  <a href="#-le-produit-en-une-minute">Produit</a> ·
-  <a href="#-architecture-cible">Architecture</a> ·
-  <a href="#-démarrer-en-local">Démarrer</a> ·
-  <a href="#-règles-non-négociables">Invariants</a> ·
-  <a href="#-roadmap">Roadmap</a>
+  <a href="#pourquoi-toron">Pourquoi Toron</a> ·
+  <a href="#fonctionnalités-livrées">Fonctionnalités</a> ·
+  <a href="#déploiement-auto-hébergé">Déploiement</a> ·
+  <a href="#développement-local">Développement</a> ·
+  <a href="#architecture-technique">Architecture</a> ·
+  <a href="#ce-qui-reste-à-construire-feuille-de-route">Feuille de route</a>
 </p>
 
 ---
 
-## ✦ Le produit en une minute
+## Pourquoi Toron
 
-Toron est une plateforme **GRC, SMSI & QMS souveraine, open-source (Apache-2.0) et auto-hébergeable** destinée aux PME/ETI, RSSI, DPO, dirigeants et consultants. Elle unifie **ISO/IEC 27001:2022**, **NIS 2 / ReCyF**, **RGPD**, **ISO 9001:2015**, **DORA**, **SOC 2**, **HDS** et **SecNumCloud** autour d’un socle mutualisé de contrôles, preuves scellées, risques EBIOS RM, politiques et audits.
+Toron est une plateforme **open-source (Apache-2.0)** de gouvernance, risque et conformité (GRC / SMSI / QMS) conçue pour les RSSI, DPO, responsables qualité, dirigeants et équipes DevOps qui refusent d'externaliser leur cartographie de risques, leurs preuves d'audit et leurs politiques de sécurité dans un SaaS tiers.
 
-### La promesse
+- **100 % auto-hébergé et souverain** : tourne sur votre propre infrastructure (Docker Compose, Podman ou Kubernetes), sans télémétrie ni dépendance cloud obligatoire. Même l'assistant IA intégré (**Tori**) fonctionne localement sur **Ollama**.
+- **Isolation PostgreSQL 18 par RLS** : chaque table métier impose `tenant_id` avec Row-Level Security (`SET LOCAL app.tenant_id`) via `withTenant()`, avec des rôles base séparés sans `BYPASSRLS`.
+- **Mutualisation native** : un contrôle et une preuve alimentent simultanément plusieurs référentiels (ISO 27001, NIS 2 / ReCyF, ISO 9001, RGPD, DORA, SOC 2, HDS, SecNumCloud ou vos grilles sur-mesure).
+- **Livrables auditables et vérifiables** : exports PDF vectoriels et rapports scellés par empreinte SHA-256, contrôlables publiquement sur `/verifier/[slug]`.
 
 ```text
-                 1 contrôle
-                     │
-       ┌─────────────┼─────────────┐
-       ▼             ▼             ▼
-   ISO 27001      NIS 2 / ReCyF    RGPD
-       │
-       ▼
-   1 preuve · 1 action · 1 livrable auditable
+                    1 contrôle interne
+                            |
+          +-----------------+-----------------+
+          v                 v                 v
+      ISO 27001       NIS 2 / ReCyF         RGPD
+          |
+          v
+  1 preuve SHA-256 · 1 plan d'action · 1 livrable vérifiable
 ```
 
-> **Prouvez une fois. Couvrez tout.**
->
-> La mutualisation n'est pas une option cosmétique : c'est l'objet central de
-> Toron. Une preuve bien rangée doit pouvoir servir plusieurs audits, plusieurs
-> référentiels et plusieurs décisions.
+---
 
-### Les marqueurs Toron
+## Fonctionnalités livrées
 
-| PILIER | PROMESSE |
-|:---:|---|
-| 🧵 | **Mutualisation native** — un contrôle peut couvrir plusieurs référentiels. |
-| 🧠 | **EBIOS RM guidé** — une méthode exploitable par une PME, sans scanner maison. |
-| ⏱️ | **Chronologie NIS 2** — 24 h / 72 h / J+30 calculés et suivis. |
-| 🪪 | **Exports scellés** — PDF Typst, SHA-256 et page publique de vérification. |
-| 🇪🇺 | **Souveraineté UE** — hébergement, données exportables, sous-traitance maîtrisée. |
-| 📥 | **Import d'abord** — Excel/CSV comme porte d'entrée, jamais comme tunnel. |
-| 🛡️ | **Trust Center public + NDA** — portail de confiance aux couleurs de l'entreprise (`/confiance/[slug]`) avec signature NDA et téléchargement PDF. |
-| 🤖 | **Questionnaires sécurité (RFP / SIG)** — base Q&A approuvée + pré-remplissage TF-IDF local + export CSV. |
-| 🔌 | **Connecteurs continus** — sondes HTTPS/TLS, DNS SPF/DMARC, GitHub, GitLab, Entra ID, AWS, Trivy avec archivage auto des preuves SHA-256. |
-| 🔑 | **Enterprise IAM & DevSecOps** — SSO OIDC (PKCE/JWKS/JIT), SCIM 2.0 (`/api/scim/v2/*`), OpenAPI 3.1 (`/api/docs`), Helm Chart (`infra/helm/toron`), Cosign & SBOM. |
-| 🌐 | **Bilingue FR / EN & Data Room PBC** — sélecteur de langue intégré, demandes de preuves auditeurs PBC, expiration automatique des accès temporaires, analytique 12 mois. |
+Toutes les fonctionnalités ci-dessous sont implémentées et disponibles dans le dépôt.
+
+### 1. Pilotage
+
+| Module | Capacités livrées |
+|---|---|
+| **Tableau de bord** | Vue exécutive consolidée : taux de conformité par référentiel, risques critiques, actions en retard, échéances et alertes. |
+| **Mon travail** | File personnelle filtrée par périmètre et modules actifs (actions, revues, approbations, contrôles à échéance). |
+| **Analytique 12 mois** | Tendances historiques sur 12 mois glissants (conformité, risques, vulnérabilités, incidents, actions). |
+| **Calendrier** | Vue consolidée des échéances SMSI/QMS (revues documentaires, audits, exercices PCA/PRA, formations, renouvellements de preuves). |
+| **Rapport direction PDF** | Synthèse COMEX générée côté serveur, scellée SHA-256 et vérifiable publiquement sans compte sur `/verifier/[slug]`. |
+| **Plan d'action** | Suivi complet des actions correctives et préventives avec synchronisation vers **Jira**, **GitHub Issues** et **Linear**. |
+
+### 2. Conformité & Preuves
+
+| Module | Capacités livrées |
+|---|---|
+| **Référentiels & SoA PDF** | Catalogues intégrés (**ISO/IEC 27001:2022**, **NIS 2 / ReCyF**, **ISO 9001:2015**, **RGPD**, **ISO/IEC 27701**, **ISO 22301**, **DORA**, **SecNumCloud 3.2**, **SOC 2**, **HDS v2**) + création de référentiels sur-mesure (ex. UNECE R155), import Excel/CSV et export **Déclaration d'applicabilité (SoA) PDF**. |
+| **Contrôles mutualisés** | Socle unique de contrôles mappés sur N exigences de plusieurs référentiels, avec revues périodiques et modèles prêts à l'emploi. |
+| **Document Studio v2** | Éditeur riche structuré sur **AST** et **Design System A4 unifié** : menu Slash (`/`), callouts sémantiques, **4 presets éditoriaux** (Classique ISO, Moderne, Minimaliste, Officiel), **exports vectoriels PDF** (polices IBM Plex embarquées) et **Word `.docx` à parité 1:1**, gestion de versions traçables (`brouillon` -> `en_revue` -> `publie` immuable), diff visuel entre versions et contrôle d'accès (RBAC) par classification (`public`, `interne`, `confidentiel`, `restreint`). |
+| **Coffre de preuves** | Ingestion hachée **SHA-256**, analyse antivirus **ClamAV en mode fail-closed** (dépôt refusé si `clamd` ne répond pas), suivi de validité/expiration et visionneuse intégrée. |
+| **Audits & Data Room PBC** | Programme d'audits internes/externes, constats convertibles en actions, portail de demandes de preuves (**PBC**), accès auditeur temporaires à expiration automatique et export **Pack ZIP** d'audit. |
+| **Revues d'accès (UAR)** | Campagnes périodiques de recertification des droits et comptes à privilèges, décisions tracées et procès-verbal scellé **SHA-256**. |
+| **Obligations NIS 2** | Suivi dédié des obligations réglementaires Entité Essentielle / Importante (gouvernance, déclaration, formation dirigeants, notification). |
+| **RGPD** | Registre des activités de traitement (**Art. 30**), analyses d'impact (**DPIA / AIPD**) et suivi des demandes d'exercice de droits (**DSAR**) avec délai légal. |
+| **Systèmes IA** | Inventaire et gouvernance des systèmes d'IA alignés **EU AI Act (Règlement UE 2024/1689)** et **ISO/IEC 42001** (niveaux de risque, transparence, supervision humaine). |
+
+### 3. Risques & Cyber
+
+| Module | Capacités livrées |
+|---|---|
+| **Matrice des risques** | Registre des risques (cotation brute et résiduelle, traitement, acceptation formelle) sur grille personnalisable **3x3**, **4x4** ou **5x5**. |
+| **EBIOS RM complet** | Les **5 ateliers ANSSI** guidés (socle, sources de risque, scénarios stratégiques, scénarios opérationnels enrichis **MITRE ATT&CK**, traitement), lien natif vers le registre des risques et export **PDF** scellé. |
+| **Vulnérabilités** | Suivi des CVE et constats de pentests avec criticité **CVSS**, délais de remédiation (SLA), re-tests et ingestion API / Trivy. |
+| **Incidents NIS 2** | Qualification et chronologie réglementaire **24 h / 72 h / J+30 (ANSSI)** avec jalons calculés automatiquement et suivi post-incident. |
+| **Continuité PCA / PRA** | Bilans d'impact (BIA), objectifs **RPO / RTO** (y compris infra-heure), procédures de reprise et suivi des exercices de bascule / RETEX. |
+| **Actifs & Sync CMDB / IaC** | Inventaire DICP avec synchronisation automatique depuis **GitHub**, **GitLab**, **Microsoft Entra ID**, **Cloudflare**, connecteurs API REST **GLPI / iTop / ServiceNow**, **découverte DNS / Certificate Transparency** et import **Docker Compose / Kubernetes / Terraform**. |
+| **Dérogations** | Gestion formelle des exceptions de sécurité avec **séparation des tâches** (le demandeur ne peut pas s'auto-approuver), mesures compensatoires et date d'expiration. |
+
+### 4. Tiers & Confiance
+
+| Module | Capacités livrées |
+|---|---|
+| **Fournisseurs** | Registre des tiers classés **Tier-1 / Tier-2 / Tier-3**, criticité, données confiées, localisation, clauses contractuelles et revues annuelles. |
+| **Questionnaires fournisseurs** | Portail public sans création de compte (`/fournisseur/[jeton]`) avec grilles prêtes à l'emploi (**ISO 27001**, **RGPD**, **ESG**, **NIS 2**) et éditeur de grilles sur-mesure. |
+| **Questionnaires clients (RFP)** | Base de réponses validées + pré-remplissage local déterministe **TF-IDF** (sans envoi externe) et export CSV pour répondre aux appels d'offres et grilles SIG/CAIQ. |
+| **Trust Center public + NDA** | Portail de confiance personnalisable (`/confiance/[slug]`) présentant vos certifications, votre posture sécurité, votre FAQ et le téléchargement contrôlé de documents après validation **NDA**. |
+
+### 5. Qualité, Automatisation & IA locale
+
+| Module | Capacités livrées |
+|---|---|
+| **Processus ISO 9001** | Cartographie **SIPOC**, pilotes, interactions, indicateurs de performance (KPI) et fiches processus liées au Document Studio. |
+| **Non-conformités & CAPA** | Enregistrement des écarts, analyse des causes racines, actions correctives/préventives et vérification d'efficacité. |
+| **Satisfaction client** | Suivi des enquêtes **NPS / CSAT**, objectifs qualité, tendances et traitement des réclamations clients. |
+| **Sensibilisation & COMEX NIS 2** | Gestion des campagnes, sessions, taux de complétion et suivi dédié de la formation obligatoire des dirigeants (COMEX / NIS 2). |
+| **Revue de direction** | Préparation automatisée de l'ordre du jour depuis les indicateurs réels, consignation des décisions et export **PV PDF scellé**. |
+| **Connecteurs continus** | Sondes automatisées **HTTPS/TLS**, **DNS (SPF / DMARC)**, **GitHub**, **GitLab**, **Entra ID** et **Trivy** avec archivage horodaté des preuves SHA-256. |
+| **Automatisations visuelles** | Moteur de règles no-code **`QUAND -> SI -> ALORS`** avec **simulateur Dry-run**, notifications webhooks **Slack / Microsoft Teams / Mattermost** et création automatique de tickets **Jira**. |
+| **Tori (Assistant IA local)** | Copilote **RAG souverain** sur **Ollama (`qwen2.5:3b` par défaut)** interrogeant les données de votre tenant en respectant strictement l'isolation **RLS** et le niveau de **classification** documentaire de l'utilisateur. |
+
+### 6. Sécurité & Entreprise
+
+- **Authentification & IAM** : Better Auth auto-hébergé (Argon2id), **SSO OIDC** (PKCE S256, vérification JWKS RS256/ES256, provisionnement JIT), **SCIM 2.0** (`/api/scim/v2/*`).
+- **MFA TOTP obligatoire** : imposée pour les rôles à privilèges (`Propriétaire`, `Direction`, `RSSI`).
+- **Rôles personnalisés modulaires** : matrice fine sur **17 modules** en plus des 8 rôles natifs, évaluée exclusivement côté serveur.
+- **Journal d'audit chaîné SHA-256** : table `audit_log` append-only sans API d'effacement, vérifiable pour détecter toute altération.
+- **API REST v1 & OpenAPI 3.1** : endpoints `/api/v1/*` (`status`, `risks`, `actions`, `evidences`, `incidents`, `vulnerabilities`), spécification sur `/api/openapi.json` et documentation interactive sur `/api/docs`.
+- **Sécurité des fichiers & ergonomie** : antivirus **ClamAV fail-closed**, stockage local ou S3 compatible, interface **bilingue FR / EN**, thèmes **Sombre & Clair**.
 
 ---
 
-## 🧭 Ce README est le DAT opérationnel
+## Déploiement auto-hébergé
 
-> **Statut :** référence de lecture rapide · **Source de vérité :**
-> [`docs/PLAN.md`](docs/PLAN.md) · **Langue produit :** français
+Toron est pensé pour tourner sur un serveur Linux (VM, bare-metal ou cluster Kubernetes) sans aucune dépendance SaaS. Aucun compte par défaut ni jeu de démonstration n'est injecté en production.
 
-Le **Dossier d'Architecture Technique** est maintenu à deux niveaux :
+### Installation rapide via `./install.sh` (recommandé)
 
-- **Ce README** : la carte rapide, les invariants, les commandes et la checklist
-  à utiliser au quotidien.
-- [`docs/PLAN.md`](docs/PLAN.md) : la référence détaillée — ADR, modèle de
-  données, modules métier, roadmap et hors-scope.
+```bash
+git clone https://github.com/xoudev/Toron.git
+cd Toron
+chmod +x install.sh upgrade.sh
+./install.sh
+```
 
-<details>
-<summary><strong>🧭 Lire Toron dans le bon ordre</strong></summary>
+L'assistant interactif prend en charge **Docker Compose**, **Podman Compose**, **Podman Pod** et **Kubernetes** (`infra/k8s/` + Helm Chart `infra/helm/toron`), génère tous les secrets cryptographiques dans `infra/.env.selfhost` (`chmod 600`), initialise PostgreSQL + les référentiels et crée un compte administrateur temporaire à usage unique.
 
-1. Comprendre la vision et les invariants dans ce README.
-2. Lire les ADR et le modèle de données dans [`docs/PLAN.md`](docs/PLAN.md).
-3. Vérifier la phase courante avant toute feature.
-4. Implémenter un module dans l'ordre migration → RLS → métier → UI.
-5. Passer les gates locales avant de proposer une PR.
+Commandes d'exploitation intégrées :
 
-</details>
+```bash
+./install.sh --manual            # Génère les fichiers et DEPLOY_MANUAL.md sans rien lancer
+./upgrade.sh                     # Mise à jour sans perte (backup DB + git pull + build + migrations)
+./install.sh --backup            # Sauvegarde PostgreSQL compressée (chmod 600 dans backups/)
+./install.sh --create-bootstrap  # Crée un compte admin temporaire (mot de passe unique)
+./install.sh --revoke-bootstrap  # Supprime l'admin temporaire après création d'un Propriétaire
+./install.sh --status            # Affiche l'état de l'instance et des comptes
+```
 
-> **Règle d'or :** si une décision n'est pas compatible avec
-> [`docs/PLAN.md`](docs/PLAN.md), elle ne part pas en production par surprise.
-> Elle devient un ADR ou une entrée dans [`docs/BACKLOG.md`](docs/BACKLOG.md).
+### Déploiement manuel avec `infra/compose.selfhost.yaml`
+
+```bash
+cp infra/.env.selfhost.example infra/.env.selfhost
+chmod 600 infra/.env.selfhost
+# Renseignez vos mots de passe, BETTER_AUTH_SECRET, MAIL_OUTBOX_KEY et PUBLIC_BASE_URL
+```
+
+Activez les profils Docker Compose selon votre infrastructure :
+
+| Profil | Service | Usage |
+|---|---|---|
+| `--profile clamav` | `clamav` | Analyse antivirus locale des preuves (recommandé en production, ~1,5 Go RAM). |
+| `--profile caddy` | `caddy` | Reverse proxy HTTPS automatique (Let's Encrypt sur ports 80/443). |
+| `--profile smtp` | `mail` | Worker d'envoi d'e-mails via votre relais SMTP d'entreprise. |
+| `--profile ai` | `ollama` | Serveur LLM local pour l'assistant **Tori** (`TORON_OLLAMA_MODEL=qwen2.5:3b`). |
+
+Exemple complet avec HTTPS Caddy, ClamAV, SMTP et IA locale Tori :
+
+```bash
+docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost \
+  --profile caddy --profile clamav --profile smtp --profile ai up -d --build
+
+# 1. Initialiser le schéma PostgreSQL et les référentiels intégrés
+set -a; . infra/.env.selfhost; set +a
+docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost run --rm \
+  -e DATABASE_URL_ADMIN="$DATABASE_URL_ADMIN" \
+  worker node packages/db/src/admin-cli.ts init
+
+# 2. Créer le compte administrateur temporaire (à révoquer après amorce)
+docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost run --rm \
+  -e DATABASE_URL_AUTH="$DATABASE_URL_AUTH" \
+  -e PUBLIC_BASE_URL="$PUBLIC_BASE_URL" \
+  worker node packages/db/src/admin-cli.ts create-bootstrap
+
+# 3. Télécharger le modèle local pour Tori (si --profile ai est activé)
+docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost \
+  exec ollama ollama pull qwen2.5:3b
+```
+
+Guide complet (Nginx, Traefik, Podman, Kubernetes, sauvegardes et cycle de vie du compte bootstrap) : [`docs/DEPLOIEMENT_AUTO_HEBERGE.md`](docs/DEPLOIEMENT_AUTO_HEBERGE.md).
 
 ---
 
-## 🏛️ Architecture cible
+## Développement local
 
-### Vue d'ensemble
+### Prérequis
+
+- **Node.js >= 22**
+- **pnpm 11** (`packageManager: pnpm@11.27.1`)
+- **Docker** et **Docker Compose**
+
+### Démarrer la stack locale
+
+```bash
+# Installer les dépendances du monorepo
+pnpm install
+
+# Lancer la stack locale complète (PostgreSQL 18, web, worker, mail fichier, ClamAV)
+docker compose -f infra/compose.yaml up --build
+
+# Optionnel : activer l'assistant IA local Tori en dev
+docker compose -f infra/compose.yaml --profile ai up -d ollama
+docker compose -f infra/compose.yaml --profile ai exec ollama ollama pull qwen2.5:3b
+```
+
+Pour développer directement sur l'hôte avec rechargement à chaud (`apps/web`) :
+
+```bash
+# Appliquer les migrations et charger le tenant de démonstration (Meridiane Logistics)
+DATABASE_URL_MIGRATIONS="postgres://toron_local:toron_local_dev_only@localhost:5432/toron" pnpm --filter @toron/db migrate
+DATABASE_URL_MIGRATIONS="postgres://toron_local:toron_local_dev_only@localhost:5432/toron" pnpm --filter @toron/db seed
+
+# Lancer l'application métier Next.js
+pnpm dev
+
+# Lancer la vitrine statique (optionnel)
+pnpm --filter @toron/site dev
+```
+
+### Vérifications et tests
+
+```bash
+pnpm lint       # ESLint sur l'ensemble du monorepo
+pnpm typecheck  # TypeScript strict (tsc --noEmit) sur tous les workspaces
+pnpm test       # Suites unitaires et intégration Vitest
+pnpm build      # Build complet de production
+```
+
+---
+
+## Architecture technique
+
+### Stack et monorepo
+
+Toron est structuré en monorepo **pnpm** TypeScript strict autour d'un monolithe modulaire **Next.js 16 (App Router)** / **React 19** adossé à **PostgreSQL 18** + **Drizzle ORM** :
+
+```text
+Toron/
+├── apps/
+│   ├── web/                 # Application GRC/SMSI/QMS (Next.js 16, React 19, TipTap v3)
+│   │   └── assets/fonts/    # Polices IBM Plex embarquées (Sans, Serif, Mono) pour exports PDF vectoriels
+│   └── site/                # Vitrine statique
+├── packages/
+│   ├── core/                # Règles métier pures (scoring, EBIOS RM, AST documentaire, RAG, RBAC, workflows)
+│   ├── db/                  # Schéma Drizzle, migrations SQL, politiques RLS, seeds, admin-cli
+│   ├── ui/                  # Design system, tokens sémantiques et composants partagés
+│   ├── frameworks/          # Référentiels intégrés (ISO 27001, ReCyF, ISO 9001, RGPD, DORA, SOC 2, HDS...)
+│   ├── typst/               # Gabarits PDF Typst (SoA, rapport direction, EBIOS RM, PV revue)
+│   └── mail/                # Gabarits e-mails et chiffrement/scellement de la file email_outbox
+├── workers/                 # Traitements asynchrones (exports PDF scellés, envoi SMTP, planificateur)
+├── infra/                   # Dockerfiles, compose.yaml, compose.selfhost.yaml, Caddy, Podman, K8s, Helm
+└── docs/                    # Architecture (PLAN.md), auto-hébergement, DevSecOps, maquettes, V2 Rust
+```
 
 ```mermaid
 flowchart TB
-    User["👤 Utilisateur<br/>RSSI · Direction · Consultant"]
-    Web["apps/web<br/>Next.js 16 · App Router"]
-    Site["apps/site<br/>Vitrine statique"]
-    Core["packages/core<br/>Règles métier pures"]
-    DB["packages/db<br/>Drizzle · SQL · RLS"]
-    UI["packages/ui<br/>Design system · tokens"]
-    Ref["packages/frameworks<br/>Référentiels & mappings"]
-    Docs["packages/typst<br/>PDF scellés"]
-    Mail["packages/mail<br/>E-mails FR · liens scellés"]
-    Worker["workers<br/>Exports · imports · mail"]
-    PG[("PostgreSQL 18<br/>Scaleway · RLS")]
-    Obj[("Object Storage UE<br/>Preuves · documents")]
+    User["Utilisateurs<br/>RSSI · DPO · Qualité · Auditeur"]
+    Web["apps/web<br/>Next.js 16 · React 19 · Studio A4"]
+    Core["@toron/core<br/>Règles métier · AST · RAG · RBAC"]
+    UI["@toron/ui<br/>Design System"]
+    Ref["@toron/frameworks<br/>Référentiels & cross-mapping"]
+    DB["@toron/db<br/>Drizzle ORM · withTenant()"]
+    Worker["workers<br/>Exports Typst · Mail SMTP · Scheduler"]
+    PG[("PostgreSQL 18<br/>Row-Level Security")]
+    Clam["ClamAV<br/>Antivirus fail-closed"]
+    Ollama["Ollama (optionnel)<br/>Tori IA · qwen2.5:3b"]
+    Obj[("Stockage local / S3<br/>Preuves SHA-256")]
 
     User --> Web
     Web --> UI
@@ -120,248 +284,56 @@ flowchart TB
     Web --> DB
     Core --> Ref
     DB --> PG
+    Web --> Clam
+    Web --> Ollama
     Web --> Obj
-    Web --> Worker
-    Worker --> Docs
-    Worker --> Mail
     Worker --> PG
     Worker --> Obj
-    Site --> UI
 ```
 
-### Monorepo
+### Invariants de sécurité et d'ingénierie
 
-```text
-toron/
-├── apps/
-│   ├── web/          # Application métier : app.toron.eu
-│   └── site/         # Vitrine export statique : toron.eu
-├── packages/
-│   ├── db/           # Schéma, migrations, seeds, RLS
-│   ├── core/         # Scoring, mutualisation, échéances, RBAC métier
-│   ├── ui/           # Tokens et composants partagés
-│   ├── frameworks/   # ReCyF, ISO 27001, RGPD, ISO 9001
-│   ├── typst/        # Templates et génération de livrables
-│   └── mail/         # Types, gabarits et scellement des liens
-├── workers/          # Traitements asynchrones et service mail
-├── infra/            # Docker, compose, Caddy, déploiement
-└── docs/             # DAT, design, exploitation et backlog
-```
-
-### Invariants techniques
-
-| Domaine | Décision |
+| Domaine | Règle appliquée |
 |---|---|
-| Runtime | Node.js **≥ 22** · pnpm **11** · TypeScript strict |
-| Application | Next.js **16** · App Router · monolithe modulaire |
-| Données | PostgreSQL **18** · Drizzle via `withTenant()` uniquement |
-| Isolation | `tenant_id` + RLS + `SET LOCAL app.tenant_id` |
-| Authentification | Better Auth auto-hébergée · argon2id · TOTP pour Admin/RSSI |
-| Fichiers | Object Storage UE · allowlist · hash à l'ingestion · URLs courtes |
-| PDF | Typst côté serveur · jamais de « print to PDF » navigateur |
-| E-mails | `email_outbox` + transport Scaleway TEM abstrait par `Mailer` |
-| Identifiants | UUID partout · aucun identifiant séquentiel exposé |
+| **Isolation multi-tenant** | Aucune requête applicative hors `withTenant(tenantId, fn)`. Le rôle DB applicatif (`toron_app_login`) ne possède jamais `BYPASSRLS`. |
+| **Traçabilité** | `audit_log` est append-only et chaîné SHA-256 ; les versions documentaires publiées sont immuables. |
+| **Antivirus** | Analyse ClamAV fail-closed à l'ingestion des preuves ; rejet systématique en cas d'indisponibilité de `clamd`. |
+| **Exports documentaires** | Génération PDF vectorielle côté serveur (`pdf-lib` + polices IBM Plex embarquées pour le Studio v2, `typst` pour les rapports/SoA/EBIOS/PV) et Word `.docx` natif. |
+| **Validation & erreurs** | Validation Zod à chaque frontière (API, Server Actions, imports, webhooks) ; erreurs standardisées sans stack trace exposée. |
+| **Contenu normatif** | Identifiants de clauses et reformulations opérationnelles maison uniquement ; aucun texte intégral AFNOR/ISO protégé par droit d'auteur. |
 
-<p align="center">
-  <strong>🔒 Secure by design</strong> &nbsp;·&nbsp;
-  <strong>🇪🇺 UE-first</strong> &nbsp;·&nbsp;
-  <strong>🧵 Cross-mapping natif</strong> &nbsp;·&nbsp;
-  <strong>📄 Livrables auditables</strong>
-</p>
+---
 
-<details>
-<summary><strong>⚖️ Les décisions qui ne se négocient pas</strong></summary>
+## Ce qui reste à construire (Feuille de route)
 
-| Décision | Pourquoi |
+Toron couvre déjà un périmètre SMSI, QMS, EBIOS RM, tiers, automatisations et IA locale complet, mais plusieurs chantiers structurants restent à construire ou à valider en conditions réelles :
+
+- **QMS & Diffusion documentaire v2** : pilotes externes sans compte, liens de lecture publics révocables (`/lire/[jeton]`), quiz QCM de compréhension, métadonnées personnalisées extensibles, circuit d'approbation multi-étapes et campagnes d'attestation à grande échelle.
+- **RGPD Avancé** : registre dédié aux violations de données personnelles (**CNIL 72 h / Art. 33-34**) distinct des incidents NIS 2 ANSSI.
+- **Analyse de risques quantitative** : quantification financière (**méthode FAIR / ALE en euros**) pour les arbitrages COMEX.
+- **Productivité & Planification** : export calendrier iCal (`.ics`), déclenchement cron des workflows visuels et rappels automatisés e-mail / Slack / Teams.
+- **Validation terrain de connecteurs tiers** : tests bout-en-bout sur comptes externes réels (Entra ID, GitLab privé, Cloudflare, Linear, SMTP réel, S3 externe).
+- **Architecture V2 (Rust)** : exploration d'un moteur backend en Rust (`Axum` + `SQLx` + `Tokio`) pour les très grands volumes multi-entités.
+
+Le détail complet des fonctionnalités manquantes et priorisées est tenu à jour dans **[`ROADMAP.md`](ROADMAP.md)**.
+
+---
+
+## Documentation complémentaire
+
+| Document | Contenu |
 |---|---|
-| **Pas de requête DB hors `withTenant()`** | L'isolation multi-tenant est une propriété du système, pas une convention d'équipe. |
-| **Pas de logique métier dans React** | Les règles doivent rester testables, réutilisables et indépendantes de l'interface. |
-| **Pas de texte ISO intégral** | Les clauses sont identifiées et reformulées ; le contenu protégé ne doit pas entrer dans le produit. |
-| **Pas de “fallback” silencieux** | Une erreur doit expliquer la cause, la correction et porter un `correlationId`. |
-| **Pas de sous-traitant US par défaut** | La souveraineté européenne est une contrainte produit et architecture. |
-
-</details>
-
----
-
-## 🚀 Démarrer en local
-
-<table>
-  <tr>
-    <td><strong>1 · Installer</strong><br /><code>pnpm install</code></td>
-    <td><strong>2 · Développer</strong><br /><code>pnpm dev</code></td>
-    <td><strong>3 · Prouver</strong><br /><code>pnpm lint && pnpm typecheck && pnpm test</code></td>
-  </tr>
-</table>
-
-### Pré-requis
-
-- Node.js **22 ou supérieur**
-- pnpm **11**
-- Docker et Docker Compose
-
-### Installation
-
-```bash
-pnpm install
-```
-
-### Lancer l'environnement de développement
-
-```bash
-# Application métier
-pnpm dev
-
-# Vitrine, dans un autre terminal si nécessaire
-pnpm --filter @toron/site dev
-```
-
-Pour l'environnement complet avec PostgreSQL :
-
-```bash
-docker compose -f infra/compose.yaml up --build
-```
-
-> Après une mise à niveau de PostgreSQL, un volume local créé avec une
-> ancienne version peut nécessiter : `docker compose -f infra/compose.yaml down -v`.
-> Cette commande supprime les données locales du volume Docker.
-
-### Base de données et données de démo
-
-Les migrations utilisent un rôle DDL séparé du rôle applicatif :
-
-```bash
-DATABASE_URL_MIGRATIONS="..." pnpm --filter @toron/db migrate
-DATABASE_URL_MIGRATIONS="..." pnpm --filter @toron/db seed
-```
-
-Le seed est idempotent et fournit notamment le tenant de démonstration
-**Meridiane Logistics** : 148 salariés, 3 sites, périmètre SMSI + QMS.
-
-### Les trois gates locales
-
-```bash
-pnpm lint
-pnpm typecheck
-pnpm test
-```
-
-Avant une livraison complète :
-
-```bash
-pnpm build
-```
+| [`ROADMAP.md`](ROADMAP.md) | Ce qui manque aujourd'hui et priorités des prochaines versions |
+| [`docs/DEPLOIEMENT_AUTO_HEBERGE.md`](docs/DEPLOIEMENT_AUTO_HEBERGE.md) | Guide complet d'auto-hébergement (Docker, Podman, Kubernetes, HTTPS, backups) |
+| [`docs/PLAN.md`](docs/PLAN.md) | Dossier d'Architecture Technique (ADR, modèle de données, spécifications) |
+| [`docs/V2-RUST-ARCHITECTURE.md`](docs/V2-RUST-ARCHITECTURE.md) | Exploration et plan de migration incrémental vers un backend Rust |
+| [`docs/devsecops.md`](docs/devsecops.md) | Chaîne CI/CD, SBOM, signature et contrôles DevSecOps |
+| [`docs/exploitation-courriel.md`](docs/exploitation-courriel.md) | Architecture et exploitation du service mail (`email_outbox`) |
+| [`SECURITY.md`](SECURITY.md) | Politique de sécurité et signalement de vulnérabilités |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Règles de contribution et conventions du projet |
 
 ---
 
-## 🔐 Règles non négociables
+## Licence
 
-### Données et tenants
-
-- Toute table métier possède `id uuid`, `tenant_id uuid NOT NULL`,
-  `created_at` et `updated_at`.
-- Toute requête passe par `withTenant(tenantId, fn)`.
-- Le rôle applicatif n'a **jamais** `BYPASSRLS`.
-- Chaque module apporte des tests de lecture **et d'écriture** cross-tenant.
-- `audit_log` est append-only : aucune API d'effacement.
-
-### Sécurité applicative
-
-- Zod à chaque frontière : API, server actions, imports, webhooks et variables
-  d'environnement.
-- RBAC côté serveur ; l'interface ne fait que refléter les droits.
-- Erreurs standardisées : `{ code, message, correlationId }`, sans stack trace
-  côté client.
-- Aucun secret, contenu de preuve ou PII dans les logs.
-- CSP stricte, HSTS, CSRF sur les mutations et rate limiting sur l'authentification
-  et les endpoints publics.
-- Fonctions `SECURITY DEFINER` : `search_path` durci et privilèges retirés à
-  `PUBLIC`.
-
-### Produit et contenu
-
-- Les règles métier vivent dans `packages/core`, jamais dans les composants
-  React.
-- Les tokens de couleur et d'espacement viennent de `packages/ui`.
-- Les normes ISO sont citées par identifiants de clauses et reformulations
-  maison uniquement ; aucun texte intégral AFNOR.
-- Les demandes hors phase vont dans [`docs/BACKLOG.md`](docs/BACKLOG.md), pas
-  directement dans le code.
-
----
-
-## 🔁 Flux de travail d'un module
-
-Un module Toron est livré dans cet ordre, sans exception :
-
-```text
-01  Migration SQL
-     ↓
-02  Politiques RLS + rôles DB
-     ↓
-03  Tests d'isolation cross-tenant
-     ↓
-04  Règles métier pures dans packages/core
-     ↓
-05  Tests unitaires des règles
-     ↓
-06  API / server actions validées par Zod
-     ↓
-07  UI avec les tokens de packages/ui
-     ↓
-08  Parcours e2e Playwright
-     ↓
-09  Lint · typecheck · tests · revue OWASP
-```
-
-### Définition de terminé
-
-- [ ] Migration réversible et testée
-- [ ] RLS activée, forcée si nécessaire, et rôle runtime vérifié
-- [ ] Tests d'isolation lecture/écriture verts
-- [ ] Règles métier pures et testées
-- [ ] Erreurs explicites et corrélées
-- [ ] Audit log alimenté pour les actions significatives
-- [ ] Parcours principal couvert en e2e
-- [ ] Données de démo cohérentes
-- [ ] `pnpm lint`, `pnpm typecheck` et `pnpm test` verts
-- [ ] Checklist OWASP du module parcourue
-
----
-
-## 🗺️ Roadmap
-
-| Phase | Objectif | Critère de sortie |
-|---|---|---|
-| **M0** | Fondations, auth, tenants, RLS, audit, design system | Un second tenant ne lit rien du premier ; Docker fonctionne |
-| **MVP** | Socle GRC démontrable, import, actions, preuves, exports scellés | Import Excel → évaluation ReCyF → actions → SoA en 15 min |
-| **V1** | Crédibilité RSSI : EBIOS, incidents, audits, fournisseurs | Parcours opérationnels et notifications fiables |
-| **V2** | Pack QMS, SSO, API, continuité | Processus, NC/CAPA et entreprise couverts |
-| **V3** | Connecteurs, IA souveraine, DORA, ISO 14001 | Expansion sans compromettre la souveraineté |
-
-> On ne démarre jamais une phase avant que la DoD de la précédente soit verte.
-
----
-
-## 📚 Références d'architecture
-
-| Document | Rôle |
-|---|---|
-| [`docs/PLAN.md`](docs/PLAN.md) | Référence produit et technique complète |
-| [`CLAUDE.md`](CLAUDE.md) | Conventions exécutoires pour le développement |
-| [`docs/devsecops.md`](docs/devsecops.md) | Chaîne de livraison et contrôles DevSecOps |
-| [`docs/exploitation-courriel.md`](docs/exploitation-courriel.md) | Exploitation du service mail |
-| [`docs/toron-prompts-claude-design.md`](docs/toron-prompts-claude-design.md) | Spécification des écrans |
-| [`docs/design/`](docs/design/) | Maquettes et identité visuelle — référence, pas code à copier |
-| [`SECURITY.md`](SECURITY.md) | Signalement et politique de sécurité |
-
----
-
-## 🧵 Philosophie
-
-Toron ne collectionne pas les fonctionnalités.
-
-Il transforme une même réalité opérationnelle — un contrôle, une preuve, une
-action — en plusieurs couvertures de conformité **sans dupliquer le travail**.
-
-**Une source. Plusieurs référentiels. Des livrables vérifiables.**
+Distribué sous licence **[Apache-2.0](LICENSE)**.

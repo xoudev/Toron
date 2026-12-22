@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { parsePrivateHosts, type OutboundPolicy } from '@toron/core';
+import { parsePrivateHosts, trimTrailingSlashes, type OutboundPolicy } from '@toron/core';
 import type { IntegrationRuntime } from '@toron/integrations';
 
 import { env } from './env.ts';
@@ -13,5 +13,5 @@ export function outboundPolicy(): OutboundPolicy {
 
 export function integrationRuntime(): IntegrationRuntime {
   const e = env();
-  return { appSecret: e.BETTER_AUTH_SECRET, policy: outboundPolicy(), publicBaseUrl: e.BETTER_AUTH_URL.replace(/\/+$/, '') };
+  return { appSecret: e.BETTER_AUTH_SECRET, policy: outboundPolicy(), publicBaseUrl: trimTrailingSlashes(e.BETTER_AUTH_URL) };
 }

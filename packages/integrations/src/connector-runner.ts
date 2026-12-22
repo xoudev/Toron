@@ -15,6 +15,7 @@ import {
   type ConnectorCheckItem,
   type ConnectorKind,
   type ConnectorReading,
+  trimTrailingSlashes,
 } from '@toron/core';
 
 import type { IntegrationRuntime } from './runtime.ts';
@@ -96,7 +97,7 @@ export async function runComplianceConnector(
       }
 
       case 'dns_mail': {
-        const domain = target.replace(/^https?:\/\//i, '').replace(/[/?#].*$/, '').toLowerCase();
+        const domain = target.replace(/^https?:\/\//i, '').split(/[/?#]/, 1)[0]!.toLowerCase();
         if (!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/.test(domain)) return failure('Nom de domaine invalide.');
         const [mx, txt, dmarc] = await Promise.all([
           orEmpty(dns.resolveMx(domain)),
@@ -108,7 +109,7 @@ export async function runComplianceConnector(
       }
 
       case 'github': {
-        const repo = target.replace(/^https?:\/\/github\.com\//i, '').replace(/(\.git)?\/*$/, '');
+        const repo = trimTrailingSlashes(target.replace(/^https?:\/\/github\.com\//i, '')).replace(/\.git$/, '');
         if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) return failure('Format attendu : organisation/depot.');
         const headers = { Accept: 'application/vnd.github+json', ...(secret ? { Authorization: `Bearer ${secret}` } : {}) };
         const res = await get(`https://api.github.com/repos/${repo}`, headers);
@@ -121,7 +122,7 @@ export async function runComplianceConnector(
       }
 
       case 'gitlab': {
-        const project = target.replace(/\/+$/, '');
+        const project = trimTrailingSlashes(target);
         const headers: Record<string, string> = secret ? { 'PRIVATE-TOKEN': secret } : {};
         const res = await get(project, headers);
         if (!res.ok) return httpFailure('GitLab', res);

@@ -11,6 +11,8 @@ import {
   type CmdbFieldMapping,
   type DiscoveredAsset,
   type OutboundPolicy,
+  trimSlashes,
+  trimTrailingSlashes,
 } from '@toron/core';
 
 import type { IntegrationRuntime } from './runtime.ts';
@@ -78,7 +80,7 @@ export function normalizeDiscoveryDomain(
     .trim()
     .toLowerCase()
     .replace(/^https?:\/\//, '')
-    .replace(/\/.*$/, '')
+    .split('/', 1)[0]!
     .replace(/:\d+$/, '')
     .replace(/^\*\./, '')
     .replace(/\.$/, '');
@@ -298,11 +300,7 @@ async function discoverCtSubdomains(rt: IntegrationRuntime, target: string): Pro
 }
 
 async function discoverGithubRepos(rt: IntegrationRuntime, target: string, secret?: string | null): Promise<AssetDiscoveryOutcome> {
-  const handle = target
-    .trim()
-    .replace(/^https?:\/\/github\.com\//i, '')
-    .replace(/^\/+|\/+$/g, '')
-    .split('/')[0];
+  const handle = trimSlashes(target.trim().replace(/^https?:\/\/github\.com\//i, '')).split('/')[0];
 
   if (!handle || !/^[A-Za-z0-9_.-]+$/.test(handle)) {
     return { ok: false, message: 'Nom d’organisation ou d’utilisateur GitHub invalide (ex. acme-corp).' };
@@ -407,7 +405,7 @@ async function discoverGitlabProjects(
     if (parsed.pathname.includes('/api/v4/')) {
       endpointUrl = checked.url;
     } else {
-      const groupPath = parsed.pathname.replace(/^\/+|\/+$/g, '');
+      const groupPath = trimSlashes(parsed.pathname);
       if (!groupPath) {
         return { ok: false, message: 'Précisez le chemin du groupe GitLab dans l’URL.' };
       }
@@ -420,8 +418,8 @@ async function discoverGitlabProjects(
         : 'https://gitlab.com';
     const checked = validateDiscoveryUrl(baseRaw, rt.policy);
     if (!checked.ok) return { ok: false, message: checked.reason };
-    const base = checked.url.replace(/\/+$/, '');
-    const groupPath = raw.replace(/^\/+|\/+$/g, '');
+    const base = trimTrailingSlashes(checked.url);
+    const groupPath = trimSlashes(raw);
     endpointUrl = `${base}/api/v4/groups/${encodeURIComponent(groupPath)}/projects?per_page=100&include_subgroups=true&archived=false`;
   }
 

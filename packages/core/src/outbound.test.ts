@@ -5,6 +5,8 @@ import {
   classifyAddress,
   parsePrivateHosts,
   STRICT_OUTBOUND_POLICY,
+  trimSlashes,
+  trimTrailingSlashes,
   validateOutboundUrl,
   type OutboundPolicy,
 } from './outbound.ts';
@@ -88,5 +90,19 @@ describe('parsePrivateHosts', () => {
   it('normalise, sépare et écarte les valeurs invalides', () => {
     expect(parsePrivateHosts(' JIRA.Interne.fr. , *.lan\n10.0.0.1 https://x.fr * ')).toEqual(['jira.interne.fr', '*.lan', '10.0.0.1']);
     expect(parsePrivateHosts(undefined)).toEqual([]);
+  });
+});
+
+describe('trimTrailingSlashes et trimSlashes', () => {
+  it('retire les « / » en trop sans toucher au reste', () => {
+    expect(trimTrailingSlashes('https://gitlab.exemple.fr/api//')).toBe('https://gitlab.exemple.fr/api');
+    expect(trimSlashes('//groupe/projet/')).toBe('groupe/projet');
+    expect(trimSlashes('///')).toBe('');
+  });
+
+  it('reste immédiat sur une très longue suite de « / »', () => {
+    const start = performance.now();
+    expect(trimTrailingSlashes(`${'/'.repeat(200_000)}x`)).toHaveLength(200_001);
+    expect(performance.now() - start).toBeLessThan(500);
   });
 });

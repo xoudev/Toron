@@ -4,6 +4,8 @@ import {
   type ActionStatus,
   type OutboundPolicy,
   type TicketProvider,
+  trimSlashes,
+  trimTrailingSlashes,
 } from '@toron/core';
 
 import type { IntegrationRuntime } from './runtime.ts';
@@ -69,7 +71,7 @@ export function validateTicketBaseUrl(
       : provider === 'linear'
         ? 'https://api.linear.app/graphql'
         : '';
-  const trimmed = (raw.trim() || defaultUrl).replace(/\/+$/, '');
+  const trimmed = trimTrailingSlashes(raw.trim() || defaultUrl);
   if (!trimmed) {
     return { ok: false, reason: 'URL de l’instance requise (ex. https://votre-entreprise.atlassian.net).' };
   }
@@ -136,11 +138,7 @@ function buildJiraAdfDescription(description: string, toronUrl?: string): Record
 }
 
 function parseGithubRepo(projectKey: string): { owner: string; repo: string } | null {
-  const clean = projectKey
-    .trim()
-    .replace(/^https?:\/\/github\.com\//i, '')
-    .replace(/\.git$/i, '')
-    .replace(/^\/+|\/+$/g, '');
+  const clean = trimSlashes(projectKey.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, ''));
   const parts = clean.split('/');
   if (parts.length !== 2 || !/^[A-Za-z0-9_.-]+$/.test(parts[0]!) || !/^[A-Za-z0-9_.-]+$/.test(parts[1]!)) {
     return null;

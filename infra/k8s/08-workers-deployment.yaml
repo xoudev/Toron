@@ -13,6 +13,10 @@ spec:
       labels:
         app: toron-worker
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: worker
           image: ghcr.io/xoudev/toron-worker:latest
@@ -31,19 +35,20 @@ spec:
                 secretKeyRef:
                   name: toron-secrets
                   key: BETTER_AUTH_SECRET
-            # DATABASE_URL_AUTH uniquement pour exécuter `admin-cli.ts` via kubectl exec (hors app web).
-            - name: DATABASE_URL_AUTH
-              valueFrom:
-                secretKeyRef:
-                  name: toron-secrets
-                  key: DATABASE_URL_AUTH
           securityContext:
             runAsNonRoot: true
             runAsUser: 10001
             runAsGroup: 10001
+            readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -60,6 +65,10 @@ spec:
       labels:
         app: toron-mail
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: mail
           image: ghcr.io/xoudev/toron-worker:latest
@@ -92,6 +101,13 @@ spec:
             runAsNonRoot: true
             runAsUser: 10001
             runAsGroup: 10001
+            readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

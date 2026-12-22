@@ -25,6 +25,10 @@ spec:
       labels:
         app: toron-web
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: web
           # Remplacez par l'image de votre registre privé (buildée depuis infra/web.Dockerfile)
@@ -55,6 +59,12 @@ spec:
                 secretKeyRef:
                   name: toron-secrets
                   key: MAIL_OUTBOX_KEY
+            - name: METRICS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: toron-secrets
+                  key: METRICS_TOKEN
+                  optional: true
           readinessProbe:
             httpGet:
               path: /connexion

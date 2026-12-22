@@ -547,6 +547,49 @@ detect_active_deployment() {
   return 1
 }
 
+# Les identifiants d'administration passent par l'entrée standard : ils ne
+# figurent ni dans la liste des processus, ni dans la configuration du
+# conteneur, et « sudo docker » (qui efface l'environnement) les reçoit aussi.
+# shellcheck disable=SC2016
+ADMIN_CLI_LAUNCHER='while IFS= read -r ligne; do export "$ligne"; done; exec node packages/db/src/admin-cli.ts "$@"'
+
+admin_cli_env() {
+  local name=""
+  for name in DATABASE_URL_ADMIN DATABASE_URL_AUTH PUBLIC_BASE_URL TORON_BOOTSTRAP_EMAIL; do
+    printf '%s=%s\n' "$name" "${!name:-}"
+  done
+}
+
+podman_admin_cli() {
+  load_env_file
+  admin_cli_env | podman exec -i toron-worker sh -c "$ADMIN_CLI_LAUNCHER" toron-admin "$@"
+}
+
+# Pod éphémère (infra/k8s/11-admin-cli.yaml) : les identifiants d'administration
+# ne restent dans aucun service permanent.
+k8s_admin_cli() {
+  local kcmd="$1"
+  shift
+  local image="" code=0
+  # shellcheck disable=SC2086
+  image="$($kcmd -n toron get deploy toron-worker -o jsonpath='{.spec.template.spec.containers[0].image}')" || return 1
+  # shellcheck disable=SC2086
+  $kcmd -n toron delete pod toron-admin-cli --ignore-not-found >/dev/null 2>&1 || true
+  # shellcheck disable=SC2086
+  sed "s#^\( *\)image: .*#\1image: ${image}#" "${SCRIPT_DIR}/infra/k8s/11-admin-cli.yaml" | $kcmd apply -f - >/dev/null || return 1
+  # shellcheck disable=SC2086
+  if $kcmd -n toron wait --for=condition=Ready pod/toron-admin-cli --timeout=120s >/dev/null; then
+    # shellcheck disable=SC2086
+    $kcmd -n toron exec toron-admin-cli -- node packages/db/src/admin-cli.ts "$@" || code=$?
+  else
+    err "Le pod d'administration n'a pas démarré : vérifiez l'image ${image} et le Secret toron-secrets."
+    code=1
+  fi
+  # shellcheck disable=SC2086
+  $kcmd -n toron delete pod toron-admin-cli --wait=false >/dev/null 2>&1 || true
+  return "$code"
+}
+
 run_compose_admin_cli() {
   local compose_cmd="$1"
   local subcmd="$2"
@@ -554,22 +597,14 @@ run_compose_admin_cli() {
 
   if $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" ps -q worker 2>/dev/null | grep -q .; then
     # shellcheck disable=SC2086
-    $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T \
-      -e DATABASE_URL_ADMIN="${DATABASE_URL_ADMIN:-}" \
-      -e DATABASE_URL_AUTH="${DATABASE_URL_AUTH:-}" \
-      -e PUBLIC_BASE_URL="${PUBLIC_BASE_URL:-}" \
-      -e TORON_BOOTSTRAP_EMAIL="${TORON_BOOTSTRAP_EMAIL:-}" \
-      worker node packages/db/src/admin-cli.ts "$subcmd" "$@"
+    admin_cli_env | $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T \
+      worker sh -c "$ADMIN_CLI_LAUNCHER" toron-admin "$subcmd" "$@"
     return $?
   fi
 
   # shellcheck disable=SC2086
-  $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" run --rm \
-    -e DATABASE_URL_ADMIN="${DATABASE_URL_ADMIN:-}" \
-    -e DATABASE_URL_AUTH="${DATABASE_URL_AUTH:-}" \
-    -e PUBLIC_BASE_URL="${PUBLIC_BASE_URL:-}" \
-    -e TORON_BOOTSTRAP_EMAIL="${TORON_BOOTSTRAP_EMAIL:-}" \
-    worker node packages/db/src/admin-cli.ts "$subcmd" "$@"
+  admin_cli_env | $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" run --rm -T \
+    worker sh -c "$ADMIN_CLI_LAUNCHER" toron-admin "$subcmd" "$@"
 }
 
 run_admin_cli() {
@@ -595,8 +630,7 @@ run_admin_cli() {
       k8s)
         local kcmd=""
         if kcmd="$(kubectl_bin 2>/dev/null)" && $kcmd -n toron get deploy toron-worker >/dev/null 2>&1; then
-          # shellcheck disable=SC2086
-          $kcmd -n toron exec deploy/toron-worker -- node packages/db/src/admin-cli.ts "$subcmd" "${passthrough[@]}"
+          k8s_admin_cli "$kcmd" "$subcmd" "${passthrough[@]}"
           return $?
         fi
         err "Moteur cible 'k8s' mais le déploiement toron-worker est introuvable dans le namespace 'toron'."
@@ -604,7 +638,7 @@ run_admin_cli() {
         ;;
       podman-pod)
         if command -v podman >/dev/null 2>&1 && podman pod exists toron >/dev/null 2>&1; then
-          podman exec toron-worker node packages/db/src/admin-cli.ts "$subcmd" "${passthrough[@]}"
+          podman_admin_cli "$subcmd" "${passthrough[@]}"
           return $?
         fi
         err "Moteur cible 'podman-pod' mais le pod 'toron' n'est pas actif."
@@ -812,9 +846,14 @@ cmd_upgrade() {
         pull_policy="IfNotPresent"
       fi
 
-      if [ ! -f "${K8S_LOCAL_DIR}/init-job.yaml" ]; then
-        write_k8s_local_files "$web_img" "$worker_img" "$pull_policy"
+      # Manifestes régénérés à chaque mise à jour, pour recevoir les correctifs
+      # de sécurité ; les précédents restent consultables.
+      if [ -d "$K8S_LOCAL_DIR" ]; then
+        rm -rf "${K8S_LOCAL_DIR}.precedent"
+        cp -a "$K8S_LOCAL_DIR" "${K8S_LOCAL_DIR}.precedent"
+        info "Manifestes précédents conservés dans ${K8S_LOCAL_DIR}.precedent/ (vos adaptations sont à reporter)."
       fi
+      write_k8s_local_files "$web_img" "$worker_img" "$pull_policy"
 
       info "Application des migrations SQL et référentiels (idempotent)..."
       # shellcheck disable=SC2086
@@ -830,6 +869,11 @@ cmd_upgrade() {
       fi
       # shellcheck disable=SC2086
       $kcmd -n toron logs job/toron-init-db || true
+
+      # shellcheck disable=SC2086
+      $kcmd apply -f "${SCRIPT_DIR}/infra/k8s/10-network-policies.yaml"
+      # shellcheck disable=SC2086
+      $kcmd apply -f "${K8S_LOCAL_DIR}/web.yaml" -f "${K8S_LOCAL_DIR}/worker.yaml"
 
       info "Redémarrage progressif de toron-worker et toron-web (base PostgreSQL non interrompue)..."
       # shellcheck disable=SC2086
@@ -854,15 +898,29 @@ cmd_upgrade() {
       # shellcheck disable=SC2086
       $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "${COMPOSE_PROFILES[@]}" build "${app_services[@]}"
 
+      # La base n'est recréée que si sa configuration a changé (données conservées).
+      info "Vérification du conteneur PostgreSQL..."
+      # shellcheck disable=SC2086
+      $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "${COMPOSE_PROFILES[@]}" up -d --no-deps db
+      for _ in $(seq 1 30); do
+        # shellcheck disable=SC2086
+        if $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T db pg_isready -U "${POSTGRES_USER:-toron_admin}" -d toron >/dev/null 2>&1; then
+          break
+        fi
+        sleep 2
+      done
+
       info "Redémarrage du worker et exécution des migrations SQL..."
       # shellcheck disable=SC2086
       $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "${COMPOSE_PROFILES[@]}" up -d --no-deps worker
       sleep 2
       TORON_CLI_TARGET="$active_target" run_admin_cli init
 
-      info "Redémarrage de l'application web (base PostgreSQL non interrompue)..."
+      info "Redémarrage de l'application web..."
       local web_services=(web)
       if [ "${TORON_SMTP_ENABLED:-false}" = "true" ]; then web_services+=(mail); fi
+      if [ "${TORON_CLAMAV_ENABLED:-true}" = "true" ]; then web_services+=(clamav); fi
+      if [ "${TORON_PROXY_MODE:-}" = "caddy" ]; then web_services+=(caddy); fi
       # shellcheck disable=SC2086
       $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "${COMPOSE_PROFILES[@]}" up -d --no-deps "${web_services[@]}"
 
@@ -892,7 +950,7 @@ cmd_upgrade() {
         fi
         sleep 2
       done
-      podman exec toron-worker node packages/db/src/admin-cli.ts init
+      podman_admin_cli init
       ;;
   esac
 
@@ -973,6 +1031,10 @@ MAIL_OUTBOX_KEY=${outbox_key}
 # webhooks, SSO), séparés par des virgules. Vide : adresses publiques seulement.
 OUTBOUND_PRIVATE_HOSTS=
 
+# Lecture des métriques Prometheus sur /api/metrics (openssl rand -hex 32).
+# Vide : la page répond 404.
+METRICS_TOKEN=
+
 # Relais SMTP d'entreprise (auto-hébergé — optionnel, activé via --profile smtp)
 TORON_SMTP_ENABLED=${smtp_enabled}
 MAIL_TRANSPORT=smtp
@@ -1032,6 +1094,7 @@ stringData:
   DATABASE_URL_MAIL: "postgres://toron_mail_login:${TORON_MAIL_DB_PASSWORD}@${k8s_db}:5432/toron"
   BETTER_AUTH_SECRET: "${BETTER_AUTH_SECRET}"
   MAIL_OUTBOX_KEY: "${MAIL_OUTBOX_KEY}"
+  METRICS_TOKEN: "${METRICS_TOKEN:-}"
   SMTP_USER: "${SMTP_USER}"
   SMTP_PASS: "${SMTP_PASS}"
 EOF
@@ -1047,6 +1110,7 @@ data:
   TORON_ENV: "${TORON_ENV}"
   ALLOW_PUBLIC_SIGNUP: "${ALLOW_PUBLIC_SIGNUP}"
   OUTBOUND_PRIVATE_HOSTS: "${OUTBOUND_PRIVATE_HOSTS:-}"
+  TORON_OLLAMA_URL: "${TORON_OLLAMA_URL:-}"
   NEXT_TELEMETRY_DISABLED: "1"
   PUBLIC_BASE_URL: "${PUBLIC_BASE_URL}"
   BETTER_AUTH_URL: "${PUBLIC_BASE_URL}"
@@ -1084,6 +1148,7 @@ spec:
     metadata:
       labels: { app: toron-db }
     spec:
+      automountServiceAccountToken: false
       securityContext:
         fsGroup: 70
         seccompProfile: { type: RuntimeDefault }
@@ -1107,14 +1172,20 @@ ${apparmor_pod_yaml}
           volumeMounts:
             - { name: pgdata, mountPath: /var/lib/postgresql/data }
             - { name: initdb, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+            - { name: run, mountPath: /var/run/postgresql }
+            - { name: tmp, mountPath: /tmp }
           securityContext:
+            readOnlyRootFilesystem: true
             runAsNonRoot: true
             runAsUser: 70
             runAsGroup: 70
             allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
       volumes:
         - name: initdb
           configMap: { name: toron-postgres-init, defaultMode: 0555 }
+        - { name: run, emptyDir: {} }
+        - { name: tmp, emptyDir: {} }
   volumeClaimTemplates:
     - metadata: { name: pgdata }
       spec:
@@ -1152,6 +1223,7 @@ spec:
       labels:
         app: toron-web
     spec:
+      automountServiceAccountToken: false
       securityContext:
         seccompProfile: { type: RuntimeDefault }
 ${apparmor_pod_yaml}
@@ -1173,6 +1245,8 @@ ${apparmor_pod_yaml}
               valueFrom: { secretKeyRef: { name: toron-secrets, key: BETTER_AUTH_SECRET } }
             - name: MAIL_OUTBOX_KEY
               valueFrom: { secretKeyRef: { name: toron-secrets, key: MAIL_OUTBOX_KEY } }
+            - name: METRICS_TOKEN
+              valueFrom: { secretKeyRef: { name: toron-secrets, key: METRICS_TOKEN, optional: true } }
           readinessProbe:
             httpGet: { path: /connexion, port: 3000 }
             initialDelaySeconds: 10
@@ -1208,6 +1282,7 @@ spec:
       labels:
         app: toron-worker
     spec:
+      automountServiceAccountToken: false
       securityContext:
         seccompProfile: { type: RuntimeDefault }
 ${apparmor_pod_yaml}
@@ -1221,18 +1296,19 @@ ${apparmor_pod_yaml}
           env:
             - name: DATABASE_URL_APP
               valueFrom: { secretKeyRef: { name: toron-secrets, key: DATABASE_URL_APP } }
-            - name: DATABASE_URL_AUTH
-              valueFrom: { secretKeyRef: { name: toron-secrets, key: DATABASE_URL_AUTH } }
-            - name: DATABASE_URL_ADMIN
-              valueFrom: { secretKeyRef: { name: toron-secrets, key: DATABASE_URL_ADMIN } }
             - name: BETTER_AUTH_SECRET
               valueFrom: { secretKeyRef: { name: toron-secrets, key: BETTER_AUTH_SECRET } }
           securityContext:
             runAsNonRoot: true
             runAsUser: 10001
             runAsGroup: 10001
+            readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }
 EOF
 
   if [ "${TORON_SMTP_ENABLED:-false}" = "true" ]; then
@@ -1253,6 +1329,10 @@ spec:
       labels:
         app: toron-mail
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile: { type: RuntimeDefault }
+${apparmor_pod_yaml}
       containers:
         - name: mail
           image: ${worker_image}
@@ -1274,8 +1354,13 @@ spec:
             runAsNonRoot: true
             runAsUser: 10001
             runAsGroup: 10001
+            readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }
 EOF
   fi
 
@@ -1316,8 +1401,11 @@ metadata:
 spec:
   backoffLimit: 3
   template:
+    metadata:
+      labels: { app: toron-init-db }
     spec:
       restartPolicy: OnFailure
+      automountServiceAccountToken: false
       securityContext:
         seccompProfile: { type: RuntimeDefault }
 ${apparmor_pod_yaml}
@@ -1333,8 +1421,13 @@ ${apparmor_pod_yaml}
             runAsNonRoot: true
             runAsUser: 10001
             runAsGroup: 10001
+            readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }
 EOF
 
   ok "Manifests Kubernetes locaux générés (${K8S_SECRET_LOCAL} et ${K8S_LOCAL_DIR}/)."
@@ -1362,6 +1455,10 @@ write_podman_local_pod() {
         - { name: PUBLIC_BASE_URL, value: "${PUBLIC_BASE_URL}" }
       securityContext:
         allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: { drop: ["ALL"] }
+      volumeMounts:
+        - { name: mail-tmp, mountPath: /tmp }
 EOF
 )
   fi
@@ -1376,6 +1473,7 @@ EOF
         - { name: clamav-db, mountPath: /var/lib/clamav }
       securityContext:
         allowPrivilegeEscalation: false
+        capabilities: { drop: ["ALL"], add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"] }
 EOF
 )
     clamav_vol_block='    - { name: clamav-db, persistentVolumeClaim: { claimName: toron-clamav } }'
@@ -1402,8 +1500,12 @@ spec:
       volumeMounts:
         - { name: pgdata, mountPath: /var/lib/postgresql }
         - { name: initdb, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+        - { name: db-run, mountPath: /var/run/postgresql }
+        - { name: db-tmp, mountPath: /tmp }
       securityContext:
+        readOnlyRootFilesystem: true
         allowPrivilegeEscalation: false
+        capabilities: { drop: ["ALL"], add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"] }
 ${clamav_block}
     - name: web
       image: localhost/toron-web:local
@@ -1421,6 +1523,8 @@ ${clamav_block}
         - { name: BETTER_AUTH_URL, value: "${PUBLIC_BASE_URL}" }
         - { name: MAIL_OUTBOX_KEY, value: "${MAIL_OUTBOX_KEY}" }
         - { name: CLAMAV_URL, value: "${CLAMAV_URL:-tcp://127.0.0.1:3310}" }
+        - { name: TORON_OLLAMA_URL, value: "${TORON_OLLAMA_URL:-}" }
+        - { name: METRICS_TOKEN, value: "${METRICS_TOKEN:-}" }
         - { name: OUTBOUND_PRIVATE_HOSTS, value: "${OUTBOUND_PRIVATE_HOSTS:-}" }
       securityContext:
         allowPrivilegeEscalation: false
@@ -1436,19 +1540,24 @@ ${clamav_block}
         - { name: TORON_ENV, value: "${TORON_ENV}" }
         - { name: BETTER_AUTH_SECRET, value: "${BETTER_AUTH_SECRET}" }
         - { name: OUTBOUND_PRIVATE_HOSTS, value: "${OUTBOUND_PRIVATE_HOSTS:-}" }
-        - { name: DATABASE_URL_ADMIN, value: "${DATABASE_URL_ADMIN}" }
         - { name: DATABASE_URL_APP, value: "${DATABASE_URL_APP}" }
-        - { name: DATABASE_URL_AUTH, value: "${DATABASE_URL_AUTH}" }
         - { name: PUBLIC_BASE_URL, value: "${PUBLIC_BASE_URL}" }
-        - { name: TORON_BOOTSTRAP_EMAIL, value: "${TORON_BOOTSTRAP_EMAIL}" }
       securityContext:
         allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: { drop: ["ALL"] }
+      volumeMounts:
+        - { name: worker-tmp, mountPath: /tmp }
 ${mail_block}
   volumes:
     - { name: pgdata, persistentVolumeClaim: { claimName: toron-pgdata } }
 ${clamav_vol_block}
     - { name: initdb, hostPath: { path: "${SCRIPT_DIR}/infra/selfhost/initdb", type: Directory } }
+    - { name: db-run, emptyDir: {} }
+    - { name: db-tmp, emptyDir: {} }
     - { name: web-tmp, emptyDir: {} }
+    - { name: worker-tmp, emptyDir: {} }
+    - { name: mail-tmp, emptyDir: {} }
     - { name: web-cache, emptyDir: {} }
 EOF
   chmod 600 "$PODMAN_POD_LOCAL"
@@ -1471,13 +1580,14 @@ detect_edge_proxy() {
 hint_dns() {
   local domain="$1"
   [[ "$domain" =~ ^[0-9.]+$ ]] && return 0
-  local resolved="" mine=""
+  # Comparaison avec les adresses locales : aucun service tiers n'apprend
+  # l'adresse de ce serveur.
+  local resolved=""
   resolved="$(getent ahostsv4 "$domain" 2>/dev/null | awk 'NR==1{print $1}')"
-  mine="$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null || true)"
   if [ -z "$resolved" ]; then
     warn "Le domaine ${domain} ne résout pas encore en DNS : le certificat HTTPS ne pourra pas être émis."
-  elif [ -n "$mine" ] && [ "$resolved" != "$mine" ]; then
-    warn "${domain} pointe vers ${resolved} mais cette machine est ${mine} : vérifiez votre enregistrement DNS A."
+  elif ! hostname -I 2>/dev/null | tr ' ' '\n' | grep -qxF "$resolved"; then
+    info "${domain} pointe vers ${resolved}, qui n'est pas une adresse de cette machine : normal derrière un routeur ou un pare-feu, sinon vérifiez votre enregistrement DNS A."
   fi
 }
 
@@ -1553,14 +1663,15 @@ kubectl apply -f infra/k8s/.local/configmap.yaml
 kubectl apply -f infra/k8s/03-postgres-init-configmap.yaml
 kubectl apply -f infra/k8s/04-postgres-statefulset.yaml
 kubectl apply -f infra/k8s/06-clamav-deployment.yaml
+kubectl apply -f infra/k8s/10-network-policies.yaml
 kubectl apply -f infra/k8s/.local/web.yaml
 kubectl apply -f infra/k8s/.local/worker.yaml
 
 # 3. Initialiser la base + créer l'admin temporaire
 kubectl -n toron rollout status statefulset/toron-db
-kubectl -n toron rollout status deploy/toron-worker
-kubectl -n toron exec deploy/toron-worker -- node packages/db/src/admin-cli.ts init
-kubectl -n toron exec deploy/toron-worker -- node packages/db/src/admin-cli.ts create-bootstrap --email "${bootstrap_email}"
+kubectl apply -f infra/k8s/.local/init-job.yaml
+kubectl -n toron wait --for=condition=complete job/toron-init-db --timeout=180s
+./install.sh --create-bootstrap --target k8s --email "${bootstrap_email}"
 \`\`\`
 EOF
   elif [ "$target" = "podman-pod" ]; then
@@ -1569,8 +1680,9 @@ EOF
 podman build -f infra/web.Dockerfile    -t localhost/toron-web:local .
 podman build -f infra/worker.Dockerfile -t localhost/toron-worker:local .
 podman kube play infra/podman/toron-pod.local.yaml
-podman exec toron-worker node packages/db/src/admin-cli.ts init
-podman exec toron-worker node packages/db/src/admin-cli.ts create-bootstrap --email "${bootstrap_email}"
+set -a; . infra/.env.selfhost; set +a
+podman exec -e DATABASE_URL_ADMIN toron-worker node packages/db/src/admin-cli.ts init
+./install.sh --create-bootstrap --target podman-pod --email "${bootstrap_email}"
 \`\`\`
 EOF
   else
@@ -1649,10 +1761,10 @@ deploy_podman_pod_auto() {
   done
 
   info "Initialisation du schéma PostgreSQL et des référentiels intégrés..."
-  podman exec toron-worker node packages/db/src/admin-cli.ts init
+  podman_admin_cli init
 
   info "Création du compte administrateur temporaire..."
-  podman exec toron-worker node packages/db/src/admin-cli.ts create-bootstrap --email "$bootstrap_email"
+  podman_admin_cli create-bootstrap --email "$bootstrap_email"
 
   ok "Toron est déployé (Pod Podman) et prêt sur : ${public_url}"
   info "Après avoir invité votre vrai Propriétaire, supprimez l'admin temporaire via le bandeau UI ou : ./install.sh --revoke-bootstrap"
@@ -1712,6 +1824,8 @@ deploy_k8s_auto() {
   $kcmd apply -f "${K8S_LOCAL_DIR}/configmap.yaml"
   # shellcheck disable=SC2086
   $kcmd apply -f "${SCRIPT_DIR}/infra/k8s/03-postgres-init-configmap.yaml"
+  # shellcheck disable=SC2086
+  $kcmd apply -f "${SCRIPT_DIR}/infra/k8s/10-network-policies.yaml"
   # shellcheck disable=SC2086
   $kcmd apply -f "${K8S_LOCAL_DIR}/postgres.yaml"
   if [ "${TORON_CLAMAV_ENABLED:-true}" = "true" ]; then
@@ -1776,8 +1890,7 @@ deploy_k8s_auto() {
   fi
 
   info "Création du compte administrateur temporaire..."
-  # shellcheck disable=SC2086
-  $kcmd -n toron exec deploy/toron-worker -- node packages/db/src/admin-cli.ts create-bootstrap --email "$bootstrap_email"
+  k8s_admin_cli "$kcmd" create-bootstrap --email "$bootstrap_email"
 
   ok "Toron est déployé sur Kubernetes !"
   if [ "${TORON_PROXY_MODE:-}" = "k8s-existing" ]; then
@@ -1840,7 +1953,7 @@ wizard() {
   local proxy_mode="http"
   local toron_env="production"
   local domain="127.0.0.1"
-  local bind_host="0.0.0.0"
+  local bind_host="127.0.0.1"
   local port="3000"
   local public_url=""
 
@@ -1920,7 +2033,14 @@ wizard() {
         toron_env="local"
         ask domain "Hôte ou IP de cette machine (ex. 127.0.0.1 ou IP de la VM)" "127.0.0.1"
         ask_port port "Port HTTP d'écoute" "3000"
-        ask bind_host "Adresse d'écoute (127.0.0.1 en local, 0.0.0.0 pour accéder depuis le réseau)" "0.0.0.0"
+        case "$domain" in
+          127.0.0.1|localhost) ;;
+          *) bind_host="0.0.0.0" ;;
+        esac
+        ask bind_host "Adresse d'écoute (127.0.0.1 en local, 0.0.0.0 pour accéder depuis le réseau)" "$bind_host"
+        if [ "$bind_host" != "127.0.0.1" ]; then
+          warn "HTTP en clair sur le réseau : mots de passe et sessions y circulent lisibles. Réservez ce mode aux essais ; pour un usage réel, choisissez l'option 1 ou 2 (HTTPS)."
+        fi
         public_url="http://${domain}:${port}"
         ;;
       *)

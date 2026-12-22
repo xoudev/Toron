@@ -2,7 +2,10 @@ replicaCount: 2
 
 image:
   repository: ghcr.io/xoudev/toron-web
+  # En production, fixez une version ou, mieux, l'empreinte (sha256:…) : elle
+  # l'emporte sur l'étiquette, qui peut être déplacée.
   tag: "latest"
+  digest: ""
   pullPolicy: IfNotPresent
 
 worker:
@@ -11,6 +14,7 @@ worker:
   image:
     repository: ghcr.io/xoudev/toron-worker
     tag: "latest"
+    digest: ""
     pullPolicy: IfNotPresent
 
 service:
@@ -40,13 +44,24 @@ env:
   # Hôtes de votre réseau interne que Toron peut appeler (connecteurs, tickets,
   # webhooks, SSO), séparés par des virgules. Vide : adresses publiques seulement.
   OUTBOUND_PRIVATE_HOSTS: ""
+  # Serveur d'IA local facultatif, ex. http://ollama.ia.svc:11434.
+  TORON_OLLAMA_URL: ""
+  # Démon clamd, obligatoire en production, ex. tcp://clamav:3310.
+  CLAMAV_URL: "tcp://clamav:3310"
 
-# Provide existing Kubernetes Secret containing:
-# DATABASE_URL_APP, DATABASE_URL_AUTH, BETTER_AUTH_SECRET, optional S3_* / METRICS_TOKEN / SMTP_*
+# Secret Kubernetes existant. Clés requises : DATABASE_URL_APP, DATABASE_URL_AUTH,
+# BETTER_AUTH_SECRET, MAIL_OUTBOX_KEY. Facultatives : METRICS_TOKEN, OIDC_*, S3_*.
+# Chaque service ne lit que ses clés ; les identifiants d'administration de la
+# base n'ont pas leur place dans ce Secret.
 existingSecret: "toron-secrets"
 
+# Collecte Prometheus par annotation. La page exige METRICS_TOKEN (en-tête
+# Authorization: Bearer) et répond 404 s'il n'est pas défini.
 metrics:
-  scrape: true
+  scrape: false
+
+networkPolicy:
+  enabled: true
 
 resources:
   web:
@@ -66,5 +81,6 @@ resources:
 
 podSecurityContext:
   runAsNonRoot: true
-  runAsUser: 1001
-  fsGroup: 1001
+  # Utilisateur « toron » des images (infra/*.Dockerfile).
+  runAsUser: 10001
+  fsGroup: 10001

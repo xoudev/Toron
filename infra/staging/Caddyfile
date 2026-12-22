@@ -11,7 +11,10 @@
 	# (dépôt open source). Identifiants générés par bootstrap.sh.
 	import /etc/caddy/acces.caddy
 
-	reverse_proxy web:3000
+	reverse_proxy web:3000 {
+		# Adresse constatée ici : celle que le client annonce n'est pas crue.
+		header_up X-Real-IP {remote_host}
+	}
 
 	header -Server
 

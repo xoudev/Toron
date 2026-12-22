@@ -18,13 +18,10 @@ spec:
         app.kubernetes.io/name: toron-worker
         app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
-      securityContext:
-        runAsNonRoot: {{ .Values.podSecurityContext.runAsNonRoot }}
-        runAsUser: {{ .Values.podSecurityContext.runAsUser }}
-        fsGroup: {{ .Values.podSecurityContext.fsGroup }}
+      {{- include "toron.podSecurity" . | nindent 6 }}
       containers:
         - name: worker
-          image: "{{ .Values.worker.image.repository }}:{{ .Values.worker.image.tag }}"
+          image: {{ include "toron.image" .Values.worker.image | quote }}
           imagePullPolicy: {{ .Values.worker.image.pullPolicy }}
           env:
             - name: NODE_ENV
@@ -37,14 +34,19 @@ spec:
               value: {{ .Values.env.PUBLIC_BASE_URL | quote }}
             - name: WORKER_POLL_MS
               value: {{ .Values.env.WORKER_POLL_MS | quote }}
-          envFrom:
-            - secretRef:
-                name: {{ .Values.existingSecret }}
+            {{- include "toron.secretEnv" (dict "secret" .Values.existingSecret "required" (list "DATABASE_URL_APP" "BETTER_AUTH_SECRET")) | nindent 12 }}
           securityContext:
+            readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities:
               drop:
                 - ALL
           resources:
             {{- toYaml .Values.resources.worker | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
 {{- end }}

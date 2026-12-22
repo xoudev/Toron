@@ -11,6 +11,8 @@ data:
   BETTER_AUTH_URL: "https://grc.votre-entreprise.fr"
   # Hôtes internes que Toron peut appeler (ex. "jira.interne.fr,idp.interne.fr").
   OUTBOUND_PRIVATE_HOSTS: ""
+  # Serveur d'IA local facultatif (ex. "http://ollama.ia.svc:11434").
+  TORON_OLLAMA_URL: ""
   CLAMAV_URL: "tcp://toron-clamav:3310"
   MAIL_TRANSPORT: "smtp"
   SMTP_HOST: "smtp.votre-entreprise.fr"

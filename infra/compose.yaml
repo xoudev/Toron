@@ -107,7 +107,7 @@ services:
   # Assistant IA local 100 % souverain (Ollama) — activable via :
   #   docker compose -f infra/compose.yaml --profile ai up -d ollama
   ollama:
-    image: ollama/ollama:latest
+    image: docker.io/ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
     profiles: ["ai"]
     ports:
       - "127.0.0.1:11434:11434"

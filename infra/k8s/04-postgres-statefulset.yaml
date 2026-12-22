@@ -27,8 +27,11 @@ spec:
       labels:
         app: toron-db
     spec:
+      automountServiceAccountToken: false
       securityContext:
         fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: postgres
           image: postgres:18.6-alpine3.23@sha256:885cf05d376c7cf27afef02073e6bdac3841252537f16e244fd1c1e6a7c99fb1
@@ -70,6 +73,10 @@ spec:
             initialDelaySeconds: 5
             periodSeconds: 5
           volumeMounts:
+            - name: run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
             - name: pgdata
               mountPath: /var/lib/postgresql/data
             - name: initdb
@@ -79,8 +86,15 @@ spec:
             runAsNonRoot: true
             runAsUser: 70
             runAsGroup: 70
+            readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
       volumes:
+        - name: run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
         - name: initdb
           configMap:
             name: toron-postgres-init

@@ -1,0 +1,8 @@
+{
+  "name": "toron-outil-pnpm",
+  "private": true,
+  "description": "pnpm des images Docker, figé par empreinte (npm ci). Même version que packageManager.",
+  "dependencies": {
+    "pnpm": "11.27.1"
+  }
+}

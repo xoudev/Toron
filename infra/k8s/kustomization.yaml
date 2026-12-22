@@ -11,5 +11,7 @@ resources:
   - 07-web-deployment.yaml
   - 08-workers-deployment.yaml
   - 09-ingress.yaml
+  - 10-network-policies.yaml
 # Créez le Secret `toron-secrets` avant déploiement (voir 02-secret.example.yaml ou ./install.sh),
 # puis lancez 05-migrations-job.yaml pour initialiser les migrations et référentiels.
+# En production, remplacez « latest » par la version ou l'empreinte de vos images.

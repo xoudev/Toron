@@ -253,6 +253,17 @@ export function isMembershipExpired(expiresAt: Date | string | null | undefined,
   return Number.isFinite(d.getTime()) && d.getTime() <= now.getTime();
 }
 
+/**
+ * `word` présent dans `text` sans lettre ni chiffre à sa suite. Raisonne en
+ * Unicode : `\b` ignore les accents et manquait « @José » ou « @Zoé ».
+ */
+function includesWholeWord(text: string, word: string): boolean {
+  for (let at = text.indexOf(word); at !== -1; at = text.indexOf(word, at + 1)) {
+    if (!/^[\p{L}\p{N}_]/u.test(text.slice(at + word.length))) return true;
+  }
+  return false;
+}
+
 /** Extrait les userId mentionnés via `@Prenom` ou `@email` dans un commentaire. */
 export function extractMentionedUserIds(
   body: string,
@@ -266,7 +277,7 @@ export function extractMentionedUserIds(
     const email = m.email?.trim().toLowerCase() ?? '';
     if (
       (full && lower.includes(`@${full}`)) ||
-      (first.length >= 3 && new RegExp(`@${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(body)) ||
+      (first.length >= 3 && includesWholeWord(lower, `@${first}`)) ||
       (email && lower.includes(`@${email}`))
     ) {
       ids.add(m.userId);

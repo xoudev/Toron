@@ -292,7 +292,7 @@ function renderBlockHtml(block: DocBlock, spec: DocumentDesignSpec): string {
   }
 }
 
-function renderLogoHtml(payload: DocumentExportPayload, spec: DocumentDesignSpec): string {
+function renderLogoHtml(payload: DocumentExportPayload): string {
   if (!payload.style.showLogo || !payload.tenantLogo) return '';
   if (!/^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(payload.tenantLogo.trim())) {
     return '';
@@ -312,7 +312,7 @@ function renderMastheadHtml(payload: DocumentExportPayload, spec: DocumentDesign
 
   const { style } = payload;
   const kicker = style.headerNote.trim() || `${payload.tenantName} · ${payload.docTypeLabel}`;
-  const logoHtml = renderLogoHtml(payload, spec);
+  const logoHtml = renderLogoHtml(payload);
   const classPill = renderClassificationPillHtml(spec, style.showClassificationBanner);
   const owner = payload.ownerName?.trim() || '-';
   const review = formatReviewDateFr(payload.reviewDue);

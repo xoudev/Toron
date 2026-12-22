@@ -24,7 +24,7 @@ export async function GET(req: Request) {
     }
   }
 
-  let dbUp = 0;
+  let dbUp: 0 | 1;
   let dbLatencySeconds = 0;
   const started = Date.now();
   try {

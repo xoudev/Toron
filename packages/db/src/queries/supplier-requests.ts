@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 
 import {
   notificationHref, portalExpiresOn, supplierResponseRecipients, supplierResponseTitle,
-  type PortalDraft, type SupplierAnswers, type SupplierRequestStatus,
+  type SupplierAnswers, type SupplierRequestStatus,
 } from '@toron/core';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 

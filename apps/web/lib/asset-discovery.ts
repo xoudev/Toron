@@ -146,7 +146,7 @@ async function fetchJsonSafe(
     cache: 'no-store',
   });
   const text = await res.text();
-  let data: unknown = null;
+  let data: unknown;
   try {
     data = text ? JSON.parse(text) : null;
   } catch {
@@ -618,7 +618,7 @@ async function discoverCloudflareDns(target: string, secret?: string | null): Pr
   };
 
   const trimmed = target.trim();
-  let zoneIds: string[] = [];
+  let zoneIds: string[];
 
   if (trimmed && !trimmed.includes('.') && /^[A-Za-z0-9_-]{12,64}$/.test(trimmed)) {
     zoneIds = [trimmed];

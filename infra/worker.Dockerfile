@@ -7,7 +7,7 @@
 # Multi-stage : pnpm et son cache restent dans l'étage « deps » ; l'image
 # livrée ne contient ni pnpm ni npm.
 
-FROM docker.io/library/node:26.14.0-alpine3.23@sha256:b8c56f4bf34a261b6f580d6b0bc56cee3bd0271208a8457935d47d5778b411cc AS base
+FROM docker.io/library/node:26.15.1-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f AS base
 
 # ── Dépendances et sources ───────────────────────────────────────────────
 FROM base AS deps

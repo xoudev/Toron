@@ -190,7 +190,7 @@ async function fetchJsonSafe(url: string, init: RequestInit): Promise<{ ok: bool
     cache: 'no-store',
   });
   const text = await res.text();
-  let data: unknown = null;
+  let data: unknown;
   try {
     data = text ? JSON.parse(text) : null;
   } catch {

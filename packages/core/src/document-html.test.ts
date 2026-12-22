@@ -69,6 +69,14 @@ describe('hardenDocumentHtml', () => {
       .toBe('<img alt="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;" src="/logo.png">');
   });
 
+  it.each([
+    ['href', `<a href='https://exemple.fr/"onmouseover="alert(1)'>x</a>`, '<a href="https://exemple.fr/&quot;onmouseover=&quot;alert(1)" rel="noopener noreferrer">x</a>'],
+    ['style', `<p style='color: red"onmouseover="alert(1)'>x</p>`, '<p style="color: red&quot;onmouseover=&quot;alert(1)">x</p>'],
+    ['entité', '<img alt="&quot; onerror=&quot;alert(1)">', '<img alt="&quot; onerror=&quot;alert(1)">'],
+  ])('un guillemet ne sort pas de l’attribut : %s', (_, dirty, clean) => {
+    expect(hardenDocumentHtml(dirty)).toBe(clean);
+  });
+
   it('reste rapide sur une entrée hostile', () => {
     expect(elapsed(() => hardenDocumentHtml('<div>'.repeat(60_000) + '</x>'.repeat(60_000)))).toBeLessThan(2_000);
     expect(elapsed(() => hardenDocumentHtml('<script'.repeat(60_000)))).toBeLessThan(2_000);

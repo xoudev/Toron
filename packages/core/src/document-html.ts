@@ -122,7 +122,7 @@ function escapeText(raw: string): string {
 }
 
 function escapeAttribute(value: string): string {
-  return escapeText(value.replace(/&/g, '&amp;').replace(/"/g, '&quot;'));
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function openingTag(tag: string, el: HtmlElement): string {

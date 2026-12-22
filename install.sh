@@ -11,6 +11,7 @@
 # Usage :
 #   ./install.sh                       Assistant interactif (auto ou manuel)
 #   ./install.sh --manual              Mode manuel guidé
+#   ./install.sh --init                Crée ou met à jour le schéma de la base et les référentiels
 #   ./install.sh --upgrade             Met à jour Toron sans redéployer (backup + pull + build + migrations)
 #   ./install.sh --backup              Sauvegarde PostgreSQL compressée dans backups/
 #   ./install.sh --create-bootstrap    Crée le compte admin temporaire (mot de passe unique)
@@ -60,6 +61,7 @@ Usage :
                                             Met à jour Toron sans redéployer (raccourci : ./upgrade.sh)
   ./install.sh --backup  [--target <moteur>] [--output <fichier.sql.gz>]
                                             Sauvegarde PostgreSQL compressée (chmod 600)
+  ./install.sh --init    [--target <moteur>] Crée ou met à jour le schéma de la base et les référentiels
   ./install.sh --create-bootstrap [--target <moteur>] [--email <addr>] [--force]
                                             Crée un compte administrateur temporaire
   ./install.sh --revoke-bootstrap [--target <moteur>] [--force]
@@ -84,6 +86,28 @@ gen_db_pw() {
   gen_hex 16
 }
 
+# Valeur saisie → infra/.env.selfhost. Entre apostrophes, bash et Compose la
+# lisent telle quelle ($, espace, #, ; compris) ; ask et ask_secret refusent
+# l'apostrophe, seul caractère qui fermerait la chaîne.
+env_quote() {
+  printf "'%s'" "${1:-}"
+}
+
+# Valeur → chaîne YAML entre guillemets.
+yaml_quote() {
+  local value="${1:-}"
+  value="${value//\\/\\\\}"
+  value="${value//\"/\\\"}"
+  printf '"%s"' "$value"
+}
+
+has_quote() {
+  case "$1" in
+    *\'*) warn "L'apostrophe (') n'est pas prise en charge ici : choisissez une autre valeur."; return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 # ── Helpers de saisie interactive (sans sous-shell) ────────────────────────
 
 ask() {
@@ -92,17 +116,20 @@ ask() {
   local _default="${3:-}"
   local _reply=""
 
-  if [ -n "$_default" ]; then
-    printf "%b>%b %s %b[défaut : %s]%b : " "${C_VOLT}${C_BOLD}" "${C_RESET}" "$_prompt" "${C_DIM}" "$_default" "${C_RESET}"
-  else
-    printf "%b>%b %s : " "${C_VOLT}${C_BOLD}" "${C_RESET}" "$_prompt"
-  fi
-  if ! IFS= read -r _reply; then
-    _reply=""
-  fi
-  _reply="${_reply%$'\r'}"
-  _reply="${_reply#"${_reply%%[![:space:]]*}"}"
-  _reply="${_reply%"${_reply##*[![:space:]]}"}"
+  while true; do
+    if [ -n "$_default" ]; then
+      printf "%b>%b %s %b[défaut : %s]%b : " "${C_VOLT}${C_BOLD}" "${C_RESET}" "$_prompt" "${C_DIM}" "$_default" "${C_RESET}"
+    else
+      printf "%b>%b %s : " "${C_VOLT}${C_BOLD}" "${C_RESET}" "$_prompt"
+    fi
+    if ! IFS= read -r _reply; then
+      _reply=""
+    fi
+    _reply="${_reply%$'\r'}"
+    _reply="${_reply#"${_reply%%[![:space:]]*}"}"
+    _reply="${_reply%"${_reply##*[![:space:]]}"}"
+    has_quote "$_reply" || break
+  done
 
   if [ -z "$_reply" ]; then
     printf -v "$_var" '%s' "$_default"
@@ -149,13 +176,52 @@ ask_secret() {
   local _var="$1"
   local _prompt="$2"
   local _reply=""
-  printf "%b>%b %s %b(saisie masquée, Entrée si vide)%b : " "${C_VOLT}${C_BOLD}" "${C_RESET}" "$_prompt" "${C_DIM}" "${C_RESET}"
-  if ! IFS= read -rs _reply; then
-    _reply=""
-  fi
-  printf "\n"
-  _reply="${_reply%$'\r'}"
+  while true; do
+    printf "%b>%b %s %b(saisie masquée, Entrée si vide)%b : " "${C_VOLT}${C_BOLD}" "${C_RESET}" "$_prompt" "${C_DIM}" "${C_RESET}"
+    if ! IFS= read -rs _reply; then
+      _reply=""
+    fi
+    printf "\n"
+    _reply="${_reply%$'\r'}"
+    has_quote "$_reply" || break
+  done
   printf -v "$_var" '%s' "$_reply"
+}
+
+# Nom d'hôte ou adresse IP, seul : « https://grc.exemple.fr/ » devient « grc.exemple.fr ».
+ask_host() {
+  local _var="$1"
+  local _prompt="$2"
+  local _default="$3"
+  local _val=""
+
+  while true; do
+    ask _val "$_prompt" "$_default"
+    _val="${_val#http://}"
+    _val="${_val#https://}"
+    _val="${_val%%/*}"
+    if [[ "$_val" =~ ^[A-Za-z0-9.-]+$ ]]; then
+      printf -v "$_var" '%s' "$_val"
+      return 0
+    fi
+    warn "Hôte invalide (« ${_val} »). Entrez un nom de domaine ou une adresse IP, sans port ni chemin."
+  done
+}
+
+ask_email() {
+  local _var="$1"
+  local _prompt="$2"
+  local _default="$3"
+  local _val=""
+
+  while true; do
+    ask _val "$_prompt" "$_default"
+    if [[ "$_val" =~ ^[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)+[A-Za-z]{2,}$ ]]; then
+      printf -v "$_var" '%s' "$_val"
+      return 0
+    fi
+    warn "Adresse invalide (« ${_val} »). Entrez l'adresse seule, sans nom ni chevrons (ex. toron@mon-entreprise.fr)."
+  done
 }
 
 ask_yes_no() {
@@ -489,11 +555,119 @@ load_env_file() {
 
 COMPOSE_PROFILES=()
 
+# Affiche où se trouve la base d'une installation précédente, s'il y en a une.
+# Une base n'accepte que les mots de passe avec lesquels elle a été créée.
+existing_database() {
+  local target="$1"
+  local engine="" volume="" project="" kcmd=""
+  case "$target" in
+    docker|podman)
+      command -v "$target" >/dev/null 2>&1 || return 1
+      if [ -f "$ENV_FILE" ]; then
+        # Avant l'ajout de COMPOSE_PROJECT_NAME, Compose prenait le nom du dossier.
+        project="$(awk -F= '/^COMPOSE_PROJECT_NAME=/ {print $2; exit}' "$ENV_FILE" | tr -d '\r"'"'"' ')"
+        project="${project:-infra}"
+      else
+        project="${COMPOSE_PROJECT_NAME:-toron}"
+      fi
+      engine="$target"
+      [ "$target" = "docker" ] && engine="$(docker_bin)"
+      volume="${project}_pgdata"
+      ;;
+    podman-pod)
+      command -v podman >/dev/null 2>&1 || return 1
+      engine="podman"
+      volume="toron-pgdata"
+      ;;
+    k8s)
+      kcmd="$(kubectl_bin 2>/dev/null)" || return 1
+      $kcmd -n toron get pvc pgdata-toron-db-0 >/dev/null 2>&1 || return 1
+      printf "volume pgdata-toron-db-0 du cluster"
+      return 0
+      ;;
+    *) return 1 ;;
+  esac
+  $engine volume inspect "$volume" >/dev/null 2>&1 || return 1
+  printf "volume %s" "$volume"
+}
+
 build_compose_profiles() {
   COMPOSE_PROFILES=()
   if [ "${TORON_PROXY_MODE:-}" = "caddy" ]; then COMPOSE_PROFILES+=(--profile caddy); fi
   if [ "${TORON_SMTP_ENABLED:-false}" = "true" ]; then COMPOSE_PROFILES+=(--profile smtp); fi
   if [ "${TORON_CLAMAV_ENABLED:-true}" = "true" ]; then COMPOSE_PROFILES+=(--profile clamav); fi
+  if [ "${TORON_AI_ENABLED:-false}" = "true" ]; then COMPOSE_PROFILES+=(--profile ai); fi
+}
+
+# Attend que chaque service activé tourne et réponde à son contrôle de santé.
+# Sinon, montre ses derniers messages et échoue.
+wait_compose_services() {
+  local compose_cmd="$1"
+  local engine="${compose_cmd% compose}"
+  [ "$engine" = "podman-compose" ] && engine="podman"
+  local services=(db web worker)
+  if [ "${TORON_SMTP_ENABLED:-false}" = "true" ]; then services+=(mail); fi
+  if [ "${TORON_CLAMAV_ENABLED:-true}" = "true" ]; then services+=(clamav); fi
+  if [ "${TORON_PROXY_MODE:-}" = "caddy" ]; then services+=(caddy); fi
+  if [ "${TORON_AI_ENABLED:-false}" = "true" ]; then services+=(ollama); fi
+
+  info "Vérification des services : ${services[*]}..."
+  local service="" id="" state="" previous="" ready="" failed=()
+  for service in "${services[@]}"; do
+    ready="" previous="" state="absent"
+    for _ in $(seq 1 45); do
+      # shellcheck disable=SC2086
+      id="$($compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "${COMPOSE_PROFILES[@]}" ps -q "$service" 2>/dev/null | head -n 1)" || id=""
+      if [ -n "$id" ]; then
+        # shellcheck disable=SC2086
+        state="$($engine inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}} {{.RestartCount}}' "$id" 2>/dev/null)" || state="absent"
+      fi
+      case "$state" in
+        "running healthy "*) ready="oui" ;;
+        # Sans contrôle de santé : en marche deux fois de suite, sans redémarrage entre les deux.
+        "running  "*) [ "$state" = "$previous" ] && ready="oui" ;;
+      esac
+      [ -n "$ready" ] && break
+      previous="$state"
+      sleep 2
+    done
+    if [ -n "$ready" ]; then
+      continue
+    elif [ "$service" = "clamav" ] && [[ "$state" == "running starting"* ]]; then
+      warn "L'antivirus charge encore ses signatures : les dépôts de fichiers seront acceptés dans quelques minutes."
+    else
+      failed+=("$service")
+      err "Le service « ${service} » ne démarre pas. Ses derniers messages :"
+      # shellcheck disable=SC2086
+      $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "${COMPOSE_PROFILES[@]}" logs --tail 8 "$service" >&2 || true
+    fi
+  done
+
+  if [ "${#failed[@]}" -gt 0 ]; then
+    err "À corriger : ${failed[*]}. Modifiez ${ENV_FILE}, puis relancez ./upgrade.sh --no-pull."
+    return 1
+  fi
+  ok "Tous les services répondent."
+}
+
+# Télécharge le modèle de l'assistant s'il manque. Un échec ne bloque pas
+# l'installation : l'assistant répond alors sans modèle, par extraits.
+pull_ai_model() {
+  local compose_cmd="$1"
+  local model="${TORON_OLLAMA_MODEL:-qwen2.5:3b}"
+  [ "${TORON_AI_ENABLED:-false}" = "true" ] || return 0
+  info "Téléchargement du modèle de l'assistant IA (${model}, environ 2 Go la première fois)..."
+  for _ in $(seq 1 15); do
+    # shellcheck disable=SC2086
+    if $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T ollama ollama list >/dev/null 2>&1; then
+      break
+    fi
+    sleep 2
+  done
+  # shellcheck disable=SC2086
+  if ! $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T ollama ollama pull "$model"; then
+    warn "Modèle non téléchargé. Vérifiez l'accès à registry.ollama.ai, puis relancez ./upgrade.sh --no-pull."
+  fi
 }
 
 detect_active_deployment() {
@@ -886,6 +1060,10 @@ cmd_upgrade() {
       $kcmd -n toron rollout status deploy/toron-worker --timeout=180s
       # shellcheck disable=SC2086
       $kcmd -n toron rollout status deploy/toron-web --timeout=180s
+      if [ "${TORON_SMTP_ENABLED:-false}" = "true" ]; then
+        # shellcheck disable=SC2086
+        $kcmd -n toron rollout status deploy/toron-mail --timeout=180s
+      fi
       ;;
 
     docker|podman)
@@ -921,19 +1099,11 @@ cmd_upgrade() {
       if [ "${TORON_SMTP_ENABLED:-false}" = "true" ]; then web_services+=(mail); fi
       if [ "${TORON_CLAMAV_ENABLED:-true}" = "true" ]; then web_services+=(clamav); fi
       if [ "${TORON_PROXY_MODE:-}" = "caddy" ]; then web_services+=(caddy); fi
+      if [ "${TORON_AI_ENABLED:-false}" = "true" ]; then web_services+=(ollama); fi
       # shellcheck disable=SC2086
       $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "${COMPOSE_PROFILES[@]}" up -d --no-deps "${web_services[@]}"
-
-      if command -v curl >/dev/null 2>&1; then
-        local check_port="${TORON_PORT:-3000}"
-        info "Vérification HTTP sur http://127.0.0.1:${check_port}/connexion..."
-        for _ in $(seq 1 30); do
-          if curl -fsS -o /dev/null "http://127.0.0.1:${check_port}/connexion" 2>/dev/null; then
-            break
-          fi
-          sleep 2
-        done
-      fi
+      pull_ai_model "$compose_cmd"
+      wait_compose_services "$compose_cmd" || exit 1
       ;;
 
     podman-pod)
@@ -980,6 +1150,14 @@ write_env_file() {
   local clamav_host="${17:-clamav}"
   local target_engine="${18:-docker}"
   local proxy_mode_val="${19:-http}"
+  local ai_enabled="${20:-false}"
+
+  if [ -f "$ENV_FILE" ]; then
+    local previous
+    previous="${ENV_FILE}.avant-$(date -u '+%Y%m%d-%H%M%S')"
+    cp -p "$ENV_FILE" "$previous"
+    info "Ancienne configuration conservée dans ${previous}."
+  fi
 
   local pg_admin_pw app_pw auth_pw mail_pw auth_secret outbox_key
   pg_admin_pw="$(gen_db_pw)"
@@ -989,13 +1167,10 @@ write_env_file() {
   auth_secret="$(gen_hex 32)"
   outbox_key="$(gen_hex 32)"
 
+  # Sans antivirus, CLAMAV_URL reste vide : l'application refuse alors les fichiers.
   local clamav_url=""
-  local av_disabled=""
   if [ "$clamav_enabled" = "true" ]; then
     clamav_url="tcp://${clamav_host}:3310"
-  else
-    # En mode test/VM légère (< 8 Go RAM) : évite que clamd (~1,5 Go) ne fige la machine.
-    clamav_url="tcp://127.0.0.1:3310"
   fi
 
   cat > "$ENV_FILE" <<EOF
@@ -1003,12 +1178,14 @@ write_env_file() {
 # NE JAMAIS COMMITER CE FICHIER (droits 600, ignoré par .gitignore).
 
 TORON_TARGET=${target_engine}
+# Nom du projet Compose, préfixe des volumes : le changer ferait démarrer une base vide.
+COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-toron}
 TORON_PROXY_MODE=${proxy_mode_val}
 TORON_ENV=${toron_env}
-TORON_DOMAIN=${domain}
-TORON_BIND_HOST=${bind_host}
+TORON_DOMAIN=$(env_quote "$domain")
+TORON_BIND_HOST=$(env_quote "$bind_host")
 TORON_PORT=${port}
-PUBLIC_BASE_URL=${public_url}
+PUBLIC_BASE_URL=$(env_quote "$public_url")
 ALLOW_PUBLIC_SIGNUP=${allow_signup}
 
 # Base PostgreSQL 18 (rôles séparés sans BYPASSRLS)
@@ -1038,20 +1215,42 @@ METRICS_TOKEN=
 # Relais SMTP d'entreprise (auto-hébergé — optionnel, activé via --profile smtp)
 TORON_SMTP_ENABLED=${smtp_enabled}
 MAIL_TRANSPORT=smtp
-SMTP_HOST=${smtp_host}
+SMTP_HOST=$(env_quote "$smtp_host")
 SMTP_PORT=${smtp_port}
 SMTP_TLS=${smtp_tls}
-SMTP_USER=${smtp_user}
-SMTP_PASS=${smtp_pass}
-MAIL_FROM=${mail_from}
+SMTP_USER=$(env_quote "$smtp_user")
+SMTP_PASS=$(env_quote "$smtp_pass")
+MAIL_FROM=$(env_quote "$mail_from")
 
-# Antivirus ClamAV (~1,5 Go RAM — activé via --profile clamav)
+# Antivirus ClamAV (~1,5 Go RAM — activé via --profile clamav). Sans lui, tout
+# dépôt de fichier est refusé. ANTIVIRUS_DESACTIVE=1 accepte des fichiers non
+# analysés : réservé aux essais.
 TORON_CLAMAV_ENABLED=${clamav_enabled}
 CLAMAV_URL=${clamav_url}
-ANTIVIRUS_DESACTIVE=${av_disabled}
+ANTIVIRUS_DESACTIVE=
+
+# Assistant IA local (~4 Go RAM — activé via --profile ai avec Docker ou Podman
+# Compose). Pour un serveur Ollama existant, indiquez plutôt son adresse.
+TORON_AI_ENABLED=${ai_enabled}
+TORON_OLLAMA_MODEL=qwen2.5:3b
+# TORON_OLLAMA_URL='http://ollama.interne.fr:11434'
+
+# SSO OpenID Connect pour toute l'instance (Entra ID, Keycloak, Okta, Authentik)
+# OIDC_PROVIDER_NAME='Microsoft Entra ID'
+# OIDC_ISSUER_URL='https://login.microsoftonline.com/<tenant-id>/v2.0'
+# OIDC_CLIENT_ID=''
+# OIDC_CLIENT_SECRET=''
+# OIDC_SCOPES='openid email profile'
+
+# Preuves dans un stockage objet S3 / MinIO plutôt que dans PostgreSQL
+# S3_ENDPOINT='https://s3.interne.fr'
+# S3_BUCKET='toron-preuves'
+# S3_REGION='fr-par'
+# S3_ACCESS_KEY_ID=''
+# S3_SECRET_ACCESS_KEY=''
 
 # Compte administrateur temporaire (à révoquer après création du vrai Propriétaire)
-TORON_BOOTSTRAP_EMAIL=${bootstrap_email}
+TORON_BOOTSTRAP_EMAIL=$(env_quote "$bootstrap_email")
 EOF
   chmod 600 "$ENV_FILE"
   ok "Configuration sécurisée écrite dans ${ENV_FILE} (chmod 600)."
@@ -1094,9 +1293,12 @@ stringData:
   DATABASE_URL_MAIL: "postgres://toron_mail_login:${TORON_MAIL_DB_PASSWORD}@${k8s_db}:5432/toron"
   BETTER_AUTH_SECRET: "${BETTER_AUTH_SECRET}"
   MAIL_OUTBOX_KEY: "${MAIL_OUTBOX_KEY}"
-  METRICS_TOKEN: "${METRICS_TOKEN:-}"
-  SMTP_USER: "${SMTP_USER}"
-  SMTP_PASS: "${SMTP_PASS}"
+  METRICS_TOKEN: $(yaml_quote "${METRICS_TOKEN:-}")
+  OIDC_CLIENT_SECRET: $(yaml_quote "${OIDC_CLIENT_SECRET:-}")
+  S3_ACCESS_KEY_ID: $(yaml_quote "${S3_ACCESS_KEY_ID:-}")
+  S3_SECRET_ACCESS_KEY: $(yaml_quote "${S3_SECRET_ACCESS_KEY:-}")
+  SMTP_USER: $(yaml_quote "${SMTP_USER:-}")
+  SMTP_PASS: $(yaml_quote "${SMTP_PASS:-}")
 EOF
   chmod 600 "$K8S_SECRET_LOCAL"
 
@@ -1109,18 +1311,26 @@ metadata:
 data:
   TORON_ENV: "${TORON_ENV}"
   ALLOW_PUBLIC_SIGNUP: "${ALLOW_PUBLIC_SIGNUP}"
-  OUTBOUND_PRIVATE_HOSTS: "${OUTBOUND_PRIVATE_HOSTS:-}"
-  TORON_OLLAMA_URL: "${TORON_OLLAMA_URL:-}"
+  OUTBOUND_PRIVATE_HOSTS: $(yaml_quote "${OUTBOUND_PRIVATE_HOSTS:-}")
+  TORON_OLLAMA_URL: $(yaml_quote "${TORON_OLLAMA_URL:-}")
+  TORON_OLLAMA_MODEL: $(yaml_quote "${TORON_OLLAMA_MODEL:-qwen2.5:3b}")
+  OIDC_PROVIDER_NAME: $(yaml_quote "${OIDC_PROVIDER_NAME:-}")
+  OIDC_ISSUER_URL: $(yaml_quote "${OIDC_ISSUER_URL:-}")
+  OIDC_CLIENT_ID: $(yaml_quote "${OIDC_CLIENT_ID:-}")
+  OIDC_SCOPES: $(yaml_quote "${OIDC_SCOPES:-}")
+  S3_ENDPOINT: $(yaml_quote "${S3_ENDPOINT:-}")
+  S3_BUCKET: $(yaml_quote "${S3_BUCKET:-}")
+  S3_REGION: $(yaml_quote "${S3_REGION:-}")
   NEXT_TELEMETRY_DISABLED: "1"
-  PUBLIC_BASE_URL: "${PUBLIC_BASE_URL}"
-  BETTER_AUTH_URL: "${PUBLIC_BASE_URL}"
+  PUBLIC_BASE_URL: $(yaml_quote "$PUBLIC_BASE_URL")
+  BETTER_AUTH_URL: $(yaml_quote "$PUBLIC_BASE_URL")
   CLAMAV_URL: "${CLAMAV_URL}"
   MAIL_TRANSPORT: "smtp"
-  SMTP_HOST: "${SMTP_HOST}"
+  SMTP_HOST: $(yaml_quote "${SMTP_HOST:-}")
   SMTP_PORT: "${SMTP_PORT}"
   SMTP_TLS: "${SMTP_TLS}"
-  MAIL_FROM: "${MAIL_FROM}"
-  TORON_BOOTSTRAP_EMAIL: "${TORON_BOOTSTRAP_EMAIL}"
+  MAIL_FROM: $(yaml_quote "${MAIL_FROM:-}")
+  TORON_BOOTSTRAP_EMAIL: $(yaml_quote "${TORON_BOOTSTRAP_EMAIL:-}")
 EOF
 
   cat > "${K8S_LOCAL_DIR}/postgres.yaml" <<EOF
@@ -1247,6 +1457,12 @@ ${apparmor_pod_yaml}
               valueFrom: { secretKeyRef: { name: toron-secrets, key: MAIL_OUTBOX_KEY } }
             - name: METRICS_TOKEN
               valueFrom: { secretKeyRef: { name: toron-secrets, key: METRICS_TOKEN, optional: true } }
+            - name: OIDC_CLIENT_SECRET
+              valueFrom: { secretKeyRef: { name: toron-secrets, key: OIDC_CLIENT_SECRET, optional: true } }
+            - name: S3_ACCESS_KEY_ID
+              valueFrom: { secretKeyRef: { name: toron-secrets, key: S3_ACCESS_KEY_ID, optional: true } }
+            - name: S3_SECRET_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: toron-secrets, key: S3_SECRET_ACCESS_KEY, optional: true } }
           readinessProbe:
             httpGet: { path: /connexion, port: 3000 }
             initialDelaySeconds: 10
@@ -1446,12 +1662,12 @@ write_podman_local_pod() {
         - { name: DATABASE_URL_MAIL, value: "${DATABASE_URL_MAIL}" }
         - { name: MAIL_OUTBOX_KEY, value: "${MAIL_OUTBOX_KEY}" }
         - { name: MAIL_TRANSPORT, value: "smtp" }
-        - { name: SMTP_HOST, value: "${SMTP_HOST}" }
+        - { name: SMTP_HOST, value: $(yaml_quote "${SMTP_HOST:-}") }
         - { name: SMTP_PORT, value: "${SMTP_PORT}" }
         - { name: SMTP_TLS, value: "${SMTP_TLS}" }
-        - { name: SMTP_USER, value: "${SMTP_USER}" }
-        - { name: SMTP_PASS, value: "${SMTP_PASS}" }
-        - { name: MAIL_FROM, value: "${MAIL_FROM}" }
+        - { name: SMTP_USER, value: $(yaml_quote "${SMTP_USER:-}") }
+        - { name: SMTP_PASS, value: $(yaml_quote "${SMTP_PASS:-}") }
+        - { name: MAIL_FROM, value: $(yaml_quote "${MAIL_FROM:-}") }
         - { name: PUBLIC_BASE_URL, value: "${PUBLIC_BASE_URL}" }
       securityContext:
         allowPrivilegeEscalation: false
@@ -1522,9 +1738,20 @@ ${clamav_block}
         - { name: BETTER_AUTH_SECRET, value: "${BETTER_AUTH_SECRET}" }
         - { name: BETTER_AUTH_URL, value: "${PUBLIC_BASE_URL}" }
         - { name: MAIL_OUTBOX_KEY, value: "${MAIL_OUTBOX_KEY}" }
-        - { name: CLAMAV_URL, value: "${CLAMAV_URL:-tcp://127.0.0.1:3310}" }
-        - { name: TORON_OLLAMA_URL, value: "${TORON_OLLAMA_URL:-}" }
-        - { name: METRICS_TOKEN, value: "${METRICS_TOKEN:-}" }
+        - { name: CLAMAV_URL, value: "${CLAMAV_URL:-}" }
+        - { name: TORON_OLLAMA_URL, value: $(yaml_quote "${TORON_OLLAMA_URL:-}") }
+        - { name: TORON_OLLAMA_MODEL, value: $(yaml_quote "${TORON_OLLAMA_MODEL:-qwen2.5:3b}") }
+        - { name: METRICS_TOKEN, value: $(yaml_quote "${METRICS_TOKEN:-}") }
+        - { name: OIDC_PROVIDER_NAME, value: $(yaml_quote "${OIDC_PROVIDER_NAME:-}") }
+        - { name: OIDC_ISSUER_URL, value: $(yaml_quote "${OIDC_ISSUER_URL:-}") }
+        - { name: OIDC_CLIENT_ID, value: $(yaml_quote "${OIDC_CLIENT_ID:-}") }
+        - { name: OIDC_CLIENT_SECRET, value: $(yaml_quote "${OIDC_CLIENT_SECRET:-}") }
+        - { name: OIDC_SCOPES, value: $(yaml_quote "${OIDC_SCOPES:-}") }
+        - { name: S3_ENDPOINT, value: $(yaml_quote "${S3_ENDPOINT:-}") }
+        - { name: S3_BUCKET, value: $(yaml_quote "${S3_BUCKET:-}") }
+        - { name: S3_REGION, value: $(yaml_quote "${S3_REGION:-}") }
+        - { name: S3_ACCESS_KEY_ID, value: $(yaml_quote "${S3_ACCESS_KEY_ID:-}") }
+        - { name: S3_SECRET_ACCESS_KEY, value: $(yaml_quote "${S3_SECRET_ACCESS_KEY:-}") }
         - { name: OUTBOUND_PRIVATE_HOSTS, value: "${OUTBOUND_PRIVATE_HOSTS:-}" }
       securityContext:
         allowPrivilegeEscalation: false
@@ -1618,18 +1845,16 @@ write_proxy_snippet() {
 
 write_manual_runbook() {
   local target="$1"
-  local proxy_mode="$2"
-  local smtp_enabled="$3"
-  local domain="$4"
-  local port="$5"
-  local public_url="$6"
-  local bootstrap_email="$7"
+  local bootstrap_email="$2"
 
+  load_env_file
+  build_compose_profiles
+  local proxy_mode="${TORON_PROXY_MODE:-http}"
+  local smtp_enabled="${TORON_SMTP_ENABLED:-false}"
+  local public_url="$PUBLIC_BASE_URL"
   local engine_cmd="docker compose"
-  local profile_flags=""
   [ "$target" = "podman" ] && engine_cmd="podman compose"
-  [ "$proxy_mode" = "caddy" ] && profile_flags="${profile_flags}--profile caddy "
-  [ "$smtp_enabled" = "true" ] && profile_flags="${profile_flags}--profile smtp "
+  local compose_args="-f infra/compose.selfhost.yaml --env-file infra/.env.selfhost"
 
   cat > "$MANUAL_GUIDE" <<EOF
 # Guide de déploiement manuel Toron (généré par ./install.sh)
@@ -1661,16 +1886,21 @@ kubectl apply -f infra/k8s/00-namespace.yaml
 kubectl apply -f infra/k8s/02-secret.local.yaml
 kubectl apply -f infra/k8s/.local/configmap.yaml
 kubectl apply -f infra/k8s/03-postgres-init-configmap.yaml
-kubectl apply -f infra/k8s/04-postgres-statefulset.yaml
-kubectl apply -f infra/k8s/06-clamav-deployment.yaml
 kubectl apply -f infra/k8s/10-network-policies.yaml
-kubectl apply -f infra/k8s/.local/web.yaml
-kubectl apply -f infra/k8s/.local/worker.yaml
+kubectl apply -f infra/k8s/.local/postgres.yaml
+$([ "${TORON_CLAMAV_ENABLED:-true}" = "true" ] && echo "kubectl apply -f infra/k8s/06-clamav-deployment.yaml" || echo "# Antivirus désactivé : tout dépôt de fichier sera refusé.")
 
-# 3. Initialiser la base + créer l'admin temporaire
+# 3. Initialiser la base
 kubectl -n toron rollout status statefulset/toron-db
 kubectl apply -f infra/k8s/.local/init-job.yaml
 kubectl -n toron wait --for=condition=complete job/toron-init-db --timeout=180s
+
+# 4. Démarrer l'application et créer l'admin temporaire
+kubectl apply -f infra/k8s/.local/web.yaml
+kubectl apply -f infra/k8s/.local/worker.yaml
+$([ -f "${K8S_LOCAL_DIR}/ingress.yaml" ] && echo "kubectl apply -f infra/k8s/.local/ingress.yaml" || echo "# Accès par NodePort 30080 (pas d'Ingress dans cette configuration).")
+kubectl -n toron rollout status deploy/toron-worker
+kubectl -n toron rollout status deploy/toron-web
 ./install.sh --create-bootstrap --target k8s --email "${bootstrap_email}"
 \`\`\`
 EOF
@@ -1680,18 +1910,29 @@ EOF
 podman build -f infra/web.Dockerfile    -t localhost/toron-web:local .
 podman build -f infra/worker.Dockerfile -t localhost/toron-worker:local .
 podman kube play infra/podman/toron-pod.local.yaml
-set -a; . infra/.env.selfhost; set +a
-podman exec -e DATABASE_URL_ADMIN toron-worker node packages/db/src/admin-cli.ts init
+until podman exec toron-db pg_isready -U toron_admin -d toron; do sleep 2; done
+./install.sh --init --target podman-pod
 ./install.sh --create-bootstrap --target podman-pod --email "${bootstrap_email}"
 \`\`\`
 EOF
   else
     cat >> "$MANUAL_GUIDE" <<EOF
 \`\`\`bash
-${engine_cmd} -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost ${profile_flags}up -d --build
-./install.sh --create-bootstrap --email "${bootstrap_email}"
+${engine_cmd} ${compose_args} ${COMPOSE_PROFILES[*]} up -d --build
+./install.sh --init --target ${target}
+./install.sh --create-bootstrap --target ${target} --email "${bootstrap_email}"
 \`\`\`
 EOF
+    if [ "${TORON_AI_ENABLED:-false}" = "true" ]; then
+      cat >> "$MANUAL_GUIDE" <<EOF
+
+Modèle de l'assistant IA local (environ 2 Go) :
+
+\`\`\`bash
+${engine_cmd} ${compose_args} exec ollama ollama pull ${TORON_OLLAMA_MODEL:-qwen2.5:3b}
+\`\`\`
+EOF
+    fi
   fi
 
   ok "Guide manuel personnalisé écrit dans ${MANUAL_GUIDE}."
@@ -1701,10 +1942,8 @@ EOF
 
 deploy_compose_auto() {
   local target="$1"
-  local proxy_mode="$2"
-  local smtp_enabled="$3"
-  local bootstrap_email="$4"
-  local public_url="$5"
+  local bootstrap_email="$2"
+  local public_url="$3"
 
   section "Déploiement automatique (${target})"
   load_env_file
@@ -1714,20 +1953,20 @@ deploy_compose_auto() {
     exit 1
   fi
 
-  local extra_args=()
-  if [ "$proxy_mode" = "caddy" ]; then extra_args+=(--profile caddy); fi
-  if [ "$smtp_enabled" = "true" ]; then extra_args+=(--profile smtp); fi
-  if [ "${TORON_CLAMAV_ENABLED:-true}" = "true" ]; then extra_args+=(--profile clamav); fi
+  build_compose_profiles
 
   info "Construction et démarrage des conteneurs via '${compose_cmd}'..."
   # shellcheck disable=SC2086
-  $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "${extra_args[@]}" up -d --build
+  $compose_cmd -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "${COMPOSE_PROFILES[@]}" up -d --build
 
   info "Initialisation du schéma PostgreSQL et des référentiels intégrés..."
   TORON_CLI_TARGET="$target" run_admin_cli init
 
   info "Création du compte administrateur temporaire..."
   TORON_CLI_TARGET="$target" run_admin_cli create-bootstrap --email "$bootstrap_email"
+
+  pull_ai_model "$compose_cmd"
+  wait_compose_services "$compose_cmd" || exit 1
 
   ok "Toron est déployé et prêt sur : ${public_url}"
   info "Après avoir invité votre vrai Propriétaire, supprimez l'admin temporaire via le bandeau UI ou : ./install.sh --revoke-bootstrap"
@@ -1888,6 +2127,13 @@ deploy_k8s_auto() {
     $kcmd -n toron logs deploy/toron-web --tail=50 || true
     exit 1
   fi
+  # shellcheck disable=SC2086
+  if [ "${TORON_SMTP_ENABLED:-false}" = "true" ] && ! $kcmd -n toron rollout status deploy/toron-mail --timeout=180s; then
+    err "toron-mail n'est pas prêt. Logs :"
+    # shellcheck disable=SC2086
+    $kcmd -n toron logs deploy/toron-mail --tail=50 || true
+    exit 1
+  fi
 
   info "Création du compte administrateur temporaire..."
   k8s_admin_cli "$kcmd" create-bootstrap --email "$bootstrap_email"
@@ -1979,7 +2225,7 @@ wizard() {
       2)
         proxy_mode="k8s-ingress"
         toron_env="production"
-        ask domain "Nom de domaine public de votre instance Toron" "grc.mon-entreprise.fr"
+        ask_host domain "Nom de domaine public de votre instance Toron" "grc.mon-entreprise.fr"
         public_url="https://${domain}"
         hint_dns "$domain"
         if ! { kcmd="$(kubectl_bin 2>/dev/null)" && $kcmd get ingressclass 2>/dev/null | grep -q .; }; then
@@ -1989,7 +2235,7 @@ wizard() {
       3)
         proxy_mode="k8s-existing"
         toron_env="production"
-        ask domain "Nom de domaine configuré sur votre reverse proxy" "grc.mon-entreprise.fr"
+        ask_host domain "Nom de domaine configuré sur votre reverse proxy" "grc.mon-entreprise.fr"
         port="30080"
         public_url="https://${domain}"
         hint_dns "$domain"
@@ -1997,7 +2243,7 @@ wizard() {
       *)
         proxy_mode="k8s-nodeport"
         toron_env="local"
-        ask domain "IP ou hôte de cette machine (ex. 127.0.0.1 ou IP de la VM)" "127.0.0.1"
+        ask_host domain "IP ou hôte de cette machine (ex. 127.0.0.1 ou IP de la VM)" "127.0.0.1"
         port="30080"
         public_url="http://${domain}:30080"
         ;;
@@ -2024,20 +2270,20 @@ wizard() {
         proxy_mode="caddy"
         toron_env="production"
         bind_host="127.0.0.1"
-        ask domain "Nom de domaine pointant vers l'IP publique de ce serveur (DNS A/AAAA)" "grc.mon-entreprise.fr"
+        ask_host domain "Nom de domaine pointant vers l'IP publique de ce serveur (DNS A/AAAA)" "grc.mon-entreprise.fr"
         public_url="https://${domain}"
         hint_dns "$domain"
         ;;
       3)
         proxy_mode="http"
         toron_env="local"
-        ask domain "Hôte ou IP de cette machine (ex. 127.0.0.1 ou IP de la VM)" "127.0.0.1"
+        ask_host domain "Hôte ou IP de cette machine (ex. 127.0.0.1 ou IP de la VM)" "127.0.0.1"
         ask_port port "Port HTTP d'écoute" "3000"
         case "$domain" in
           127.0.0.1|localhost) ;;
           *) bind_host="0.0.0.0" ;;
         esac
-        ask bind_host "Adresse d'écoute (127.0.0.1 en local, 0.0.0.0 pour accéder depuis le réseau)" "$bind_host"
+        ask_host bind_host "Adresse d'écoute (127.0.0.1 en local, 0.0.0.0 pour accéder depuis le réseau)" "$bind_host"
         if [ "$bind_host" != "127.0.0.1" ]; then
           warn "HTTP en clair sur le réseau : mots de passe et sessions y circulent lisibles. Réservez ce mode aux essais ; pour un usage réel, choisissez l'option 1 ou 2 (HTTPS)."
         fi
@@ -2047,7 +2293,7 @@ wizard() {
         proxy_mode="existing"
         toron_env="production"
         bind_host="127.0.0.1"
-        ask domain "Nom de domaine configuré sur votre reverse proxy" "grc.mon-entreprise.fr"
+        ask_host domain "Nom de domaine configuré sur votre reverse proxy" "grc.mon-entreprise.fr"
         ask_port port "Port local d'écoute sur 127.0.0.1" "3000"
         public_url="https://${domain}"
         hint_dns "$domain"
@@ -2062,12 +2308,12 @@ wizard() {
   local smtp_choice="" smtp_enabled="false"
   local smtp_host="" smtp_port="587" smtp_tls="starttls" smtp_user="" smtp_pass="" mail_from=""
   local default_mail_domain="$domain"
-  [[ "$default_mail_domain" =~ ^[0-9.]+$ ]] && default_mail_domain="toron.local"
+  [[ "$default_mail_domain" =~ \.[A-Za-z]{2,}$ ]] || default_mail_domain="toron.local"
 
   ask_choice smtp_choice "Votre choix (1 ou 2)" "1" 1 2
   if [ "$smtp_choice" = "2" ]; then
     smtp_enabled="true"
-    ask smtp_host "Hôte SMTP (ex. smtp.mon-entreprise.fr ou ssl0.ovh.net)" "smtp.${default_mail_domain}"
+    ask_host smtp_host "Hôte SMTP (ex. smtp.mon-entreprise.fr ou ssl0.ovh.net)" "smtp.${default_mail_domain}"
     ask_port smtp_port "Port SMTP (587 STARTTLS, 465 SMTPS, 25 relais interne)" "587"
     while true; do
       ask smtp_tls "Chiffrement SMTP (starttls / smtps / none)" "starttls"
@@ -2076,11 +2322,19 @@ wizard() {
         *) warn "Valeur attendue : starttls, smtps ou none." ;;
       esac
     done
-    ask smtp_user "Utilisateur SMTP (Entrée si relais interne sans authentification)" ""
+    if [ "$smtp_tls" = "none" ] && [ "$toron_env" = "production" ]; then
+      info "Sans chiffrement, Toron n'envoie jamais de mot de passe SMTP : le relais doit accepter les envois sans authentification."
+    else
+      ask smtp_user "Utilisateur SMTP (Entrée si relais interne sans authentification)" ""
+    fi
     if [ -n "$smtp_user" ]; then
       ask_secret smtp_pass "Mot de passe SMTP"
+      if [ -z "$smtp_pass" ]; then
+        warn "Mot de passe vide : le relais sera utilisé sans authentification."
+        smtp_user=""
+      fi
     fi
-    ask mail_from "Adresse d'expédition (MAIL_FROM)" "ne-pas-repondre@${default_mail_domain}"
+    ask_email mail_from "Adresse d'expédition, seule (MAIL_FROM)" "ne-pas-repondre@${default_mail_domain}"
   else
     info "Service SMTP désactivé (activable plus tard en renseignant SMTP_HOST dans infra/.env.selfhost)."
   fi
@@ -2103,16 +2357,27 @@ wizard() {
     warn "RAM détectée : ~${mem_gb} Go. ClamAV (antivirus des uploads) consomme ~1,5 Go de RAM et peut saturer une petite VM."
     if ! ask_yes_no "Activer quand même ClamAV maintenant ? (Non recommandé sous 8 Go RAM en test)" "n"; then
       clamav_enabled="false"
-      info "ClamAV désactivé pour préserver la RAM de cette VM."
     fi
   else
     if ! ask_yes_no "Activer l'antivirus ClamAV pour les fichiers déposés ? (~1,5 Go RAM)" "o"; then
       clamav_enabled="false"
     fi
   fi
+  if [ "$clamav_enabled" = "false" ]; then
+    warn "Sans antivirus, Toron refuse tout dépôt de fichier (preuves, documents). Pour l'activer plus tard : TORON_CLAMAV_ENABLED=true et CLAMAV_URL dans infra/.env.selfhost, puis ./upgrade.sh --no-pull."
+  fi
+
+  local ai_enabled="false"
+  if [ "$target" = "docker" ] || [ "$target" = "podman" ]; then
+    if ask_yes_no "Installer l'assistant IA local Tori ? (~4 Go RAM, 2 Go à télécharger ; vos données restent sur ce serveur)" "n"; then
+      ai_enabled="true"
+    fi
+  else
+    info "Assistant IA : pour l'utiliser avec un serveur Ollama existant, renseignez TORON_OLLAMA_URL dans infra/.env.selfhost."
+  fi
 
   local bootstrap_email=""
-  ask bootstrap_email "Adresse du compte administrateur temporaire (à supprimer après config)" "bootstrap@${default_mail_domain}"
+  ask_email bootstrap_email "Adresse du compte administrateur temporaire (à supprimer après config)" "bootstrap@${default_mail_domain}"
 
   # Récapitulatif clair
   section "Récapitulatif de votre configuration"
@@ -2124,7 +2389,8 @@ wizard() {
   else
     printf "  Relais SMTP        : Désactivé (invitations par lien direct dans l'interface)\n"
   fi
-  printf "  Antivirus ClamAV   : %s\n" "$([ "$clamav_enabled" = "true" ] && echo "Activé" || echo "Désactivé (mode VM légère)")"
+  printf "  Antivirus ClamAV   : %s\n" "$([ "$clamav_enabled" = "true" ] && echo "Activé" || echo "Désactivé (dépôt de fichiers refusé)")"
+  printf "  Assistant IA local : %s\n" "$([ "$ai_enabled" = "true" ] && echo "Activé" || echo "Désactivé")"
   printf "  Inscriptions /reg  : %s\n" "$([ "$allow_signup" = "true" ] && echo "Ouvertes" || echo "Fermées (invitations uniquement)")"
   printf "  Admin temporaire   : %s (mot de passe aléatoire unique)\n\n" "$bootstrap_email"
 
@@ -2137,17 +2403,28 @@ wizard() {
   [ "$target" = "podman-pod" ] && db_host="127.0.0.1" && clamav_host="127.0.0.1"
   [ "$target" = "k8s" ] && db_host="toron-db" && clamav_host="toron-clamav"
 
-  if [ -f "$ENV_FILE" ]; then
+  local database=""
+  database="$(existing_database "$target")" || database=""
+  if [ ! -f "$ENV_FILE" ] && [ -n "$database" ]; then
+    err "Une base Toron existe déjà (${database}), mais sa configuration ${ENV_FILE} est absente."
+    err "Restaurez ce fichier : de nouveaux mots de passe rendraient la base inaccessible. Pour une seconde instance, relancez avec COMPOSE_PROJECT_NAME=autre-nom ./install.sh (Docker ou Podman Compose)."
+    exit 1
+  fi
+
+  if [ -f "$ENV_FILE" ] && [ -n "$database" ]; then
+    warn "Une base Toron existe déjà (${database}) : la configuration ${ENV_FILE} est conservée, vos réponses ne la modifient pas."
+    info "Pour changer un réglage, modifiez ce fichier puis lancez ./upgrade.sh --no-pull."
+  elif [ -f "$ENV_FILE" ]; then
     warn "Un fichier ${ENV_FILE} existe déjà."
     if ask_yes_no "Écraser ${ENV_FILE} et régénérer les secrets ?" "n"; then
       write_env_file "$toron_env" "$domain" "$bind_host" "$port" "$public_url" "$allow_signup" \
-        "$smtp_enabled" "$smtp_host" "$smtp_port" "$smtp_tls" "$smtp_user" "$smtp_pass" "$mail_from" "$bootstrap_email" "$db_host" "$clamav_enabled" "$clamav_host" "$target" "$proxy_mode"
+        "$smtp_enabled" "$smtp_host" "$smtp_port" "$smtp_tls" "$smtp_user" "$smtp_pass" "$mail_from" "$bootstrap_email" "$db_host" "$clamav_enabled" "$clamav_host" "$target" "$proxy_mode" "$ai_enabled"
     else
       info "Conservation du fichier ${ENV_FILE} existant."
     fi
   else
     write_env_file "$toron_env" "$domain" "$bind_host" "$port" "$public_url" "$allow_signup" \
-      "$smtp_enabled" "$smtp_host" "$smtp_port" "$smtp_tls" "$smtp_user" "$smtp_pass" "$mail_from" "$bootstrap_email" "$db_host" "$clamav_enabled" "$clamav_host" "$target" "$proxy_mode"
+      "$smtp_enabled" "$smtp_host" "$smtp_port" "$smtp_tls" "$smtp_user" "$smtp_pass" "$mail_from" "$bootstrap_email" "$db_host" "$clamav_enabled" "$clamav_host" "$target" "$proxy_mode" "$ai_enabled"
   fi
 
   write_proxy_snippet "$proxy_mode" "$domain" "$port"
@@ -2155,7 +2432,7 @@ wizard() {
   if [ "$mode" = "manual" ]; then
     [ "$target" = "k8s" ] && write_k8s_local_files
     [ "$target" = "podman-pod" ] && write_podman_local_pod
-    write_manual_runbook "$target" "$proxy_mode" "$smtp_enabled" "$domain" "$port" "$public_url" "$bootstrap_email"
+    write_manual_runbook "$target" "$bootstrap_email"
     section "Configuration terminée (mode manuel guidé)"
     info "Vos fichiers sont prêts. Suivez le guide généré : ${MANUAL_GUIDE}"
     return 0
@@ -2163,7 +2440,7 @@ wizard() {
 
   # Mode Automatique : exécute TOUT de bout en bout selon la cible choisie !
   case "$target" in
-    docker|podman) deploy_compose_auto "$target" "$proxy_mode" "$smtp_enabled" "$bootstrap_email" "$public_url" ;;
+    docker|podman) deploy_compose_auto "$target" "$bootstrap_email" "$public_url" ;;
     podman-pod)    deploy_podman_pod_auto "$bootstrap_email" "$public_url" ;;
     k8s)           deploy_k8s_auto "$bootstrap_email" "$public_url" ;;
   esac
@@ -2185,6 +2462,10 @@ main() {
     --backup)
       shift
       cmd_backup "$@"
+      ;;
+    --init)
+      shift
+      run_admin_cli init "$@"
       ;;
     --create-bootstrap)
       shift
@@ -2209,4 +2490,7 @@ main() {
   esac
 }
 
-main "$@"
+# Chargé par « source » (tests) : définit les fonctions sans rien lancer.
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+  main "$@"
+fi

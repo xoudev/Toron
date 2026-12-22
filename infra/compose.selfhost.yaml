@@ -54,6 +54,8 @@ services:
     build:
       context: ..
       dockerfile: infra/web.Dockerfile
+      args:
+        SERVER_ACTION_ALLOWED_ORIGINS: ${SERVER_ACTION_ALLOWED_ORIGINS:-}
     restart: unless-stopped
     networks:
       - edge
@@ -77,12 +79,12 @@ services:
       MAIL_OUTBOX_KEY: ${MAIL_OUTBOX_KEY:?Definissez MAIL_OUTBOX_KEY (32+ car.)}
       CLAMAV_URL: ${CLAMAV_URL:-}
       ANTIVIRUS_DESACTIVE: ${ANTIVIRUS_DESACTIVE:-}
-      SERVER_ACTION_ALLOWED_ORIGINS: ${SERVER_ACTION_ALLOWED_ORIGINS:-}
       OUTBOUND_PRIVATE_HOSTS: ${OUTBOUND_PRIVATE_HOSTS:-}
       OIDC_PROVIDER_NAME: ${OIDC_PROVIDER_NAME:-}
       OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_SCOPES: ${OIDC_SCOPES:-}
       S3_ENDPOINT: ${S3_ENDPOINT:-}
       S3_BUCKET: ${S3_BUCKET:-}
       S3_REGION: ${S3_REGION:-}

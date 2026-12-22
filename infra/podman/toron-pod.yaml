@@ -1,7 +1,10 @@
 # Toron — Pod Podman natif (podman kube play)
-# Usage après build des images locales (`toron-web:local`, `toron-worker:local`)
-# et création du secret Podman (`podman secret create toron-env infra/.env.selfhost`) :
-#   podman kube play --configmap infra/podman/toron-config.yaml infra/podman/toron-pod.yaml
+# ./install.sh génère et lance un pod équivalent. À la main, après build des
+# images locales (`toron-web:local`, `toron-worker:local`), copiez
+# infra/k8s/01-configmap.yaml et 02-secret.example.yaml, remplacez-y les valeurs
+# et l'hôte toron-db par 127.0.0.1, puis :
+#   podman kube play mon-secret.yaml
+#   podman kube play --configmap ma-config.yaml infra/podman/toron-pod.yaml
 #
 # Remarque : tous les conteneurs d'un Pod Podman partagent localhost (127.0.0.1).
 # Les URLs de base de données et ClamAV pointent donc vers 127.0.0.1.
@@ -138,6 +141,12 @@ spec:
             secretKeyRef:
               name: toron-secrets
               key: OIDC_CLIENT_SECRET
+              optional: true
+        - name: OIDC_SCOPES
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: OIDC_SCOPES
               optional: true
         - name: S3_ENDPOINT
           valueFrom:

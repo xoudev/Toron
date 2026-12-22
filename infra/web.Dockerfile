@@ -29,7 +29,9 @@ COPY tsconfig.base.json ./
 COPY apps/web apps/web
 COPY packages packages
 COPY workers workers
-RUN pnpm --filter @toron/web build
+# Next fige cette liste dans l'image : elle se règle à la construction.
+ARG SERVER_ACTION_ALLOWED_ORIGINS=""
+RUN SERVER_ACTION_ALLOWED_ORIGINS="$SERVER_ACTION_ALLOWED_ORIGINS" pnpm --filter @toron/web build
 
 # ── Image d'exécution minimale ───────────────────────────────────────
 FROM docker.io/library/node:26.15.1-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f AS run

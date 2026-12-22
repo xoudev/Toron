@@ -41,11 +41,14 @@ env:
   BETTER_AUTH_URL: "https://toron.example.com"
   PUBLIC_BASE_URL: "https://toron.example.com"
   WORKER_POLL_MS: "2000"
+  # Inscription libre sur /inscription ; "false" : invitations seulement.
+  ALLOW_PUBLIC_SIGNUP: "false"
   # Hôtes de votre réseau interne que Toron peut appeler (connecteurs, tickets,
   # webhooks, SSO), séparés par des virgules. Vide : adresses publiques seulement.
   OUTBOUND_PRIVATE_HOSTS: ""
   # Serveur d'IA local facultatif, ex. http://ollama.ia.svc:11434.
   TORON_OLLAMA_URL: ""
+  TORON_OLLAMA_MODEL: "qwen2.5:3b"
   # Démon clamd, obligatoire en production, ex. tcp://clamav:3310.
   CLAMAV_URL: "tcp://clamav:3310"
 

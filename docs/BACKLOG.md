@@ -281,3 +281,17 @@ description courte, phase cible pressentie.
 - **2026-12-22 · Rappels personnels** — Le récapitulatif du lundi se coupe
   pour toute l'organisation ; permettre à chacun de le couper ou de choisir
   son rythme. Phase cible : V2.
+- **2026-12-22 · Accord de la personne avant un rattachement par annuaire** —
+  SSO et SCIM ajoutent à l'organisation un compte Toron qui existe déjà, sans
+  demander l'accord de son titulaire (aucun accès à ses autres organisations
+  n'en découle). Exiger une invitation acceptée tant que la propriété du
+  domaine n'est pas prouvée (entrée ci-dessus). Phase cible : avant
+  ouverture du SaaS.
+- **2026-12-22 · Conversations de l'assistant IA dans l'export complet** —
+  L'export d'une organisation contient les échanges de ses membres avec
+  l'assistant. Décider de la durée de conservation, de l'information donnée
+  aux salariés et de leur place dans l'export. Phase cible : V2.
+- **2026-12-22 · Service d'envoi d'e-mails dans le chart Helm** — Le chart ne
+  déploie que `web` et `worker` ; ajouter `mail` et un exemple complet avec
+  PostgreSQL et ClamAV, rendu et vérifié en CI (`helm template`). Phase
+  cible : V2.

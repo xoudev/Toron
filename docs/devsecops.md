@@ -35,6 +35,12 @@ chaque semaine.
   `trustPolicy: no-downgrade`, overrides de sécurité commentés.
 - Images de base Node et Postgres épinglées par tag et digest ; archive
   Typst vérifiée par SHA-256 dans `infra/worker.Dockerfile`.
+- pnpm des images Docker : version et empreinte figées dans `infra/pnpm/`.
+  À chaque changement de `packageManager`, mettre à jour la version dans
+  `infra/pnpm/package.json` puis lancer
+  `npm install --package-lock-only --ignore-scripts --prefix infra/pnpm`.
+- Fichiers de déploiement (`install.sh`, `infra/`) : droits, secrets et
+  réseaux vérifiés par `workers/src/deploiement.test.ts`.
 - Workflows : `permissions: {}` par défaut, droits accordés job par job,
   `persist-credentials: false` partout, délais d'exécution bornés.
 

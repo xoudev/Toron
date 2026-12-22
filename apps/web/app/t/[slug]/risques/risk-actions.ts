@@ -24,7 +24,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 import {
-  authorizeManager,
+  authorizeModule,
   authorizeRole,
   isActionError,
   logFailure,
@@ -65,7 +65,7 @@ export async function createRiskAction(
   slug: string,
   input: unknown,
 ): Promise<ActionResult<{ riskId: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = CreateSchema.safeParse(input);
   if (!parsed.success) {
@@ -113,7 +113,7 @@ export async function createRiskAction(
 const SaveDetailsSchema = z.object({ riskId: z.uuid(), ...DetailsShape });
 
 export async function saveRiskDetailsAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = SaveDetailsSchema.safeParse(input);
   if (!parsed.success) {
@@ -161,7 +161,7 @@ export async function saveRiskDetailsAction(slug: string, input: unknown): Promi
 const RateSchema = z.object({ riskId: z.uuid(), ...RatingShape });
 
 export async function rateRiskAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = RateSchema.safeParse(input);
   if (!parsed.success) {
@@ -210,7 +210,7 @@ const AcceptSchema = z.object({
 });
 
 export async function acceptRiskAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = AcceptSchema.safeParse(input);
   if (!parsed.success) {
@@ -247,7 +247,7 @@ export async function acceptRiskAction(slug: string, input: unknown): Promise<Ac
 const ToggleSchema = z.object({ riskId: z.uuid(), controlId: z.uuid(), linked: z.boolean() });
 
 export async function toggleRiskControlAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = ToggleSchema.safeParse(input);
   if (!parsed.success) {
@@ -326,7 +326,7 @@ const PlanSchema = z.object({
 
 /** Traduit la décision de traitement d'un risque en action du plan d'action unifié. */
 export async function planRiskActionAction(slug: string, input: unknown): Promise<ActionResult<{ actionId: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = PlanSchema.safeParse(input);
   if (!parsed.success) {
@@ -383,7 +383,7 @@ const SaveRiskScaleSchema = z.object({
 
 /** Enregistre une matrice des risques personnalisée propre à l'organisation. */
 export async function saveRiskScaleAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = SaveRiskScaleSchema.safeParse(input);
   if (!parsed.success) {

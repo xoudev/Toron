@@ -26,7 +26,7 @@ export default async function SatisfactionPage({ params }: { params: Promise<{ s
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
   const overview = await getOrganisationOverview(ctx.tenantId);
-  if (!overview.enabled('satisfaction')) return <ModuleDisabled slug={slug} module="satisfaction" role={ctx.role} />;
+  if (!overview.enabled('satisfaction')) return <ModuleDisabled slug={slug} module="satisfaction" access={ctx.access} />;
 
   const today = todayParis();
   const since = addMonthsIso(today, -SATISFACTION_WINDOW_MONTHS);
@@ -98,7 +98,7 @@ export default async function SatisfactionPage({ params }: { params: Promise<{ s
           slug={slug}
           today={today}
           userId={ctx.userId}
-          canManage={canManageSatisfaction(ctx.role)}
+          canManage={canManageSatisfaction(ctx.access)}
           surveys={data.surveys}
           complaints={data.complaints}
           months={months}

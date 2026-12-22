@@ -28,7 +28,7 @@ export async function saveTrustCenterAction(
   },
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.access)) {
     return { ok: false, message: 'Droits insuffisants pour modifier le centre de confiance.' };
   }
   const headline = payload.headline.trim();
@@ -68,7 +68,7 @@ export async function reviewTrustRequestAction(
   validDays = 30,
 ): Promise<{ ok: true; accessUrl?: string } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.access)) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
 

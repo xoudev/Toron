@@ -19,7 +19,7 @@ import { createExternalTicket, fetchExternalTicketStatus } from '@toron/integrat
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
-import { authorizeManager, isActionError } from '@/lib/action-guard';
+import { authorizeModule, isActionError } from '@/lib/action-guard';
 import { appDb } from '@/lib/db';
 import { refCode } from '@/lib/format';
 import { integrationRuntime } from '@/lib/integrations';
@@ -32,7 +32,7 @@ export async function pushActionToTicketAction(
   | { ok: true; provider: TicketProvider; key: string; url: string; status: string; message: string }
   | { ok: false; message: string }
 > {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'plan_action');
   if (isActionError(auth)) return { ok: false, message: auth.message };
 
   if (!z.string().uuid().safeParse(actionId).success) {
@@ -139,7 +139,7 @@ export async function syncActionTicketStatusAction(
   | { ok: true; key: string; externalStatus: string; actionStatus: ActionStatus; statusChanged: boolean; message: string }
   | { ok: false; message: string }
 > {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'plan_action');
   if (isActionError(auth)) return { ok: false, message: auth.message };
 
   if (!z.string().uuid().safeParse(actionId).success) {

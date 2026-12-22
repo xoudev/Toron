@@ -1,4 +1,4 @@
-import { canManageControls } from '@toron/core';
+import { canEditModule } from '@toron/core';
 import {
   listAllSupplierRequests,
   listKnowledgeQa,
@@ -81,7 +81,7 @@ export default async function QuestionnairesPage({ params }: { params: Promise<{
         <QuestionnairesBoard
           slug={slug}
           today={todayParis()}
-          canEdit={canManageControls(ctx.role)}
+          canEdit={canEditModule(ctx.access, 'fournisseurs')}
           suppliers={suppliers.map((s) => ({ id: s.id, name: s.name, tier: s.tier }))}
           vendorRequests={vendorRequests}
           customTemplates={customTemplates}

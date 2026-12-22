@@ -1,4 +1,4 @@
-import { canManageControls, recommendedFrameworks, SCOPE_KIND_SHORT } from '@toron/core';
+import { canEditModule, recommendedFrameworks, SCOPE_KIND_SHORT } from '@toron/core';
 import { listControls, listFrameworks, listScopes, withTenant, type FrameworkSummary } from '@toron/db';
 import { BrandMark, ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
@@ -58,7 +58,7 @@ export default async function ReferentielsPage({
   const { slug } = await params;
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
-  const canManage = canManageControls(ctx.role);
+  const canManage = canEditModule(ctx.access, 'referentiels');
 
   const { frameworks, controls, scopes } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
     frameworks: await listFrameworks(tx),

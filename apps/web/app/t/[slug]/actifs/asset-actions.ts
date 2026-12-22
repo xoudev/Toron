@@ -14,7 +14,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 import {
-  authorizeManager,
+  authorizeModule,
   isActionError,
   logFailure,
   type ActionResult,
@@ -38,7 +38,7 @@ const CreateSchema = z.object({
 });
 
 export async function createAssetAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'actifs');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = CreateSchema.safeParse(input);
   if (!parsed.success) {
@@ -83,7 +83,7 @@ export async function importAssetsCsvAction(
   slug: string,
   input: unknown,
 ): Promise<ActionResult<{ imported: number; errors: string[] }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'actifs');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = ImportSchema.safeParse(input);
   if (!parsed.success) {
@@ -117,7 +117,7 @@ export async function importAssetsCsvAction(
 const ToggleSchema = z.object({ assetId: z.uuid(), riskId: z.uuid(), linked: z.boolean() });
 
 export async function toggleAssetRiskAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'actifs');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = ToggleSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };
@@ -151,7 +151,7 @@ export async function getAssetRisksAction(
   slug: string,
   assetId: string,
 ): Promise<ActionResult<{ riskIds: string[] }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'actifs');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.uuid().safeParse(assetId);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };

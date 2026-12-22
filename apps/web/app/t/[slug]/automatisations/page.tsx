@@ -1,4 +1,4 @@
-import { canManageControls } from '@toron/core';
+import { canEditModule } from '@toron/core';
 import {
   listAutomationRules,
   listAutomationRuns,
@@ -45,7 +45,7 @@ export default async function AutomatisationsPage({ params }: { params: Promise<
       <main className="app-page">
         <AutomationBoard
           slug={slug}
-          canManage={canManageControls(ctx.role)}
+          canManage={canEditModule(ctx.access, 'automatisations')}
           rules={rules}
           runs={runs}
           members={members}

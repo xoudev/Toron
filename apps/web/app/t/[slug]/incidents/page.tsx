@@ -1,4 +1,4 @@
-import { canManageControls } from '@toron/core';
+import { canEditModule } from '@toron/core';
 import { listIncidents, withTenant } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
@@ -20,8 +20,8 @@ export default async function IncidentsPage({ params }: { params: Promise<{ slug
   const { slug } = await params;
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
-  if (!(await getOrganisationOverview(ctx.tenantId)).enabled('incidents')) return <ModuleDisabled slug={slug} module="incidents" role={ctx.role} />;
-  const canManage = canManageControls(ctx.role);
+  if (!(await getOrganisationOverview(ctx.tenantId)).enabled('incidents')) return <ModuleDisabled slug={slug} module="incidents" access={ctx.access} />;
+  const canManage = canEditModule(ctx.access, 'incidents');
 
   const incidents = await withTenant(appDb().db, ctx.tenantId, (tx) => listIncidents(tx));
   const open = incidents.filter((i) => i.status !== 'clos').length;

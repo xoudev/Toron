@@ -137,7 +137,7 @@ describe('export complet des données', () => {
     expect(names).toContain('membres');
     const membres = fromB.tables['membres']! as { email: string; role: string }[];
     expect(membres.map((m) => m.email)).toEqual(['setup@example.test']);
-    expect(Object.keys(membres[0]!).sort()).toEqual(['email', 'id', 'membre_depuis', 'name', 'role']);
+    expect(Object.keys(membres[0]!).sort()).toEqual(['email', 'id', 'membre_depuis', 'name', 'role', 'role_personnalise']);
   });
 });
 

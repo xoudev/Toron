@@ -1,9 +1,9 @@
 import { BrandMark } from '@toron/ui';
 import type { Metadata } from 'next';
-import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
-import { auth } from '@/lib/auth';
+import { getSession } from '@/lib/session';
+import { AccountSessionRequired } from '@/components/account-session-required';
 import { safeInternalPath } from '@/lib/safe-path';
 
 import { Activation2fa } from './activation-2fa';
@@ -20,8 +20,9 @@ export default async function Activation2faPage({ searchParams }: { searchParams
   const raw = (await searchParams)['suite'];
   const retour = safeInternalPath(typeof raw === 'string' ? raw : null);
   const ici = retour === '/organisations' ? '/securite/2fa' : `/securite/2fa?suite=${encodeURIComponent(retour)}`;
-  const session = await auth().api.getSession({ headers: await headers() });
+  const session = await getSession();
   if (!session) redirect(`/connexion?suite=${encodeURIComponent(ici)}`);
+  if (session.session.ssoTenantId) return <AccountSessionRequired title="Double authentification" suite={ici} />;
   // Déjà activée (rechargement de l'étape finale, retour arrière) : relancer
   // l'activation serait refusé, on le dit plutôt que de redemander le mot de passe.
   if (session.user.twoFactorEnabled) {

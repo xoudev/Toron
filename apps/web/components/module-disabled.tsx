@@ -1,8 +1,8 @@
-import { MODULE_META, canConfigureOrganisation, type MembershipRole, type OptionalModule } from '@toron/core';
+import { MODULE_META, canConfigureOrganisation, type Access, type OptionalModule } from '@toron/core';
 import { ThemeToggle, Topbar } from '@toron/ui';
 
 /** Écran affiché à la place d'un module masqué pour l'organisation. */
-export function ModuleDisabled({ slug, module, role }: { slug: string; module: OptionalModule; role: MembershipRole }) {
+export function ModuleDisabled({ slug, module, access }: { slug: string; module: OptionalModule; access: Access }) {
   const meta = MODULE_META[module];
   return (
     <>
@@ -12,7 +12,7 @@ export function ModuleDisabled({ slug, module, role }: { slug: string; module: O
           <h2>{meta.label} n’est pas activé pour cette organisation</h2>
           <p>{meta.description}</p>
           <p>Les données éventuellement saisies sont conservées et réapparaissent dès la réactivation.</p>
-          {canConfigureOrganisation(role) ? (
+          {canConfigureOrganisation(access) ? (
             <a className="btn btn-primary btn-sm" href={`/t/${slug}/parametres?section=modules`}>Gérer les modules</a>
           ) : (
             <p className="ds-muted">Demandez à la direction, au RSSI ou au responsable qualité de l’activer.</p>

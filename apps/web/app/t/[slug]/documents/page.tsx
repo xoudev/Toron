@@ -1,4 +1,4 @@
-import { canManageControls, canReadDocument } from '@toron/core';
+import { canApproveVersion, canEditModule, canReadDocument } from '@toron/core';
 import { getOrganisationProfile, listDocuments, listProcesses, listScopes, listTenantMembers, withTenant } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
@@ -20,7 +20,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ slug
   const { slug } = await params;
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
-  const canManage = canManageControls(ctx.role);
+  const canManage = canEditModule(ctx.access, 'documents');
 
   const { allDocuments, scopes, members, processes, requirements, profile } = await withTenant(appDb().db, ctx.tenantId, async (tx) => {
     const prof = await getOrganisationProfile(tx);
@@ -35,7 +35,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ slug
   });
 
   // Contrôle d'accès réel par classification (Confidentiel / Restreint)
-  const documents = allDocuments.filter((d) => canReadDocument(ctx.role, ctx.userId, d));
+  const documents = allDocuments.filter((d) => canReadDocument(ctx.access, ctx.userId, d));
   const restrictedCount = allDocuments.filter((d) => !d.archivedAt).length - documents.filter((d) => !d.archivedAt).length;
   const late = documents.filter((d) => !d.archivedAt && d.reviewOverdue).length;
 
@@ -95,6 +95,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ slug
         <DocumentsBoard
           slug={slug}
           canManage={canManage}
+          canApprove={canApproveVersion(ctx.access)}
           currentUserId={ctx.userId}
           documents={documents}
           scopes={scopes}

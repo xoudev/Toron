@@ -29,7 +29,7 @@ import { z } from 'zod';
 
 import { appDb } from '@/lib/db';
 import { sealExportNow } from '@/lib/seal-export-now';
-import { authorizeManager, isActionError, logFailure, type ActionResult } from '@/lib/action-guard';
+import { authorizeModule, isActionError, logFailure, type ActionResult } from '@/lib/action-guard';
 
 function revalidateDetail(slug: string, frameworkId: string) {
   revalidatePath(`/t/${slug}/referentiels/${frameworkId}`, 'page');
@@ -46,7 +46,7 @@ export async function createActionFromGapAction(
   slug: string,
   input: { assessmentId: string; requirementId: string; requirementRef: string; requirementTitle: string },
 ): Promise<ActionResult<{ actionId: string; existing: boolean }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'referentiels');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z
     .object({
@@ -105,7 +105,7 @@ export async function createAssessmentAction(
   slug: string,
   input: { frameworkId: string; scopeId: string; campaignLabel: string; nis2Entity?: string },
 ): Promise<ActionResult<{ assessmentId: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'referentiels');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z
     .object({
@@ -182,7 +182,7 @@ export async function setItemStatusAction(
     soaJustification?: string | null;
   },
 ): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'referentiels');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z
     .object({
@@ -272,7 +272,7 @@ export async function requestSoaExportAction(
   slug: string,
   input: { frameworkId: string; assessmentId: string },
 ): Promise<ActionResult<{ exportId: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'referentiels');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ frameworkId: z.uuid(), assessmentId: z.uuid() }).safeParse(input);
   if (!parsed.success) {
@@ -318,7 +318,7 @@ export async function getInheritedSuggestionsAction(
   slug: string,
   input: { requirementId: string; sourceRef: string; sourceStatus: string },
 ): Promise<ActionResult<StatusSuggestion[]>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'referentiels');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z
     .object({
@@ -351,7 +351,7 @@ export async function closeAssessmentAction(
   slug: string,
   input: { frameworkId: string; assessmentId: string },
 ): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'referentiels');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ frameworkId: z.uuid(), assessmentId: z.uuid() }).safeParse(input);
   if (!parsed.success) {

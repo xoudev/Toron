@@ -81,7 +81,7 @@ export default async function TrustAdminPage({ params }: { params: Promise<{ slu
         <TrustAdminClient
           slug={slug}
           publicUrl={publicUrl}
-          canConfigure={canConfigureOrganisation(ctx.role)}
+          canConfigure={canConfigureOrganisation(ctx.access)}
           initialConfig={config}
           requests={requests}
         />

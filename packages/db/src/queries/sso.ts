@@ -1,5 +1,5 @@
 import type { MembershipRole, SsoProviderPreset } from '@toron/core';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 import type { Db } from '../client.ts';
 import * as schema from '../schema/index.ts';
@@ -213,4 +213,10 @@ export async function jitProvisionSsoMembership(
   role: MembershipRole,
 ): Promise<void> {
   await db.execute(sql`SELECT jit_provision_sso_membership(${tenantId}::uuid, ${userId}::uuid, ${role}::membership_role)`);
+}
+
+/** Ferme les sessions ouvertes par le SSO d'une organisation (rôle d'identité). */
+export async function revokeSsoSessions(db: Db, tenantId: string): Promise<number> {
+  const rows = await db.delete(schema.sessions).where(eq(schema.sessions.ssoTenantId, tenantId)).returning({ id: schema.sessions.id });
+  return rows.length;
 }

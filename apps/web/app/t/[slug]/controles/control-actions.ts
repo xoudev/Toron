@@ -28,7 +28,7 @@ import { CONTROL_TEMPLATE_DOMAINS, controlTemplates } from '@toron/frameworks';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
-import { authorizeManager, authorizeRole, isActionError, logFailure, type ActionResult } from '@/lib/action-guard';
+import { authorizeModule, authorizeRole, isActionError, logFailure, type ActionResult } from '@/lib/action-guard';
 import { appDb } from '@/lib/db';
 import { todayParis } from '@/lib/format';
 
@@ -67,7 +67,7 @@ const UpdateSchema = z.object({
 
 /** Met à jour la fiche d'un contrôle : intitulé, description, responsable, fréquence de revue, statut. */
 export async function updateControlAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'referentiels');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = UpdateSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Fiche invalide : un intitulé de 2 caractères au moins est requis.') };
@@ -170,7 +170,7 @@ const DOMAIN_KEYS = CONTROL_TEMPLATE_DOMAINS.map((d) => d.key) as [string, ...st
  * pas dupliqué.
  */
 export async function adoptControlTemplatesAction(slug: string, input: unknown): Promise<ActionResult<{ created: number; mappings: number }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'referentiels');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ domains: z.array(z.enum(DOMAIN_KEYS)).min(1).max(DOMAIN_KEYS.length) }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Choisissez au moins un domaine à reprendre.') };

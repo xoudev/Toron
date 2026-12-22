@@ -1,4 +1,4 @@
-import { attestationFreshness, canManageControls, supplierAssessmentState, supplierNeedsAttention } from '@toron/core';
+import { attestationFreshness, canEditModule, supplierAssessmentState, supplierNeedsAttention } from '@toron/core';
 import { listQuestionnaireTemplates, listSuppliers, listTenantMembers, withTenant } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
@@ -21,8 +21,8 @@ export default async function FournisseursPage({ params }: { params: Promise<{ s
   const { slug } = await params;
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
-  if (!(await getOrganisationOverview(ctx.tenantId)).enabled('fournisseurs')) return <ModuleDisabled slug={slug} module="fournisseurs" role={ctx.role} />;
-  const canManage = canManageControls(ctx.role);
+  if (!(await getOrganisationOverview(ctx.tenantId)).enabled('fournisseurs')) return <ModuleDisabled slug={slug} module="fournisseurs" access={ctx.access} />;
+  const canManage = canEditModule(ctx.access, 'fournisseurs');
 
   const { suppliers, members, customTemplates } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
     suppliers: await listSuppliers(tx),

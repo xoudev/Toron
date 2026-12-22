@@ -1,6 +1,6 @@
 'use server';
 
-import { appError, validateRows, type ColumnMapping, type ImportTarget } from '@toron/core';
+import { IMPORT_TARGET_MODULE, appError, validateRows, type ColumnMapping, type ImportTarget } from '@toron/core';
 import {
   bulkCreateAssets,
   createAction,
@@ -14,7 +14,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 import {
-  authorizeManager,
+  authorizeModule,
   isActionError,
   logFailure,
   type ActionResult,
@@ -49,12 +49,12 @@ export async function applyImportAction(
   slug: string,
   input: unknown,
 ): Promise<ActionResult<{ imported: number; rejected: { line: number; cause: string; suggestion: string }[] }>> {
-  const auth = await authorizeManager(slug);
-  if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = ApplySchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: appError('SAISIE_INVALIDE', 'Import invalide : rechargez la page et réessayez.') };
   }
+  const auth = await authorizeModule(slug, IMPORT_TARGET_MODULE[parsed.data.target]);
+  if (isActionError(auth)) return { ok: false, error: auth };
   const target = parsed.data.target as ImportTarget;
   const mapping = parsed.data.mapping as ColumnMapping[];
 

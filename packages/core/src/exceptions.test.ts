@@ -83,44 +83,44 @@ describe('droits sur une dérogation', () => {
   const pending: ExceptionParties = { status: 'demandee', requestedBy: CAMILLE, ownerUserId: CAMILLE };
 
   it('un décideur statue, jamais sur sa propre demande ni sur celle dont il répond', () => {
-    expect(exceptionDecisionVerdict({ role: 'rssi', actorUserId: CLAIRE }, pending)).toEqual({ ok: true });
-    expect(exceptionDecisionVerdict({ role: 'direction', actorUserId: ANTOINE }, pending)).toEqual({ ok: true });
-    const own = exceptionDecisionVerdict({ role: 'resp_qualite', actorUserId: CAMILLE }, pending);
+    expect(exceptionDecisionVerdict({ access: 'rssi', actorUserId: CLAIRE }, pending)).toEqual({ ok: true });
+    expect(exceptionDecisionVerdict({ access: 'direction', actorUserId: ANTOINE }, pending)).toEqual({ ok: true });
+    const own = exceptionDecisionVerdict({ access: 'resp_qualite', actorUserId: CAMILLE }, pending);
     expect(own.ok === false && own.reason).toMatch(/séparation des tâches/);
-    const owner = exceptionDecisionVerdict({ role: 'rssi', actorUserId: CLAIRE }, { ...pending, ownerUserId: CLAIRE });
+    const owner = exceptionDecisionVerdict({ access: 'rssi', actorUserId: CLAIRE }, { ...pending, ownerUserId: CLAIRE });
     expect(owner.ok === false && owner.reason).toMatch(/responsable de cette dérogation/);
   });
 
   it('un contributeur, un pilote ou un auditeur ne statue pas ; une décision ne se rejoue pas', () => {
     for (const role of ['contributeur', 'pilote', 'auditeur', 'lecteur'] as const) {
-      expect(exceptionDecisionVerdict({ role, actorUserId: CLAIRE }, pending).ok).toBe(false);
+      expect(exceptionDecisionVerdict({ access: role, actorUserId: CLAIRE }, pending).ok).toBe(false);
     }
-    const done = exceptionDecisionVerdict({ role: 'rssi', actorUserId: CLAIRE }, { ...pending, status: 'approuvee' });
+    const done = exceptionDecisionVerdict({ access: 'rssi', actorUserId: CLAIRE }, { ...pending, status: 'approuvee' });
     expect(done.ok === false && done.reason).toMatch(/déjà été tranchée/);
   });
 
   it('la demande se modifie tant qu’elle n’est pas tranchée, par ses parties ou un décideur', () => {
-    expect(exceptionEditVerdict({ role: 'contributeur', actorUserId: CAMILLE }, pending).ok).toBe(true);
-    expect(exceptionEditVerdict({ role: 'rssi', actorUserId: CLAIRE }, pending).ok).toBe(true);
-    expect(exceptionEditVerdict({ role: 'contributeur', actorUserId: 'u-autre' }, pending).ok).toBe(false);
-    expect(exceptionEditVerdict({ role: 'lecteur', actorUserId: CAMILLE }, pending).ok).toBe(false);
-    expect(exceptionEditVerdict({ role: 'rssi', actorUserId: CLAIRE }, { ...pending, status: 'approuvee' }).ok).toBe(false);
+    expect(exceptionEditVerdict({ access: 'contributeur', actorUserId: CAMILLE }, pending).ok).toBe(true);
+    expect(exceptionEditVerdict({ access: 'rssi', actorUserId: CLAIRE }, pending).ok).toBe(true);
+    expect(exceptionEditVerdict({ access: 'contributeur', actorUserId: 'u-autre' }, pending).ok).toBe(false);
+    expect(exceptionEditVerdict({ access: 'lecteur', actorUserId: CAMILLE }, pending).ok).toBe(false);
+    expect(exceptionEditVerdict({ access: 'rssi', actorUserId: CLAIRE }, { ...pending, status: 'approuvee' }).ok).toBe(false);
   });
 
   it('la clôture vaut pour une demande ou une dérogation accordée, jamais deux fois', () => {
-    expect(exceptionCloseVerdict({ role: 'contributeur', actorUserId: CAMILLE }, pending).ok).toBe(true);
-    expect(exceptionCloseVerdict({ role: 'direction', actorUserId: ANTOINE }, { ...pending, status: 'approuvee' }).ok).toBe(true);
-    expect(exceptionCloseVerdict({ role: 'contributeur', actorUserId: 'u-autre' }, pending).ok).toBe(false);
-    expect(exceptionCloseVerdict({ role: 'rssi', actorUserId: CLAIRE }, { ...pending, status: 'refusee' }).ok).toBe(false);
-    expect(exceptionCloseVerdict({ role: 'rssi', actorUserId: CLAIRE }, { ...pending, status: 'cloturee' }).ok).toBe(false);
+    expect(exceptionCloseVerdict({ access: 'contributeur', actorUserId: CAMILLE }, pending).ok).toBe(true);
+    expect(exceptionCloseVerdict({ access: 'direction', actorUserId: ANTOINE }, { ...pending, status: 'approuvee' }).ok).toBe(true);
+    expect(exceptionCloseVerdict({ access: 'contributeur', actorUserId: 'u-autre' }, pending).ok).toBe(false);
+    expect(exceptionCloseVerdict({ access: 'rssi', actorUserId: CLAIRE }, { ...pending, status: 'refusee' }).ok).toBe(false);
+    expect(exceptionCloseVerdict({ access: 'rssi', actorUserId: CLAIRE }, { ...pending, status: 'cloturee' }).ok).toBe(false);
   });
 
   it('on renouvelle une dérogation accordée, une seule fois à la fois', () => {
     const approved = { ...pending, status: 'approuvee' as const, renewal: 'aucun' as const };
-    expect(exceptionRenewalVerdict({ role: 'resp_qualite', actorUserId: CAMILLE }, approved).ok).toBe(true);
-    expect(exceptionRenewalVerdict({ role: 'resp_qualite', actorUserId: CAMILLE }, { ...approved, renewal: 'demande' }).ok).toBe(false);
-    expect(exceptionRenewalVerdict({ role: 'resp_qualite', actorUserId: CAMILLE }, { ...approved, renewal: 'accorde' }).ok).toBe(false);
-    expect(exceptionRenewalVerdict({ role: 'resp_qualite', actorUserId: CAMILLE }, { ...approved, status: 'demandee' }).ok).toBe(false);
+    expect(exceptionRenewalVerdict({ access: 'resp_qualite', actorUserId: CAMILLE }, approved).ok).toBe(true);
+    expect(exceptionRenewalVerdict({ access: 'resp_qualite', actorUserId: CAMILLE }, { ...approved, renewal: 'demande' }).ok).toBe(false);
+    expect(exceptionRenewalVerdict({ access: 'resp_qualite', actorUserId: CAMILLE }, { ...approved, renewal: 'accorde' }).ok).toBe(false);
+    expect(exceptionRenewalVerdict({ access: 'resp_qualite', actorUserId: CAMILLE }, { ...approved, status: 'demandee' }).ok).toBe(false);
   });
 
   it('le renouvellement prend la suite le lendemain de l’échéance, ou dès aujourd’hui si elle est passée', () => {

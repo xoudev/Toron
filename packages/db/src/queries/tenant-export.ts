@@ -59,8 +59,9 @@ export async function exportTenantData(tx: TenantTx, now = new Date()): Promise<
   // les autres collections. La politique RLS de users ne montre que les
   // membres de l'organisation courante ; aucun secret d'authentification.
   const membres = (await tx.execute(sql`
-    SELECT u.id, u.name, u.email, m.role, m.created_at AS membre_depuis
+    SELECT u.id, u.name, u.email, m.role, cr.name AS role_personnalise, m.created_at AS membre_depuis
     FROM memberships m JOIN users u ON u.id = m.user_id
+    LEFT JOIN custom_roles cr ON cr.id = m.custom_role_id
     ORDER BY u.name
   `)) as unknown as Record<string, unknown>[];
   tables['membres'] = membres;

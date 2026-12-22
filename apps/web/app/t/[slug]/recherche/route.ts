@@ -29,7 +29,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     const found = await searchTenant(tx, query);
     const hasDocs = found.some((h) => h.kind === 'document');
     const docs = hasDocs ? await listDocuments(tx) : [];
-    const allowed = new Set(docs.filter((d) => canReadDocument(ctx.role, ctx.userId, d)).map((d) => d.id));
+    const allowed = new Set(docs.filter((d) => canReadDocument(ctx.access, ctx.userId, d)).map((d) => d.id));
     return { rawHits: found, readableDocIds: allowed };
   });
   const hits = rawHits.filter(

@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { appError, canManageControls, normalizeIp, type AppError, type MembershipRole } from '@toron/core';
+import { appError, canEditModule, normalizeIp, type Access, type AppError, type PermissionModule } from '@toron/core';
 import { headers } from 'next/headers';
 
 import { getTenantContext } from './tenant-context-cache.ts';
@@ -20,7 +20,7 @@ export type ActionResult<T = undefined> =
 export interface Authorized {
   tenantId: string;
   userId: string;
-  role: MembershipRole;
+  access: Access;
   ip?: string;
   userAgent?: string;
 }
@@ -30,12 +30,12 @@ export function isActionError(v: Authorized | AppError): v is AppError {
 }
 
 /**
- * Autorise une mutation pour tout rôle qui satisfait `allowed`. Le tenantId
+ * Autorise une mutation pour tout membre dont les droits satisfont `allowed`. Le tenantId
  * renvoyé provient TOUJOURS d'ici, jamais du formulaire.
  */
 export async function authorizeRole(
   slug: string,
-  allowed: (role: MembershipRole) => boolean,
+  allowed: (access: Access) => boolean,
   refusal: string,
 ): Promise<Authorized | AppError> {
   const ctx = await getTenantContext(slug);
@@ -45,26 +45,23 @@ export async function authorizeRole(
       'Accès refusé : reconnectez-vous, puis réessayez depuis votre organisation.',
     );
   }
-  if (!allowed(ctx.role)) return appError('ROLE_INSUFFISANT', refusal);
+  if (!allowed(ctx.access)) return appError('ROLE_INSUFFISANT', refusal);
   const h = await headers();
   return {
     tenantId: ctx.tenantId,
     userId: ctx.userId,
-    role: ctx.role,
+    access: ctx.access,
     ip: normalizeIp(h.get('x-forwarded-for')),
     userAgent: h.get('user-agent') || undefined,
   };
 }
 
-/**
- * Autorise une mutation : tenant courant + rôle habilité à gérer la
- * conformité (canManageControls ; lecteur/auditeur en lecture seule).
- */
-export function authorizeManager(slug: string): Promise<Authorized | AppError> {
+/** Autorise une mutation sur un module : droit « gestion » du rôle système ou personnalisé. */
+export function authorizeModule(slug: string, module: PermissionModule): Promise<Authorized | AppError> {
   return authorizeRole(
     slug,
-    canManageControls,
-    'Votre rôle est en lecture seule : demandez à un RSSI ou responsable qualité d’effectuer cette action.',
+    (access) => canEditModule(access, module),
+    'Votre rôle est en lecture seule sur ce module : demandez à un responsable d’effectuer cette action ou d’élargir vos droits.',
   );
 }
 

@@ -1,4 +1,4 @@
-import { canManageControls, vulnerabilitySummary } from '@toron/core';
+import { canEditModule, vulnerabilitySummary } from '@toron/core';
 import { listAssets, listRisks, listTenantMembers, listVulnerabilities, withTenant } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
@@ -21,7 +21,7 @@ export default async function VulnerabilitesPage({ params }: { params: Promise<{
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
   const overview = await getOrganisationOverview(ctx.tenantId);
   if (!overview.enabled('vulnerabilites')) {
-    return <ModuleDisabled slug={slug} module="vulnerabilites" role={ctx.role} />;
+    return <ModuleDisabled slug={slug} module="vulnerabilites" access={ctx.access} />;
   }
 
   const today = todayParis();
@@ -78,7 +78,7 @@ export default async function VulnerabilitesPage({ params }: { params: Promise<{
         <VulnerabilitiesBoard
           slug={slug}
           today={today}
-          canManage={canManageControls(ctx.role)}
+          canManage={canEditModule(ctx.access, 'vulnerabilites')}
           rows={rows}
           assets={assets.map((a) => ({ id: a.id, label: a.name }))}
           risks={risks.map((r) => ({ id: r.id, label: r.title }))}

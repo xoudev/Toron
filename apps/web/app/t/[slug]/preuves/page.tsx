@@ -1,4 +1,4 @@
-import { canManageControls, freshnessNeedsAttention } from '@toron/core';
+import { canEditModule, freshnessNeedsAttention } from '@toron/core';
 import { listControls, listEvidences, withTenant } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
@@ -19,7 +19,7 @@ export default async function PreuvesPage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
-  const canManage = canManageControls(ctx.role);
+  const canManage = canEditModule(ctx.access, 'documents');
 
   const { evidences, controls, requirements } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
     evidences: await listEvidences(tx),

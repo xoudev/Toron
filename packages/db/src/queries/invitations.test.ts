@@ -50,7 +50,7 @@ describe('invitations de membres', () => {
     expect(stored!.token_hash).not.toContain(created.token);
     expect(stored!.email).toBe('invitee@example.test');
 
-    expect(await previewInvitation(auth.db, created.token)).toEqual({ tenantName: 'Alpha', role: 'rssi', maskedEmail: 'i***@example.test', state: 'en_attente' });
+    expect(await previewInvitation(auth.db, created.token)).toEqual({ tenantName: 'Alpha', role: 'rssi', customRole: null, maskedEmail: 'i***@example.test', state: 'en_attente' });
     expect(await previewInvitation(auth.db, 'jeton-inconnu')).toBeNull();
 
     const pending = await listPendingInvitationsForEmail(auth.db, 'INVITEE@example.test');

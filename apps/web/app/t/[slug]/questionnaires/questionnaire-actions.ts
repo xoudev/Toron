@@ -2,7 +2,7 @@
 
 import {
   BUILTIN_QUESTIONNAIRE_TEMPLATES,
-  canManageControls,
+  canEditModule,
   canReadDocument,
   matchQuestionToSources,
   parseRfpQuestionsCsv,
@@ -95,7 +95,7 @@ export async function createKnowledgeQaAction(
   formData: FormData,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'fournisseurs')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
   const category = String(formData.get('category') ?? 'Général').trim() || 'Général';
@@ -130,7 +130,7 @@ export async function createKnowledgeQaAction(
 
 export async function seedStarterKnowledgeAction(slug: string): Promise<{ ok: true; added: number } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'fournisseurs')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
   let added = 0;
@@ -156,7 +156,7 @@ export async function seedStarterKnowledgeAction(slug: string): Promise<{ ok: tr
 
 export async function deleteKnowledgeQaAction(slug: string, id: string) {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) return { ok: false as const, message: 'Droits insuffisants.' };
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'fournisseurs')) return { ok: false as const, message: 'Droits insuffisants.' };
   await withTenant(appDb().db, ctx.tenantId, (tx) => deleteKnowledgeQa(tx, id));
   revalidatePath(`/t/${slug}/questionnaires`);
   return { ok: true as const };
@@ -167,7 +167,7 @@ export async function createQuestionnaireAction(
   formData: FormData,
 ): Promise<{ ok: true; id: string; count: number } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'fournisseurs')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
   const title = String(formData.get('title') ?? '').trim();
@@ -220,7 +220,7 @@ export async function autoFillQuestionnaireAction(
   questionnaireId: string,
 ): Promise<{ ok: true; matched: number; items: QuestionnaireItemRow[] } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'fournisseurs')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
 
@@ -229,7 +229,7 @@ export async function autoFillQuestionnaireAction(
       listQuestionnaireItems(tx, questionnaireId),
       listKnowledgeQa(tx),
       listControls(tx),
-      listDocuments(tx).then((all) => all.filter((d) => canReadDocument(ctx.role, ctx.userId, d))),
+      listDocuments(tx).then((all) => all.filter((d) => canReadDocument(ctx.access, ctx.userId, d))),
     ]);
 
     const sources: MatchCandidate[] = [
@@ -296,7 +296,7 @@ export async function saveQuestionnaireItemAction(
   },
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'fournisseurs')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
   await withTenant(appDb().db, ctx.tenantId, async (tx) => {
@@ -321,7 +321,7 @@ export async function saveQuestionnaireItemAction(
 
 export async function deleteQuestionnaireAction(slug: string, id: string) {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) return { ok: false as const, message: 'Droits insuffisants.' };
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'fournisseurs')) return { ok: false as const, message: 'Droits insuffisants.' };
   await withTenant(appDb().db, ctx.tenantId, (tx) => deleteQuestionnaire(tx, id));
   revalidatePath(`/t/${slug}/questionnaires`);
   return { ok: true as const };
@@ -332,7 +332,7 @@ export async function createQuestionnaireTemplateAction(
   formData: FormData,
 ): Promise<{ ok: true; id: string; count: number } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'fournisseurs')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
   const title = String(formData.get('title') ?? '').trim();
@@ -373,7 +373,7 @@ export async function createQuestionnaireTemplateAction(
 
 export async function deleteQuestionnaireTemplateAction(slug: string, id: string) {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) return { ok: false as const, message: 'Droits insuffisants.' };
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'fournisseurs')) return { ok: false as const, message: 'Droits insuffisants.' };
   await withTenant(appDb().db, ctx.tenantId, (tx) => deleteQuestionnaireTemplate(tx, id));
   revalidatePath(`/t/${slug}/questionnaires`);
   revalidatePath(`/t/${slug}/fournisseurs`);
@@ -385,7 +385,7 @@ export async function sendVendorQuestionnaireAction(
   formData: FormData,
 ): Promise<{ ok: true; link: string; expiresOn: string } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'fournisseurs')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
   const supplierId = String(formData.get('supplierId') ?? '').trim();

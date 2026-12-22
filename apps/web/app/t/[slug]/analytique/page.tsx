@@ -1,4 +1,4 @@
-import { canManageControls } from '@toron/core';
+import { canEditModule } from '@toron/core';
 import {
   getDashboardMetrics,
   getFrameworkCoverage,
@@ -61,7 +61,7 @@ export default async function AnalyticsPage({ params }: { params: Promise<{ slug
         </div>
         <AnalyticsBoard
           slug={slug}
-          canEdit={canManageControls(ctx.role)}
+          canEdit={canEditModule(ctx.access, 'referentiels')}
           today={todayParis()}
           live={{
             compliancePct: metrics.coveragePct ?? 0,

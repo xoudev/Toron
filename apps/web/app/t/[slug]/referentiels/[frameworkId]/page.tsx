@@ -1,4 +1,4 @@
-import { canManageControls, nis2Qualification, recyfEntityKindDefault } from '@toron/core';
+import { canEditModule, nis2Qualification, recyfEntityKindDefault } from '@toron/core';
 import {
   getAssessmentItems,
   getFramework,
@@ -56,7 +56,7 @@ export default async function ReferentielDetailPage({
 
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
-  const canManage = canManageControls(ctx.role);
+  const canManage = canEditModule(ctx.access, 'referentiels');
   const exceptionsOn = (await getOrganisationOverview(ctx.tenantId)).enabled('derogations');
 
   const data = await withTenant(appDb().db, ctx.tenantId, async (tx) => {

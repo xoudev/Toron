@@ -1,15 +1,14 @@
 import { MEMBERSHIP_ROLE_LABEL, type MembershipRole } from '@toron/core';
 import { getBootstrapAdminStatus, listPendingInvitationsForEmail, schema } from '@toron/db';
 import { BrandMark, ThemeToggle } from '@toron/ui';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { Metadata } from 'next';
-import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import { BootstrapAdminBanner } from '@/components/bootstrap-admin-banner';
 import { SignOutButton } from '@/components/sign-out-button';
-import { auth } from '@/lib/auth';
 import { authDb } from '@/lib/db';
+import { getSession } from '@/lib/session';
 
 import { AcceptInvitationForm } from './accept-invitation-form';
 import { CreateTenantForm } from './create-tenant-form';
@@ -19,24 +18,31 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Vos organisations · Toron' };
 
 export default async function OrganisationsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const session = await auth().api.getSession({ headers: await headers() });
+  const session = await getSession();
   if (!session) redirect('/connexion');
 
+  // Session SSO : elle ne montre que l'organisation qui l'a émise.
+  const ssoTenantId = session.session.ssoTenantId ?? null;
   const db = authDb().db;
   const rows = await db
     .select({
       slug: schema.tenants.slug,
       name: schema.tenants.name,
       role: schema.memberships.role,
+      customRoleName: schema.customRoles.name,
     })
     .from(schema.memberships)
     .innerJoin(schema.tenants, eq(schema.tenants.id, schema.memberships.tenantId))
-    .where(eq(schema.memberships.userId, session.user.id))
+    .leftJoin(schema.customRoles, eq(schema.customRoles.id, schema.memberships.customRoleId))
+    .where(and(
+      eq(schema.memberships.userId, session.user.id),
+      ssoTenantId ? eq(schema.memberships.tenantId, ssoTenantId) : undefined,
+    ))
     .orderBy(schema.tenants.name);
-  const invitations = await listPendingInvitationsForEmail(db, session.user.email);
+  const invitations = ssoTenantId ? [] : await listPendingInvitationsForEmail(db, session.user.email);
   const bootstrapStatus = await getBootstrapAdminStatus(db);
   const showBootstrapBanner =
-    bootstrapStatus.active &&
+    bootstrapStatus.active && !ssoTenantId &&
     (bootstrapStatus.bootstrapUsers.some((u) => u.id === session.user.id) ||
       rows.some((r) => r.role === 'owner'));
 
@@ -84,7 +90,7 @@ export default async function OrganisationsPage({ searchParams }: { searchParams
                   <div>
                     <b>{inv.tenantName}</b>
                     <small>
-                      Rôle proposé : {MEMBERSHIP_ROLE_LABEL[inv.role]} · valable jusqu’au{' '}
+                      Rôle proposé : {inv.customRoleName ?? MEMBERSHIP_ROLE_LABEL[inv.role]} · valable jusqu’au{' '}
                       {inv.expiresAt.toLocaleDateString('fr-FR')}
                     </small>
                   </div>
@@ -97,7 +103,9 @@ export default async function OrganisationsPage({ searchParams }: { searchParams
 
         <section className="org-section" aria-labelledby="org-membre">
           <h2 id="org-membre">Vos espaces</h2>
-          {rows.length === 0 ? (
+          {rows.length === 0 && ssoTenantId ? (
+            <p className="org-empty">Votre accès à cette organisation a été retiré : contactez son responsable.</p>
+          ) : rows.length === 0 ? (
             <p className="org-empty">
               Vous n’appartenez encore à aucune organisation. Créez la vôtre ci-dessous, ou
               demandez à un responsable de vous inviter : son invitation apparaîtra ici.
@@ -108,7 +116,7 @@ export default async function OrganisationsPage({ searchParams }: { searchParams
                 <li key={r.slug} className="org-item">
                   <div>
                     <b>{r.name}</b>
-                    <small>{MEMBERSHIP_ROLE_LABEL[r.role as MembershipRole] ?? r.role}</small>
+                    <small>{r.customRoleName ?? MEMBERSHIP_ROLE_LABEL[r.role as MembershipRole] ?? r.role}</small>
                   </div>
                   <a className="btn btn-primary btn-sm" href={`/t/${r.slug}`}>Ouvrir</a>
                 </li>
@@ -117,7 +125,12 @@ export default async function OrganisationsPage({ searchParams }: { searchParams
           )}
         </section>
 
-        <CreateTenantForm open={rows.length === 0} />
+        {ssoTenantId ? (
+          <p className="org-help">
+            Vous êtes connecté par le SSO de cette organisation. Pour ouvrir vos autres espaces ou
+            accepter une invitation, déconnectez-vous puis reconnectez-vous par e-mail.
+          </p>
+        ) : <CreateTenantForm open={rows.length === 0} />}
       </div>
     </main>
   );

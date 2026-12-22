@@ -13,7 +13,7 @@ import {
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
-import { authorizeManager, isActionError, logFailure, type ActionResult } from '@/lib/action-guard';
+import { authorizeModule, isActionError, logFailure, type ActionResult } from '@/lib/action-guard';
 import { appDb } from '@/lib/db';
 import { todayParis } from '@/lib/format';
 
@@ -52,7 +52,7 @@ function businessError(d: Parsed) {
 const SAVE_FAILED = 'L’enregistrement de la fiche a échoué : vérifiez les sous-traitants et l’entité choisis, puis réessayez.';
 
 export async function createProcessingAction(slug: string, input: unknown): Promise<ActionResult<{ id: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'traitements');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = ProcessingSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Fiche invalide : un nom, une finalité et une base légale sont requis.') };
@@ -74,7 +74,7 @@ export async function createProcessingAction(slug: string, input: unknown): Prom
 }
 
 export async function updateProcessingAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'traitements');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = ProcessingSchema.extend({ processingId: z.uuid() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Fiche invalide : un nom, une finalité et une base légale sont requis.') };
@@ -98,7 +98,7 @@ export async function updateProcessingAction(slug: string, input: unknown): Prom
 }
 
 export async function deleteProcessingAction(slug: string, processingId: string): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'traitements');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.uuid().safeParse(processingId);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };

@@ -1,4 +1,4 @@
-import type { MembershipRole } from './authz.ts';
+import { canEditModule, type AccessSubject } from './authz.ts';
 
 export const SCOPE_KINDS = ['smsi', 'qms', 'mixte'] as const;
 export type ScopeKind = (typeof SCOPE_KINDS)[number];
@@ -14,8 +14,8 @@ export const SCOPE_KIND_SHORT: Record<ScopeKind, string> = {
 };
 
 /** Configuration métier de l'organisation ; distincte de la gestion des accès. */
-export function canConfigureOrganisation(role: MembershipRole): boolean {
-  return ['owner', 'direction', 'rssi', 'resp_qualite'].includes(role);
+export function canConfigureOrganisation(subject: AccessSubject): boolean {
+  return canEditModule(subject, 'organisation');
 }
 
 export function organisationSummary(input: {

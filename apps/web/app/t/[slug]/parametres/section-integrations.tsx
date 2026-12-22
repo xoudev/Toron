@@ -850,7 +850,7 @@ curl -X POST -H "Authorization: Bearer trn_live_VOTRE_CLE" -H "Content-Type: app
               <select
                 name="providerPreset"
                 value={ssoPreset}
-                disabled={!viewer.canConfigure}
+                disabled={!viewer.canManageMembers}
                 onChange={(e) => setSsoPreset(e.target.value as SsoProviderPreset)}
               >
                 {SSO_PROVIDER_PRESETS.map((p) => (
@@ -864,7 +864,7 @@ curl -X POST -H "Authorization: Bearer trn_live_VOTRE_CLE" -H "Content-Type: app
                 name="providerName"
                 defaultValue={ssoConfig?.providerName ?? SSO_PRESET_META[ssoPreset].label}
                 required
-                disabled={!viewer.canConfigure}
+                disabled={!viewer.canManageMembers}
                 placeholder="Ex. SSO Meridiane (Entra ID)"
               />
             </label>
@@ -875,7 +875,7 @@ curl -X POST -H "Authorization: Bearer trn_live_VOTRE_CLE" -H "Content-Type: app
                 value={ssoIssuer}
                 onChange={(e) => setSsoIssuer(e.target.value)}
                 required
-                disabled={!viewer.canConfigure}
+                disabled={!viewer.canManageMembers}
                 placeholder={SSO_PRESET_META[ssoPreset].issuerPlaceholder}
               />
             </label>
@@ -885,7 +885,7 @@ curl -X POST -H "Authorization: Bearer trn_live_VOTRE_CLE" -H "Content-Type: app
                 name="clientId"
                 defaultValue={ssoConfig?.clientId ?? ''}
                 required
-                disabled={!viewer.canConfigure}
+                disabled={!viewer.canManageMembers}
                 placeholder="Ex. 4f8c9a12-..."
               />
             </label>
@@ -896,7 +896,7 @@ curl -X POST -H "Authorization: Bearer trn_live_VOTRE_CLE" -H "Content-Type: app
                 type="password"
                 autoComplete="new-password"
                 required={!ssoConfig?.hasClientSecret}
-                disabled={!viewer.canConfigure}
+                disabled={!viewer.canManageMembers}
                 placeholder={ssoConfig?.hasClientSecret ? '••••••••••••••••' : 'Secret client OIDC'}
               />
             </label>
@@ -905,7 +905,7 @@ curl -X POST -H "Authorization: Bearer trn_live_VOTRE_CLE" -H "Content-Type: app
               <input
                 name="emailDomains"
                 defaultValue={ssoConfig?.emailDomains.join(', ') ?? ''}
-                disabled={!viewer.canConfigure}
+                disabled={!viewer.canManageMembers}
                 placeholder="Ex. mon-entreprise.fr, filiale.com"
               />
             </label>
@@ -914,12 +914,12 @@ curl -X POST -H "Authorization: Bearer trn_live_VOTRE_CLE" -H "Content-Type: app
               <input
                 name="scopes"
                 defaultValue={ssoConfig?.scopes ?? 'openid email profile'}
-                disabled={!viewer.canConfigure}
+                disabled={!viewer.canManageMembers}
               />
             </label>
             <label className="field">
               Rôle par défaut (si provisionnement JIT)
-              <select name="defaultRole" defaultValue={ssoConfig?.defaultRole ?? 'lecteur'} disabled={!viewer.canConfigure}>
+              <select name="defaultRole" defaultValue={ssoConfig?.defaultRole ?? 'lecteur'} disabled={!viewer.canManageMembers}>
                 {MEMBERSHIP_ROLES.filter((r) => r !== 'owner').map((r: MembershipRole) => (
                   <option key={r} value={r}>{MEMBERSHIP_ROLE_LABEL[r]}</option>
                 ))}
@@ -931,11 +931,11 @@ curl -X POST -H "Authorization: Bearer trn_live_VOTRE_CLE" -H "Content-Type: app
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18 }}>
             <label className="ent-inline-check" style={{ minHeight: 30 }}>
-              <input type="checkbox" name="enabled" defaultChecked={ssoConfig?.enabled ?? false} disabled={!viewer.canConfigure} />
+              <input type="checkbox" name="enabled" defaultChecked={ssoConfig?.enabled ?? false} disabled={!viewer.canManageMembers} />
               <span>Activer le SSO OIDC pour cette organisation</span>
             </label>
             <label className="ent-inline-check" style={{ minHeight: 30 }}>
-              <input type="checkbox" name="jitProvisioning" defaultChecked={ssoConfig?.jitProvisioning ?? false} disabled={!viewer.canConfigure} />
+              <input type="checkbox" name="jitProvisioning" defaultChecked={ssoConfig?.jitProvisioning ?? false} disabled={!viewer.canManageMembers} />
               <span>Création automatique des comptes à la première connexion (JIT)</span>
             </label>
           </div>
@@ -946,7 +946,7 @@ curl -X POST -H "Authorization: Bearer trn_live_VOTRE_CLE" -H "Content-Type: app
             </p>
           ) : null}
 
-          {viewer.canConfigure ? (
+          {viewer.canManageMembers ? (
             <div className="settings-actions" style={{ justifyContent: 'flex-start', flexWrap: 'wrap', gap: 10 }}>
               <button type="submit" className="btn btn-primary btn-sm" disabled={pending}>
                 {pending ? 'Enregistrement…' : 'Enregistrer le SSO'}
@@ -1027,7 +1027,7 @@ curl -X POST -H "Authorization: Bearer trn_live_VOTRE_CLE" -H "Content-Type: app
           </div>
         ) : null}
 
-        {viewer.canConfigure ? (
+        {viewer.canManageMembers ? (
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -1065,7 +1065,7 @@ curl -X POST -H "Authorization: Bearer trn_live_VOTRE_CLE" -H "Content-Type: app
                     <th>Jeton</th>
                     <th style={{ width: 140 }}>Dernier usage</th>
                     <th style={{ width: 110 }}>Statut</th>
-                    {viewer.canConfigure ? <th style={{ width: 120, textAlign: 'right' }}>Action</th> : null}
+                    {viewer.canManageMembers ? <th style={{ width: 120, textAlign: 'right' }}>Action</th> : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -1083,7 +1083,7 @@ curl -X POST -H "Authorization: Bearer trn_live_VOTRE_CLE" -H "Content-Type: app
                           {t.revokedAt ? 'Révoqué' : 'Actif'}
                         </span>
                       </td>
-                      {viewer.canConfigure ? (
+                      {viewer.canManageMembers ? (
                         <td style={{ textAlign: 'right' }}>
                           {!t.revokedAt ? (
                             <button

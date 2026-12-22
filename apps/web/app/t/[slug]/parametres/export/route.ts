@@ -13,7 +13,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const { slug } = await params;
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') return new Response('Accès refusé', { status: 403 });
-  if (!canConfigureOrganisation(ctx.role)) {
+  if (!canConfigureOrganisation(ctx.access)) {
     return new Response('L’export complet est réservé au propriétaire, à la direction, au RSSI et au responsable qualité.', { status: 403 });
   }
 

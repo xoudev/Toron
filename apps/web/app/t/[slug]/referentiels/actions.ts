@@ -24,7 +24,7 @@ import { z } from 'zod';
 
 import { appDb } from '@/lib/db';
 import {
-  authorizeManager,
+  authorizeModule,
   isActionError,
   logFailure,
   type ActionResult,
@@ -38,7 +38,7 @@ export async function createControlAction(
   slug: string,
   input: { title: string; description?: string; requirementId?: string },
 ): Promise<ActionResult<{ controlId: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'referentiels');
   if (isActionError(auth)) return { ok: false, error: auth };
 
   const parsed = z
@@ -91,7 +91,7 @@ export async function mapControlAction(
   slug: string,
   input: { controlId: string; requirementId: string },
 ): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'referentiels');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = UuidSchema.safeParse(input);
   if (!parsed.success) {
@@ -125,7 +125,7 @@ export async function unmapControlAction(
   slug: string,
   input: { controlId: string; requirementId: string },
 ): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'referentiels');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = UuidSchema.safeParse(input);
   if (!parsed.success) {
@@ -160,7 +160,7 @@ export async function getControlDeleteImpactAction(
   slug: string,
   controlId: string,
 ): Promise<ActionResult<ControlDeleteImpact>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'referentiels');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.uuid().safeParse(controlId);
   if (!parsed.success) {
@@ -183,7 +183,7 @@ export async function deleteControlAction(
   slug: string,
   input: { controlId: string; confirmed: boolean },
 ): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'referentiels');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z
     .object({ controlId: z.uuid(), confirmed: z.boolean() })
@@ -237,7 +237,7 @@ export async function deactivateFrameworkAction(
   slug: string,
   input: { frameworkId: string; scopeId?: string },
 ): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'referentiels');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ frameworkId: z.uuid(), scopeId: z.uuid().optional() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référentiel invalide.') };
@@ -267,7 +267,7 @@ export async function activateFrameworkAction(
   slug: string,
   input: { frameworkId: string; scopeId: string },
 ): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'referentiels');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z
     .object({ frameworkId: z.uuid(), scopeId: z.uuid() })
@@ -310,7 +310,7 @@ export async function setFrameworkHiddenAction(
   slug: string,
   input: { frameworkId: string; hidden: boolean },
 ): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'referentiels');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ frameworkId: z.uuid(), hidden: z.boolean() }).safeParse(input);
   if (!parsed.success) {
@@ -340,7 +340,7 @@ export async function createCustomFrameworkAction(
   slug: string,
   input: { code: string; version: string; name: string },
 ): Promise<ActionResult<{ frameworkId: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'referentiels');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z
     .object({
@@ -389,7 +389,7 @@ export async function addCustomRequirementAction(
   slug: string,
   input: { frameworkId: string; ref: string; title: string; guidance?: string },
 ): Promise<ActionResult<{ requirementId: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'referentiels');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z
     .object({
@@ -472,7 +472,7 @@ export async function bulkImportCustomRequirementsAction(
   slug: string,
   input: { frameworkId: string; rawText: string },
 ): Promise<ActionResult<{ imported: number; skipped: number }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'referentiels');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsedId = z.uuid().safeParse(input.frameworkId);
   if (!parsedId.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référentiel invalide.') };

@@ -20,7 +20,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 import {
-  authorizeManager,
+  authorizeModule,
   isActionError,
   logFailure,
   type ActionResult,
@@ -52,7 +52,7 @@ export async function createActionAction(
   slug: string,
   input: unknown,
 ): Promise<ActionResult<{ actionId: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'plan_action');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = CreateSchema.safeParse(input);
   if (!parsed.success) {
@@ -101,7 +101,7 @@ const UpdateSchema = z.object({
 });
 
 export async function updateActionAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'plan_action');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = UpdateSchema.safeParse(input);
   if (!parsed.success) {
@@ -145,7 +145,7 @@ export async function updateActionAction(slug: string, input: unknown): Promise<
 const SetStatusSchema = z.object({ actionId: z.uuid(), status: Status });
 
 export async function setActionStatusAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'plan_action');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = SetStatusSchema.safeParse(input);
   if (!parsed.success) {
@@ -184,7 +184,7 @@ const BulkSchema = z.object({
 });
 
 export async function bulkStatusAction(slug: string, input: unknown): Promise<ActionResult<{ count: number }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'plan_action');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = BulkSchema.safeParse(input);
   if (!parsed.success) {
@@ -216,7 +216,7 @@ export async function bulkStatusAction(slug: string, input: unknown): Promise<Ac
 const SubtaskAddSchema = z.object({ actionId: z.uuid(), title: z.string().trim().min(1).max(300) });
 
 export async function addSubtaskAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'plan_action');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = SubtaskAddSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Sous-tâche invalide.') };
@@ -235,7 +235,7 @@ export async function addSubtaskAction(slug: string, input: unknown): Promise<Ac
 const SubtaskToggleSchema = z.object({ subtaskId: z.uuid(), done: z.boolean() });
 
 export async function toggleSubtaskAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'plan_action');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = SubtaskToggleSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Sous-tâche invalide.') };
@@ -252,7 +252,7 @@ export async function toggleSubtaskAction(slug: string, input: unknown): Promise
 const CommentSchema = z.object({ actionId: z.uuid(), body: z.string().trim().min(1).max(4000) });
 
 export async function addCommentAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'plan_action');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = CommentSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Commentaire vide.') };
@@ -272,7 +272,7 @@ export async function getActionDetailAction(
   slug: string,
   actionId: string,
 ): Promise<ActionResult<ActionDetail>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'plan_action');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.uuid().safeParse(actionId);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence d’action invalide.') };

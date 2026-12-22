@@ -1,4 +1,4 @@
-import { canManageControls } from '@toron/core';
+import { canEditModule } from '@toron/core';
 import { listProcesses, listRisks, listTenantMembers, withTenant } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
@@ -19,8 +19,8 @@ export default async function ProcessusPage({ params }: { params: Promise<{ slug
   const { slug } = await params;
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
-  if (!(await getOrganisationOverview(ctx.tenantId)).enabled('processus')) return <ModuleDisabled slug={slug} module="processus" role={ctx.role} />;
-  const canManage = canManageControls(ctx.role);
+  if (!(await getOrganisationOverview(ctx.tenantId)).enabled('processus')) return <ModuleDisabled slug={slug} module="processus" access={ctx.access} />;
+  const canManage = canEditModule(ctx.access, 'qualite');
 
   const { processes, risks, members } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
     processes: await listProcesses(tx),

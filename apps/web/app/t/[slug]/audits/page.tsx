@@ -21,9 +21,9 @@ export default async function AuditsPage({ params }: { params: Promise<{ slug: s
   const { slug } = await params;
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
-  if (!(await getOrganisationOverview(ctx.tenantId)).enabled('audits')) return <ModuleDisabled slug={slug} module="audits" role={ctx.role} />;
-  const canManage = canEditModule(ctx.role, 'audits');
-  const canRecord = canRecordAuditFindings(ctx.role);
+  if (!(await getOrganisationOverview(ctx.tenantId)).enabled('audits')) return <ModuleDisabled slug={slug} module="audits" access={ctx.access} />;
+  const canManage = canEditModule(ctx.access, 'audits');
+  const canRecord = canRecordAuditFindings(ctx.access);
 
   const { audits, frameworks, scopes, members, pbcRequests, evidences, documents } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
     audits: await listAudits(tx),
@@ -32,7 +32,7 @@ export default async function AuditsPage({ params }: { params: Promise<{ slug: s
     members: await listTenantMembers(tx),
     pbcRequests: await listPbcRequests(tx),
     evidences: await listEvidences(tx),
-    documents: (await listDocuments(tx)).filter((d) => canReadDocument(ctx.role, ctx.userId, d)),
+    documents: (await listDocuments(tx)).filter((d) => canReadDocument(ctx.access, ctx.userId, d)),
   }));
 
   const openNc = audits.reduce((n, a) => n + a.ncCount, 0);

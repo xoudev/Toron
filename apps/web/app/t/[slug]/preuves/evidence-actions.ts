@@ -21,7 +21,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 import {
-  authorizeManager,
+  authorizeModule,
   authorizeRole,
   isActionError,
   logFailure,
@@ -57,7 +57,7 @@ export async function createEvidenceAction(
   slug: string,
   formData: FormData,
 ): Promise<ActionResult<{ evidenceId: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'documents');
   if (isActionError(auth)) return { ok: false, error: auth };
 
   const parsed = z
@@ -132,7 +132,7 @@ export async function createEvidenceAction(
 const LinkSchema = z.object({ evidenceId: z.uuid(), controlId: z.uuid(), linked: z.boolean() });
 
 export async function toggleEvidenceControlAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'documents');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = LinkSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };
@@ -166,7 +166,7 @@ export async function toggleEvidenceControlAction(slug: string, input: unknown):
 const RequirementLinkSchema = z.object({ evidenceId: z.uuid(), requirementId: z.uuid(), linked: z.boolean() });
 
 export async function toggleEvidenceRequirementAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'documents');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = RequirementLinkSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence d’exigence invalide.') };
@@ -225,7 +225,7 @@ export async function getEvidenceDetailAction(
  * historique. RM §5.7.
  */
 export async function renewEvidenceAction(slug: string, formData: FormData): Promise<ActionResult<{ evidenceId: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'documents');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ previousId: z.uuid(), collectedAt: DateReq, validUntil: DateOpt })
     .refine((d) => !d.validUntil || d.validUntil >= d.collectedAt, { message: 'La validité doit suivre la date de collecte.' })

@@ -4,7 +4,7 @@
  * au regard de ses exercices, échéance du bilan d'impact, saisie valide.
  */
 
-import { canManageControls, type MembershipRole } from './authz.ts';
+import { canEditModule, type AccessSubject } from './authz.ts';
 import { addMonthsIso } from './dates.ts';
 
 export const CRITICALITY_LEVELS = [1, 2, 3, 4] as const;
@@ -44,8 +44,8 @@ export const EXERCISE_RESULT_LABEL: Record<ExerciseResult, string> = {
 export const BIA_REVIEW_MONTHS = 12;
 export const EXERCISE_WINDOW_MONTHS = 12;
 
-export function canManageContinuity(role: MembershipRole): boolean {
-  return canManageControls(role);
+export function canManageContinuity(subject: AccessSubject): boolean {
+  return canEditModule(subject, 'continuite');
 }
 
 export function biaReviewDue(assessedOn: string): string {

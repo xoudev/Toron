@@ -1,6 +1,7 @@
-import type { MembershipRole } from '@toron/core';
+import { parseCustomPermissions, type Access, type MembershipRole } from '@toron/core';
 import { and, eq, sql } from 'drizzle-orm';
 
+import type { Db } from '../client.ts';
 import * as schema from '../schema/index.ts';
 import type { TenantTx } from '../tenant.ts';
 
@@ -20,6 +21,7 @@ export interface TenantMemberDetail {
   name: string;
   email: string;
   role: MembershipRole;
+  customRoleId: string | null;
   twoFactorEnabled: boolean;
   memberSince: Date;
   expiresAt: Date | null;
@@ -50,7 +52,7 @@ export async function isTenantMember(tx: TenantTx, userId: string): Promise<bool
 export async function listTenantMemberDetails(tx: TenantTx): Promise<TenantMemberDetail[]> {
   const rows = await tx.select({
     userId: schema.users.id, name: schema.users.name, email: schema.users.email,
-    role: schema.memberships.role, twoFactorEnabled: schema.users.twoFactorEnabled,
+    role: schema.memberships.role, customRoleId: schema.memberships.customRoleId, twoFactorEnabled: schema.users.twoFactorEnabled,
     memberSince: schema.memberships.createdAt, expiresAt: schema.memberships.expiresAt,
   }).from(schema.memberships)
     .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
@@ -58,10 +60,38 @@ export async function listTenantMemberDetails(tx: TenantTx): Promise<TenantMembe
   return rows.map((r) => ({ ...r, role: r.role as MembershipRole }));
 }
 
-export async function getMembership(tx: TenantTx, userId: string): Promise<{ role: MembershipRole; expiresAt: Date | null } | null> {
-  const [row] = await tx.select({ role: schema.memberships.role, expiresAt: schema.memberships.expiresAt }).from(schema.memberships)
-    .where(eq(schema.memberships.userId, userId));
-  return row ? { role: row.role as MembershipRole, expiresAt: row.expiresAt } : null;
+export async function getMembership(tx: TenantTx, userId: string): Promise<{ role: MembershipRole; customRoleId: string | null; expiresAt: Date | null } | null> {
+  const [row] = await tx.select({
+    role: schema.memberships.role, customRoleId: schema.memberships.customRoleId, expiresAt: schema.memberships.expiresAt,
+  }).from(schema.memberships).where(eq(schema.memberships.userId, userId));
+  return row ? { ...row, role: row.role as MembershipRole } : null;
+}
+
+export interface MemberAccess {
+  access: Access;
+  expiresAt: Date | null;
+}
+
+/**
+ * Droits effectifs d'une personne dans une organisation, ou null si elle n'en
+ * est pas membre. Rôle d'identité, avant tout contexte tenant : le filtre sur
+ * l'organisation est donc explicite ici.
+ */
+export async function resolveMemberAccess(db: Db, tenantId: string, userId: string): Promise<MemberAccess | null> {
+  const [row] = await db.select({
+    role: schema.memberships.role, expiresAt: schema.memberships.expiresAt,
+    customId: schema.customRoles.id, customName: schema.customRoles.name, customPermissions: schema.customRoles.permissions,
+  }).from(schema.memberships)
+    .leftJoin(schema.customRoles, and(
+      eq(schema.customRoles.id, schema.memberships.customRoleId),
+      eq(schema.customRoles.tenantId, schema.memberships.tenantId),
+    ))
+    .where(and(eq(schema.memberships.tenantId, tenantId), eq(schema.memberships.userId, userId)));
+  if (!row) return null;
+  const custom = row.customId && row.customName
+    ? { id: row.customId, name: row.customName, permissions: parseCustomPermissions(row.customPermissions) }
+    : null;
+  return { access: { role: row.role as MembershipRole, custom }, expiresAt: row.expiresAt };
 }
 
 export async function countOwners(tx: TenantTx): Promise<number> {
@@ -70,8 +100,11 @@ export async function countOwners(tx: TenantTx): Promise<number> {
   return row?.n ?? 0;
 }
 
-export async function updateMemberRole(tx: TenantTx, input: { tenantId: string; userId: string; role: MembershipRole }): Promise<boolean> {
-  const rows = await tx.update(schema.memberships).set({ role: input.role })
+/** Un rôle personnalisé s'attribue avec le rôle système « lecteur » ; un rôle système le remplace. */
+export async function updateMemberRole(tx: TenantTx, input: {
+  tenantId: string; userId: string; role: MembershipRole; customRoleId?: string | null;
+}): Promise<boolean> {
+  const rows = await tx.update(schema.memberships).set({ role: input.role, customRoleId: input.customRoleId ?? null })
     .where(and(eq(schema.memberships.tenantId, input.tenantId), eq(schema.memberships.userId, input.userId)))
     .returning({ id: schema.memberships.id });
   return rows.length > 0;

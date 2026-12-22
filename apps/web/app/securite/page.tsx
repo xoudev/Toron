@@ -1,9 +1,9 @@
 import { BrandMark, ThemeToggle } from '@toron/ui';
 import type { Metadata } from 'next';
-import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
-import { auth } from '@/lib/auth';
+import { getSession } from '@/lib/session';
+import { AccountSessionRequired } from '@/components/account-session-required';
 import { safeInternalPath } from '@/lib/safe-path';
 
 import { AccountSecurityClient } from './account-security';
@@ -19,8 +19,9 @@ export default async function SecuritePage({
 }) {
   const raw = (await searchParams)['retour'];
   const retour = safeInternalPath(typeof raw === 'string' ? raw : null);
-  const session = await auth().api.getSession({ headers: await headers() });
+  const session = await getSession();
   if (!session) redirect(`/connexion?suite=${encodeURIComponent('/securite')}`);
+  if (session.session.ssoTenantId) return <AccountSessionRequired title="Sécurité du compte" suite="/securite" />;
 
   return (
     <main className="auth-page org-page">

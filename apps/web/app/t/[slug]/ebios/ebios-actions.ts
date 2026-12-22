@@ -29,7 +29,7 @@ import {
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
-import { authorizeManager, isActionError, logFailure, type ActionResult } from '@/lib/action-guard';
+import { authorizeModule, isActionError, logFailure, type ActionResult } from '@/lib/action-guard';
 import { appDb } from '@/lib/db';
 import { todayParis } from '@/lib/format';
 import { sealExportNow } from '@/lib/seal-export-now';
@@ -40,7 +40,7 @@ const Phase = z.enum(['connaitre', 'rentrer', 'trouver', 'exploiter']);
 const Likelihood = z.enum(['v1', 'v2', 'v3', 'v4']);
 
 export async function createStudyAction(slug: string, input: unknown): Promise<ActionResult<{ id: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ title: z.string().trim().min(2).max(200), scopeId: z.uuid().optional().nullable() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Étude invalide : un intitulé est requis.') };
@@ -58,7 +58,7 @@ export async function createStudyAction(slug: string, input: unknown): Promise<A
 }
 
 export async function updateStudyAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ studyId: z.uuid(), title: z.string().trim().min(2).max(200), scopeId: z.uuid().optional().nullable() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Intitulé d’étude invalide.') };
@@ -75,7 +75,7 @@ export async function updateStudyAction(slug: string, input: unknown): Promise<A
 }
 
 export async function deleteStudyAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ studyId: z.uuid() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence d’étude invalide.') };
@@ -92,7 +92,7 @@ export async function deleteStudyAction(slug: string, input: unknown): Promise<A
 }
 
 export async function setWorkshopAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ studyId: z.uuid(), workshop: z.number().int().min(1).max(5) }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Atelier invalide.') };
@@ -106,7 +106,7 @@ export async function setWorkshopAction(slug: string, input: unknown): Promise<A
 }
 
 export async function saveWorkspaceAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ studyId: z.uuid(), workspaceData: z.record(z.string(), z.unknown()) }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Données d’atelier invalides.') };
@@ -139,7 +139,7 @@ export async function saveWorkspaceAction(slug: string, input: unknown): Promise
 }
 
 export async function addScenarioAction(slug: string, input: unknown): Promise<ActionResult<{ id: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({
     studyId: z.uuid(),
@@ -166,7 +166,7 @@ export async function addScenarioAction(slug: string, input: unknown): Promise<A
 }
 
 export async function updateScenarioAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({
     scenarioId: z.uuid(),
@@ -187,7 +187,7 @@ export async function updateScenarioAction(slug: string, input: unknown): Promis
 }
 
 export async function deleteScenarioAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ scenarioId: z.uuid() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence de scénario invalide.') };
@@ -204,7 +204,7 @@ export async function deleteScenarioAction(slug: string, input: unknown): Promis
 }
 
 export async function addActionAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z
     .object({ scenarioId: z.uuid(), phase: Phase, label: z.string().trim().min(2).max(300), mitreId: z.string().trim().max(20).optional().nullable(), mitreName: z.string().trim().max(80).optional().nullable() })
@@ -221,7 +221,7 @@ export async function addActionAction(slug: string, input: unknown): Promise<Act
 }
 
 export async function updateActionAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z
     .object({ actionId: z.uuid(), phase: Phase, label: z.string().trim().min(2).max(300), mitreId: z.string().trim().max(20).optional().nullable(), mitreName: z.string().trim().max(80).optional().nullable() })
@@ -237,7 +237,7 @@ export async function updateActionAction(slug: string, input: unknown): Promise<
 }
 
 export async function deleteActionAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ actionId: z.uuid() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence d’étape invalide.') };
@@ -251,7 +251,7 @@ export async function deleteActionAction(slug: string, input: unknown): Promise<
 }
 
 export async function generateRiskAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ scenarioId: z.uuid(), scopeId: z.uuid(), gravity: z.number().int().min(1).max(6) }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Génération invalide : choisissez la gravité ; l’étude doit être rattachée à un périmètre.') };
@@ -269,7 +269,7 @@ export async function generateRiskAction(slug: string, input: unknown): Promise<
 }
 
 export async function unlinkRiskAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ scenarioId: z.uuid() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence de scénario invalide.') };
@@ -289,7 +289,7 @@ export async function createActionFromScenarioAction(
   slug: string,
   input: unknown,
 ): Promise<ActionResult<{ actionId: string; title: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ scenarioId: z.uuid() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence de scénario invalide.') };
@@ -367,7 +367,7 @@ export async function createActionFromScenarioAction(
 }
 
 export async function requestEbiosExportAction(slug: string, input: unknown): Promise<ActionResult<{ exportId: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ studyId: z.uuid() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence d’étude invalide.') };
@@ -386,7 +386,7 @@ export async function requestEbiosExportAction(slug: string, input: unknown): Pr
 }
 
 export async function listStudyExportsAction(slug: string, studyId: string): Promise<ActionResult<ExportSummary[]>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.uuid().safeParse(studyId);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };
@@ -399,7 +399,7 @@ export async function listStudyExportsAction(slug: string, studyId: string): Pro
 }
 
 export async function getStudyAction(slug: string, studyId: string): Promise<ActionResult<StudyDetail>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'risques');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.uuid().safeParse(studyId);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };

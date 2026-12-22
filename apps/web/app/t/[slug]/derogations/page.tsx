@@ -20,7 +20,7 @@ export default async function DerogationsPage({ params }: { params: Promise<{ sl
   const { slug } = await params;
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
-  if (!(await getOrganisationOverview(ctx.tenantId)).enabled('derogations')) return <ModuleDisabled slug={slug} module="derogations" role={ctx.role} />;
+  if (!(await getOrganisationOverview(ctx.tenantId)).enabled('derogations')) return <ModuleDisabled slug={slug} module="derogations" access={ctx.access} />;
 
   const today = todayParis();
   const { exceptions, members, controls, assets } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
@@ -61,7 +61,7 @@ export default async function DerogationsPage({ params }: { params: Promise<{ sl
         <ExceptionBoard
           slug={slug}
           today={today}
-          role={ctx.role}
+          access={ctx.access}
           userId={ctx.userId}
           exceptions={exceptions}
           members={members}

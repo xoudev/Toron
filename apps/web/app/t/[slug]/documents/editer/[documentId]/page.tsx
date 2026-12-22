@@ -1,8 +1,8 @@
 import {
   DOCUMENT_CLASSIFICATION_LABEL,
   DOCUMENT_TYPE_LABEL,
-  canApproveVersionRole,
-  canManageControls,
+  canApproveVersion,
+  canEditModule,
   canReadDocument,
   documentTemplate,
   nextSemver,
@@ -34,7 +34,7 @@ export default async function DocumentEditorPage({
 
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
-  if (!canManageControls(ctx.role)) redirect(`/t/${slug}/documents`);
+  if (!canEditModule(ctx.access, 'documents')) redirect(`/t/${slug}/documents`);
 
   const data = await withTenant(appDb().db, ctx.tenantId, async (tx) => {
     const profile = await getOrganisationProfile(tx);
@@ -46,7 +46,7 @@ export default async function DocumentEditorPage({
       })
     ).find((d) => d.id === documentId);
     if (!doc) return null;
-    if (!canReadDocument(ctx.role, ctx.userId, doc)) return null;
+    if (!canReadDocument(ctx.access, ctx.userId, doc)) return null;
     const versions = await listVersions(tx, documentId);
     const latestBodyVersion = versions.find((v) => v.hasBody) ?? null;
     const body = latestBodyVersion ? await getVersionBody(tx, latestBodyVersion.id) : null;
@@ -102,7 +102,7 @@ export default async function DocumentEditorPage({
       nextSemver={data.next}
       hasDraft={data.hasDraft}
       latestStatus={data.latestStatus}
-      canApprove={canApproveVersionRole(ctx.role)}
+      canApprove={canApproveVersion(ctx.access)}
       entityMeta={entityMeta}
     />
   );

@@ -112,6 +112,8 @@ export const memberships = pgTable(
       .notNull()
       .references(() => users.id),
     role: membershipRole('role').notNull().default('lecteur'),
+    /** Rôle personnalisé ; `role` vaut alors « lecteur » (contrainte 0054). */
+    customRoleId: uuid('custom_role_id'),
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -143,6 +145,7 @@ export const invitations = pgTable(
       .references(() => tenants.id),
     email: text('email').notNull(),
     role: membershipRole('role').notNull().default('lecteur'),
+    customRoleId: uuid('custom_role_id'),
     tokenHash: text('token_hash').notNull(),
     invitedBy: uuid('invited_by').references(() => users.id),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),

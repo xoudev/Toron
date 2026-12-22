@@ -1,4 +1,4 @@
-import { canConfigureOrganisation, canManageControls, nis2Qualification, obligationAttention, suggestedObligations } from '@toron/core';
+import { canConfigureOrganisation, canEditModule, nis2Qualification, obligationAttention, suggestedObligations } from '@toron/core';
 import { listEntitiesNis2, listObligations, listTenantMembers, withTenant } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
@@ -56,8 +56,8 @@ export default async function ObligationsPage({ params }: { params: Promise<{ sl
         <ObligationBoard
           slug={slug}
           today={today}
-          canManage={canManageControls(ctx.role)}
-          canConfigure={canConfigureOrganisation(ctx.role)}
+          canManage={canEditModule(ctx.access, 'obligations')}
+          canConfigure={canConfigureOrganisation(ctx.access)}
           entities={entityViews}
           obligations={obligations}
           members={members}

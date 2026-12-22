@@ -36,7 +36,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 import {
-  authorizeManager,
+  authorizeModule,
   authorizeRole,
   isActionError,
   logFailure,
@@ -61,7 +61,7 @@ const Shape = {
 };
 
 export async function createSupplierAction(slug: string, input: unknown): Promise<ActionResult<{ id: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'fournisseurs');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object(Shape).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Fournisseur invalide : un nom et un niveau sont requis.') };
@@ -81,7 +81,7 @@ export async function createSupplierAction(slug: string, input: unknown): Promis
 }
 
 export async function updateSupplierAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'fournisseurs');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ supplierId: z.uuid(), ...Shape }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Modifications invalides.') };
@@ -138,7 +138,7 @@ class RequestAlreadyClosed extends Error {}
 const REQUEST_CLOSED = 'Cette réponse a déjà été examinée ou la demande a été annulée : rechargez la fiche.';
 
 export async function recordSupplierAssessmentAction(slug: string, input: unknown): Promise<ActionResult<{ score: number }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'fournisseurs');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = AssessmentSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Évaluation incomplète : répondez à chaque question (« Sans objet » si elle ne s’applique pas).') };
@@ -211,7 +211,7 @@ function portalLink(token: string): string {
 }
 
 export async function createSupplierRequestAction(slug: string, input: unknown): Promise<ActionResult<{ link: string; expiresOn: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'fournisseurs');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = RequestSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', parsed.error.issues[0]?.message ?? 'Demande invalide : vérifiez le contact et l’échéance.') };
@@ -241,7 +241,7 @@ export async function createSupplierRequestAction(slug: string, input: unknown):
 }
 
 export async function renewSupplierRequestLinkAction(slug: string, input: unknown): Promise<ActionResult<{ link: string; expiresOn: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'fournisseurs');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ requestId: z.uuid(), dueOn: Day }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Échéance invalide : choisissez une date.') };
@@ -263,7 +263,7 @@ export async function renewSupplierRequestLinkAction(slug: string, input: unknow
 }
 
 export async function cancelSupplierRequestAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'fournisseurs');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ requestId: z.uuid() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };
@@ -290,7 +290,7 @@ const AttestationSchema = z.object({
 });
 
 export async function addSupplierAttestationAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'fournisseurs');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = AttestationSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Attestation invalide : choisissez un type et des dates au format JJ/MM/AAAA.') };
@@ -314,7 +314,7 @@ export async function addSupplierAttestationAction(slug: string, input: unknown)
 }
 
 export async function removeSupplierAttestationAction(slug: string, attestationId: string): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'fournisseurs');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.uuid().safeParse(attestationId);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };
@@ -333,7 +333,7 @@ export async function removeSupplierAttestationAction(slug: string, attestationI
 }
 
 export async function requestSupplierActionAction(slug: string, input: unknown): Promise<ActionResult<{ id: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'fournisseurs');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({
     supplierId: z.uuid(),

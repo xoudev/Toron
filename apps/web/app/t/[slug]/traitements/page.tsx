@@ -1,6 +1,6 @@
 import {
   OBLIGATION_STATUS_LABEL,
-  canManageControls,
+  canEditModule,
   dsarDeadlineState,
   processingGaps,
   processorAgreementState,
@@ -140,7 +140,7 @@ export default async function TraitementsPage({
             <ProcessingBoard
               slug={slug}
               today={today}
-              canManage={canManageControls(ctx.role)}
+              canManage={canEditModule(ctx.access, 'traitements')}
               items={items}
               suppliers={suppliers.map((s) => ({ id: s.id, name: s.name }))}
               members={members}
@@ -150,7 +150,7 @@ export default async function TraitementsPage({
         ) : tab === 'aipd' ? (
           <DpiaBoard
             slug={slug}
-            canManage={canManageControls(ctx.role)}
+            canManage={canEditModule(ctx.access, 'traitements')}
             dpias={dpias}
             processings={items.map((p) => ({ id: p.id, name: p.name }))}
             members={members.map((m) => ({ id: m.userId, name: m.name }))}
@@ -159,7 +159,7 @@ export default async function TraitementsPage({
           <DsarBoard
             slug={slug}
             today={today}
-            canManage={canManageControls(ctx.role)}
+            canManage={canEditModule(ctx.access, 'traitements')}
             dsars={dsars}
             members={members.map((m) => ({ id: m.userId, name: m.name }))}
           />

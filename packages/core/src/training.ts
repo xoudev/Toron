@@ -4,7 +4,7 @@
  * dirigeants à jour, bilan sur douze mois, saisie valide.
  */
 
-import { canManageControls, type MembershipRole } from './authz.ts';
+import { canEditModule, type AccessSubject, type MembershipRole } from './authz.ts';
 import { addMonthsIso } from './dates.ts';
 import { daysUntil } from './work.ts';
 
@@ -65,8 +65,8 @@ export const TRAINING_SESSION_STATE_LABEL: Record<TrainingSessionState, string> 
 };
 
 /** Planifier et enregistrer des sessions : les rôles qui gèrent les contrôles, pas le lecteur ni l'auditeur. */
-export function canManageTraining(role: MembershipRole): boolean {
-  return canManageControls(role);
+export function canManageTraining(subject: AccessSubject): boolean {
+  return canEditModule(subject, 'sensibilisation');
 }
 
 export function trainingSessionState(heldOn: string, today: string): TrainingSessionState {

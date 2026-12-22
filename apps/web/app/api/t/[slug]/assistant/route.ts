@@ -119,7 +119,7 @@ export async function POST(
     const rag = await collectTenantRagContext(tx, {
       slug,
       tenantName: ctx.tenantName,
-      role: ctx.role,
+      access: ctx.access,
       userId: ctx.userId,
     });
     return {

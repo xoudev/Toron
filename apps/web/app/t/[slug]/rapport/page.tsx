@@ -131,7 +131,7 @@ export default async function RapportDirectionPage({ params }: { params: Promise
           )}
         </section>
 
-        <SealedVersions slug={slug} versions={versions} canSeal={canConfigureOrganisation(ctx.role)} />
+        <SealedVersions slug={slug} versions={versions} canSeal={canConfigureOrganisation(ctx.access)} />
 
         <p className="board-foot">
           Établi à partir des registres de Toron le {frDate(today)}. Les qualifications NIS 2 sont indicatives ;

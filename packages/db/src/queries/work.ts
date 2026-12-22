@@ -145,8 +145,10 @@ export async function listMyWork(tx: TenantTx, userId: string): Promise<WorkItem
     SELECT 'derogation', e.id, e.title, e.starts_on::text, 'decision'
       FROM policy_exceptions e
       WHERE e.status = 'demandee' AND e.requested_by <> ${userId} AND e.owner_user_id <> ${userId}
-        AND EXISTS (SELECT 1 FROM memberships m
-                    WHERE m.user_id = ${userId} AND m.role::text IN (${sql.join(EXCEPTION_DECIDER_ROLES.map((r) => sql`${r}`), sql`, `)}))
+        AND EXISTS (SELECT 1 FROM memberships m LEFT JOIN custom_roles cr ON cr.id = m.custom_role_id
+                    WHERE m.user_id = ${userId}
+                      AND (m.role::text IN (${sql.join(EXCEPTION_DECIDER_ROLES.map((r) => sql`${r}`), sql`, `)})
+                           OR cr.permissions->>'organisation' = 'gestion'))
     UNION ALL
     -- Formation cybersécurité d'un dirigeant (NIS 2, art. 20) : à renouveler
     -- un an après la dernière session « dirigeants » suivie, sans échéance

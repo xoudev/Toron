@@ -5,14 +5,13 @@ import {
 } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
-import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
-import { auth } from '@/lib/auth';
 import { appDb } from '@/lib/db';
 import { env } from '@/lib/env';
 import { getS3Config } from '@/lib/evidence-storage';
 import { getOidcConfig } from '@/lib/oidc';
+import { getSession } from '@/lib/session';
 import { getTenantContext } from '@/lib/tenant-context-cache';
 
 import { ParametresClient } from './parametres-client';
@@ -39,7 +38,7 @@ export default async function ParametresPage({
   const filtre = typeof sp['filtre'] === 'string' ? sp['filtre'].slice(0, 40) : '';
   const page = Math.max(1, Number.parseInt(typeof sp['page'] === 'string' ? sp['page'] : '1', 10) || 1);
 
-  const session = await auth().api.getSession({ headers: await headers() });
+  const session = await getSession();
   const now = new Date();
 
   const data = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
@@ -88,8 +87,8 @@ export default async function ParametresPage({
           slug={slug}
           section={section}
           viewer={{
-            userId: ctx.userId, role: ctx.role, twoFactorEnabled: Boolean(session?.user.twoFactorEnabled),
-            canConfigure: canConfigureOrganisation(ctx.role), canManageMembers: canManageMembers(ctx.role),
+            userId: ctx.userId, role: ctx.access.role, viaSso: ctx.viaSso, twoFactorEnabled: Boolean(session?.user.twoFactorEnabled),
+            canConfigure: canConfigureOrganisation(ctx.access), canManageMembers: canManageMembers(ctx.access.role),
           }}
           profile={data.profile}
           entities={data.entities}

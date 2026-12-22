@@ -1,4 +1,4 @@
-import { canManageControls, defaultRiskScale } from '@toron/core';
+import { IMPORT_TARGET_MODULE, canEditModule, defaultRiskScale, type ImportTarget } from '@toron/core';
 import { getActiveScale, withTenant } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
@@ -17,7 +17,8 @@ export default async function ImportPage({ params }: { params: Promise<{ slug: s
   const { slug } = await params;
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
-  if (!canManageControls(ctx.role)) redirect(`/t/${slug}`);
+  const targets = (Object.keys(IMPORT_TARGET_MODULE) as ImportTarget[]).filter((t) => canEditModule(ctx.access, IMPORT_TARGET_MODULE[t]));
+  if (targets.length === 0) redirect(`/t/${slug}`);
   // Les cotations de risque importées sont validées contre l'échelle active
   // (celle par défaut tant qu'aucune n'est posée : l'import la pose à l'identique).
   const riskScaleSize =
@@ -36,7 +37,7 @@ export default async function ImportPage({ params }: { params: Promise<{ slug: s
             </p>
           </div>
         </div>
-        <ImportWizard slug={slug} riskScaleSize={riskScaleSize} />
+        <ImportWizard slug={slug} targets={targets} riskScaleSize={riskScaleSize} />
       </main>
     </>
   );

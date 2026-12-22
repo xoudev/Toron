@@ -387,6 +387,8 @@ export {
   unlinkRequirement,
   listDocumentRequirementIds,
   listDocumentsCoveringRequirement,
+  listUnreadableDocumentIds,
+  type DocumentReader,
   type CreateDocumentInput,
   type UpdateDocumentInput,
   type DocumentRef,
@@ -482,6 +484,7 @@ export {
   revokeApiKeyRecord,
   resolveApiKeyByHash,
   listWebhooks,
+  listWebhookTargets,
   createWebhookRecord,
   setWebhookActive,
   deleteWebhookRecord,
@@ -489,6 +492,7 @@ export {
   type ApiKeyRow,
   type ResolvedApiKey,
   type WebhookRow,
+  type WebhookTarget,
 } from './queries/integrations.ts';
 export {
   getTenantSsoConfig,
@@ -498,6 +502,7 @@ export {
   listPublicSsoProviders,
   resolveSsoConfig,
   jitProvisionSsoMembership,
+  renameManagedUser,
   type TenantSsoConfigRow,
   type UpsertTenantSsoInput,
   type PublicSsoProvider,

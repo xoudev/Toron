@@ -215,6 +215,22 @@ export async function jitProvisionSsoMembership(
   await db.execute(sql`SELECT jit_provision_sso_membership(${tenantId}::uuid, ${userId}::uuid, ${role}::membership_role)`);
 }
 
+/**
+ * Renomme un compte pour l'annuaire d'une organisation (rôle d'identité). Un
+ * compte est commun à toute l'instance : l'annuaire d'une organisation n'en
+ * dispose que si la personne n'appartient à aucune autre.
+ */
+export async function renameManagedUser(db: Db, input: { tenantId: string; userId: string; name: string }): Promise<boolean> {
+  const rows = await db.execute(sql`
+    UPDATE users SET name = ${input.name}
+     WHERE id = ${input.userId}::uuid AND name <> ${input.name}
+       AND EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = users.id AND m.tenant_id = ${input.tenantId}::uuid)
+       AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = users.id AND m.tenant_id <> ${input.tenantId}::uuid)
+    RETURNING id
+  `);
+  return (rows as unknown as unknown[]).length > 0;
+}
+
 /** Ferme les sessions ouvertes par le SSO d'une organisation (rôle d'identité). */
 export async function revokeSsoSessions(db: Db, tenantId: string): Promise<number> {
   const rows = await db.delete(schema.sessions).where(eq(schema.sessions.ssoTenantId, tenantId)).returning({ id: schema.sessions.id });

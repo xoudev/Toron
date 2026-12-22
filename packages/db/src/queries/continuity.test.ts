@@ -76,7 +76,7 @@ const EXERCISE: ContinuityExerciseInput = {
   status: 'realise', result: 'atteint', recoveryMinutes: 90, findings: null, evidenceId: null, leadUserId: DEMO.userClaire,
 };
 
-const activities = (tenantId: string = T) => withTenant(app.db, tenantId, (tx) => listContinuityActivities(tx, TODAY));
+const activities = (tenantId: string = T) => withTenant(app.db, tenantId, (tx) => listContinuityActivities(tx, TODAY, { access: { role: 'owner', custom: null }, userId: DEMO.userClaire }));
 
 describe('bilan d’impact des activités critiques', () => {
   it('le seed porte quatre activités, les plus critiques d’abord, avec dépendances et dernier exercice', async () => {

@@ -1,5 +1,5 @@
 import { parseCustomPermissions, type Access, type MembershipRole } from '@toron/core';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, sql, type SQL } from 'drizzle-orm';
 
 import type { Db } from '../client.ts';
 import * as schema from '../schema/index.ts';
@@ -78,6 +78,15 @@ export interface MemberAccess {
  * l'organisation est donc explicite ici.
  */
 export async function resolveMemberAccess(db: Db, tenantId: string, userId: string): Promise<MemberAccess | null> {
+  return readMemberAccess(db, and(eq(schema.memberships.tenantId, tenantId), eq(schema.memberships.userId, userId)));
+}
+
+/** Même lecture dans le contexte d'une organisation : la politique RLS borne le résultat. */
+export async function getMemberAccess(tx: TenantTx, userId: string): Promise<MemberAccess | null> {
+  return readMemberAccess(tx, eq(schema.memberships.userId, userId));
+}
+
+async function readMemberAccess(db: Pick<Db, 'select'>, member: SQL | undefined): Promise<MemberAccess | null> {
   const [row] = await db.select({
     role: schema.memberships.role, expiresAt: schema.memberships.expiresAt,
     customId: schema.customRoles.id, customName: schema.customRoles.name, customPermissions: schema.customRoles.permissions,
@@ -86,7 +95,7 @@ export async function resolveMemberAccess(db: Db, tenantId: string, userId: stri
       eq(schema.customRoles.id, schema.memberships.customRoleId),
       eq(schema.customRoles.tenantId, schema.memberships.tenantId),
     ))
-    .where(and(eq(schema.memberships.tenantId, tenantId), eq(schema.memberships.userId, userId)));
+    .where(member);
   if (!row) return null;
   const custom = row.customId && row.customName
     ? { id: row.customId, name: row.customName, permissions: parseCustomPermissions(row.customPermissions) }

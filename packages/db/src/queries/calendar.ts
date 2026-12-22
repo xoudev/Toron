@@ -2,12 +2,18 @@ import type { CalendarEvent } from '@toron/core';
 import { sql } from 'drizzle-orm';
 
 import type { TenantTx } from '../tenant.ts';
+import { listUnreadableDocumentIds, type DocumentReader } from './documents.ts';
 
 /**
  * Agrège toutes les échéances vivantes du SMSI/GRC d'une organisation dans un
  * flux unique trié par date, sans aucune double saisie.
  */
-export async function listCalendarEvents(tx: TenantTx, slug: string, todayIso: string): Promise<CalendarEvent[]> {
+export async function listCalendarEvents(
+  tx: TenantTx,
+  input: { slug: string; today: string; reader: DocumentReader },
+): Promise<CalendarEvent[]> {
+  const { slug, today: todayIso } = input;
+  const hidden = await listUnreadableDocumentIds(tx, input.reader);
   const base = `/t/${slug}`;
   const events: CalendarEvent[] = [];
 
@@ -98,6 +104,7 @@ export async function listCalendarEvents(tx: TenantTx, slug: string, todayIso: s
     });
   }
   for (const r of docsRows as unknown as { id: string; title: string; d: string }[]) {
+    if (hidden.has(r.id)) continue;
     events.push({
       id: `doc-${r.id}`,
       date: r.d,

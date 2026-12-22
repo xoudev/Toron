@@ -15,6 +15,7 @@ import { eq, sql } from 'drizzle-orm';
 
 import * as schema from '../schema/index.ts';
 import type { TenantTx } from '../tenant.ts';
+import { CLASSIFIED_DOCUMENT_TITLE, listUnreadableDocumentIds, type DocumentReader } from './documents.ts';
 
 // ── Continuité d'activité (migration 0035) ─────────────────────────────
 // Opère sur une TenantTx (RLS active) : chaque table, et les jointures vers
@@ -71,7 +72,11 @@ interface RawActivity {
 }
 
 /** Activités critiques, les plus critiques d'abord, avec dépendances et dernier exercice. */
-export async function listContinuityActivities(tx: TenantTx, today: string): Promise<ContinuityActivityRow[]> {
+export async function listContinuityActivities(tx: TenantTx, today: string, reader: DocumentReader): Promise<ContinuityActivityRow[]> {
+  return loadActivities(tx, today, await listUnreadableDocumentIds(tx, reader));
+}
+
+async function loadActivities(tx: TenantTx, today: string, hidden: ReadonlySet<string>): Promise<ContinuityActivityRow[]> {
   const rows = (await tx.execute(sql`
     SELECT a.id, a.name, a.description, a.owner_user_id, u.name AS owner_name, a.process_id, p.name AS process_name,
            a.criticality, a.rto_hours, a.rpo_hours, a.degraded_mode, a.plan_document_id, d.title AS plan_document_title,
@@ -113,7 +118,7 @@ export async function listContinuityActivities(tx: TenantTx, today: string): Pro
       rpoHours,
       degradedMode: r.degraded_mode,
       planDocumentId: r.plan_document_id,
-      planDocumentTitle: r.plan_document_title,
+      planDocumentTitle: r.plan_document_id && hidden.has(r.plan_document_id) ? CLASSIFIED_DOCUMENT_TITLE : r.plan_document_title,
       assessedOn: r.assessed_on,
       biaDueOn: biaReviewDue(r.assessed_on),
       assets: parseJson<Ref[]>(r.assets),
@@ -378,7 +383,7 @@ export type ContinuityOverview = ContinuitySummary & { exercisesPlanned: number;
 
 /** Vue de pilotage : activités, exercices planifiés et réalisés sur douze mois. */
 export async function getContinuityOverview(tx: TenantTx, today: string): Promise<ContinuityOverview> {
-  const activities = await listContinuityActivities(tx, today);
+  const activities = await loadActivities(tx, today, new Set());
   const since = addMonthsIso(today, -EXERCISE_WINDOW_MONTHS);
   const [counts] = (await tx.execute(sql`
     SELECT count(*) FILTER (WHERE status = 'planifie' AND scheduled_on >= ${today}) AS planned,

@@ -1,14 +1,16 @@
 import { createHash } from 'node:crypto';
 
 import {
+  canReadDocument,
   normalizeDocumentStyle,
   reviewOverdue,
+  type Access,
   type DocumentClassification,
   type DocumentStyleConfig,
   type DocumentType,
   type DocumentVersionStatus,
 } from '@toron/core';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 
 import * as schema from '../schema/index.ts';
 import type { TenantTx } from '../tenant.ts';
@@ -622,6 +624,33 @@ export interface CoveringDocument {
   title: string;
   type: DocumentType;
   latestStatus: DocumentVersionStatus | null;
+}
+
+/** Affiché à la place du titre d'un document que le lecteur ne peut pas ouvrir. */
+export const CLASSIFIED_DOCUMENT_TITLE = 'Document à diffusion restreinte';
+
+/** Personne pour qui une liste est préparée. */
+export interface DocumentReader {
+  access: Access;
+  userId: string;
+}
+
+/**
+ * Documents classifiés que cette personne ne peut pas ouvrir. Les écrans qui
+ * citent un document hors du registre (calendrier, continuité, audits, export)
+ * s'en servent pour taire jusqu'à son titre.
+ */
+export async function listUnreadableDocumentIds(tx: TenantTx, reader: DocumentReader): Promise<Set<string>> {
+  const rows = await tx
+    .select({
+      id: schema.documents.id,
+      classification: schema.documents.classification,
+      ownerUserId: schema.documents.ownerUserId,
+      allowedUserIds: schema.documents.allowedUserIds,
+    })
+    .from(schema.documents)
+    .where(inArray(schema.documents.classification, ['confidentiel', 'restreint']));
+  return new Set(rows.filter((d) => !canReadDocument(reader.access, reader.userId, d)).map((d) => d.id));
 }
 
 export async function listDocumentsCoveringRequirement(

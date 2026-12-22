@@ -122,7 +122,6 @@ export interface WebhookRow {
   id: string;
   name: string;
   url: string;
-  secret: string;
   events: string[];
   active: boolean;
   createdAt: Date;
@@ -133,7 +132,7 @@ export interface WebhookRow {
 
 export async function listWebhooks(tx: TenantTx): Promise<WebhookRow[]> {
   const rows = await tx.execute(sql`
-    SELECT w.id, w.name, w.url, w.secret, w.events, w.active, w.created_at::text AS created_at,
+    SELECT w.id, w.name, w.url, w.events, w.active, w.created_at::text AS created_at,
            d.status_code AS last_status, d.ok AS last_ok, d.delivered_at::text AS last_delivered_at
       FROM webhooks w
       LEFT JOIN LATERAL (
@@ -149,7 +148,6 @@ export async function listWebhooks(tx: TenantTx): Promise<WebhookRow[]> {
     id: string;
     name: string;
     url: string;
-    secret: string;
     events: string[];
     active: boolean;
     created_at: string;
@@ -160,7 +158,6 @@ export async function listWebhooks(tx: TenantTx): Promise<WebhookRow[]> {
     id: r.id,
     name: r.name,
     url: r.url,
-    secret: r.secret,
     events: r.events ?? [],
     active: r.active,
     createdAt: new Date(r.created_at),
@@ -170,12 +167,33 @@ export async function listWebhooks(tx: TenantTx): Promise<WebhookRow[]> {
   }));
 }
 
+export interface WebhookTarget {
+  id: string;
+  name: string;
+  url: string;
+  /** Chiffré avec le secret applicatif ; en clair pour un webhook créé avant ce chiffrement. */
+  signingSecret: string;
+  events: string[];
+  active: boolean;
+}
+
+/** Destinataires avec leur secret de signature : pour l'envoi seulement, jamais pour un écran. */
+export async function listWebhookTargets(tx: TenantTx): Promise<WebhookTarget[]> {
+  return tx
+    .select({
+      id: schema.webhooks.id, name: schema.webhooks.name, url: schema.webhooks.url,
+      signingSecret: schema.webhooks.secret, events: schema.webhooks.events, active: schema.webhooks.active,
+    })
+    .from(schema.webhooks);
+}
+
 export async function createWebhookRecord(
   tx: TenantTx,
   input: {
     tenantId: string;
     name: string;
     url: string;
+    /** Secret de signature déjà chiffré. */
     secret: string;
     events: string[];
     createdBy: string;

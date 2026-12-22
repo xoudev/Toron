@@ -18,6 +18,7 @@ import {
   generateDocumentPrintHtml,
   type DocumentExportPayload,
 } from '@/lib/document-server-export';
+import { readJsonBody } from '@/lib/json-body';
 import { getTenantContext } from '@/lib/tenant-context-cache';
 
 export const dynamic = 'force-dynamic';
@@ -46,13 +47,9 @@ export async function POST(
     return new Response('Accès refusé', { status: 403 });
   }
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return new Response('JSON invalide', { status: 400 });
-  }
-  const parsed = PreviewExportSchema.safeParse(body);
+  const body = await readJsonBody(req, 8 * 1024 * 1024);
+  if (!body.ok) return new Response('JSON invalide', { status: 400 });
+  const parsed = PreviewExportSchema.safeParse(body.value);
   if (!parsed.success) {
     return new Response('Paramètres d’export invalides', { status: 400 });
   }
@@ -123,6 +120,8 @@ export async function POST(
   return new Response(generateDocumentPrintHtml(payload), {
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
+      // Ouvert malgré tout dans le navigateur, le fichier n'a ni script ni accès à la session.
+      'Content-Security-Policy': "sandbox; default-src 'none'; img-src data: https:; style-src 'unsafe-inline'",
       'Content-Disposition': `attachment; filename="${filename}"`,
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'private, no-store',

@@ -10,7 +10,7 @@ export interface OpenApiEndpointSummary {
   tag: string;
   summary: string;
   description: string;
-  auth: 'Bearer API Key (trn_live_*)' | 'Bearer SCIM Token (trn_scim_*)' | 'Public' | 'Optional METRICS_TOKEN';
+  auth: 'Bearer API Key (trn_live_*)' | 'Bearer SCIM Token (trn_scim_*)' | 'Public' | 'Bearer METRICS_TOKEN';
   sampleBody?: Record<string, unknown>;
 }
 
@@ -36,8 +36,8 @@ export const OPENAPI_ENDPOINTS: OpenApiEndpointSummary[] = [
     path: '/api/metrics',
     tag: 'Observabilité',
     summary: 'Métriques Prometheus (OpenMetrics)',
-    description: 'Expose les métriques runtime, mémoire, latence DB et compteurs API/SCIM au format texte Prometheus.',
-    auth: 'Optional METRICS_TOKEN',
+    description: 'Expose les métriques runtime, mémoire, latence DB et compteurs API/SCIM au format texte Prometheus. Fermée (404) tant que METRICS_TOKEN n’est pas défini.',
+    auth: 'Bearer METRICS_TOKEN',
   },
   {
     method: 'GET',

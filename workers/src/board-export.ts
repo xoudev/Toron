@@ -1,6 +1,8 @@
 import { NIS2_REGISTRATION_LABEL, NIS2_STATUS_LABEL, OBLIGATION_REGIME_LABEL, refCodeFor } from '@toron/core';
-import { failExport, loadBoardReport, sealExport, withTenant, type ClaimedExport, type Db } from '@toron/db';
+import { loadBoardReport, sealExport, withTenant, type ClaimedExport, type Db } from '@toron/db';
 import { compileBoard, randomVerifySlug, sha256Hex, type BoardModel } from '@toron/typst';
+
+import { recordExportFailure } from './export-failure.ts';
 
 const DATE_FORMAT = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Paris' });
 const DAY_FORMAT = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' });
@@ -76,8 +78,7 @@ export async function processBoardExport(db: Db, job: ClaimedExport, publicBaseU
     const sha256 = sha256Hex(pdf);
     await withTenant(db, job.tenantId, (tx) => sealExport(tx, { exportId: job.id, pdf, sha256, verifySlug: slug }));
   } catch (err) {
-    const message = err instanceof Error ? err.message.slice(0, 400) : 'Erreur inconnue';
-    await withTenant(db, job.tenantId, (tx) => failExport(tx, job.id, message)).catch(() => {});
+    await recordExportFailure(db, job, err);
     throw err;
   }
 }

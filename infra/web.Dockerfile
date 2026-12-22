@@ -18,17 +18,20 @@ COPY packages/typst/package.json packages/typst/
 COPY packages/mail/package.json packages/mail/
 COPY packages/integrations/package.json packages/integrations/
 COPY workers/package.json workers/
-# Corepack n'est plus livré avec Node 26 : pnpm est installé par npm, à la
-# version exacte du champ packageManager de package.json (source unique, la
-# même qu'en CI), sans exécution de scripts d'installation.
-RUN npm install --global --ignore-scripts --no-audit --no-fund \
-      "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
+# Corepack n'est plus livré avec Node 26 : pnpm est installé par npm ci, qui
+# vérifie l'empreinte figée dans infra/pnpm/package-lock.json, sans exécuter de
+# script d'installation. Version identique au champ packageManager (testé).
+COPY infra/pnpm/package.json infra/pnpm/package-lock.json /opt/pnpm/
+RUN npm ci --prefix /opt/pnpm --ignore-scripts --no-audit --no-fund \
+ && ln -s /opt/pnpm/node_modules/.bin/pnpm /usr/local/bin/pnpm
 RUN pnpm install --frozen-lockfile
 COPY tsconfig.base.json ./
 COPY apps/web apps/web
 COPY packages packages
 COPY workers workers
-RUN pnpm --filter @toron/web build
+# Next fige cette liste dans l'image : elle se règle à la construction.
+ARG SERVER_ACTION_ALLOWED_ORIGINS=""
+RUN SERVER_ACTION_ALLOWED_ORIGINS="$SERVER_ACTION_ALLOWED_ORIGINS" pnpm --filter @toron/web build
 
 # ── Image d'exécution minimale ───────────────────────────────────────
 FROM docker.io/library/node:26.15.1-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f AS run

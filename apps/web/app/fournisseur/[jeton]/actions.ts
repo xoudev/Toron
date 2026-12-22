@@ -1,14 +1,14 @@
 'use server';
 
 import {
-  PORTAL_COMMENT_MAX, SUPPLIER_ANSWERS, appError, cleanPortalDraft, portalAccess, portalMissing,
+  PORTAL_COMMENT_MAX, SUPPLIER_ANSWERS, appError, cleanPortalDraft, clientIpFrom, portalAccess, portalMissing,
 } from '@toron/core';
 import { notifySupplierResponse, resolvePortalRequest, savePortalDraft, withTenant, writeAuditEntry } from '@toron/db';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { z } from 'zod';
 
-import { logFailure, normalizeIp, type ActionResult } from '@/lib/action-guard';
+import { logFailure, type ActionResult } from '@/lib/action-guard';
 import { appDb } from '@/lib/db';
 import { todayParis } from '@/lib/format';
 
@@ -81,7 +81,7 @@ export async function savePortalAction(token: string, input: unknown): Promise<A
         objectType: 'supplier_request',
         objectId: request.requestId,
         after: { answered: Object.keys(draft.answers).length, comments: Object.keys(draft.comments).length },
-        ip: normalizeIp(h.get('x-forwarded-for')),
+        ip: clientIpFrom(h),
         userAgent: h.get('user-agent') || undefined,
       });
       if (submit) await notifySupplierResponse(tx, { tenantId: request.tenantId, slug: request.organisationSlug, requestId: request.requestId });

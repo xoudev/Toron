@@ -1,10 +1,11 @@
 import 'server-only';
 
 import { signWebhookPayload, type WebhookEvent } from '@toron/core';
-import { listWebhooks, recordWebhookDelivery, withTenant } from '@toron/db';
-import { OutboundError, safeFetch } from '@toron/integrations';
+import { listWebhookTargets, recordWebhookDelivery, withTenant, type WebhookTarget } from '@toron/db';
+import { OutboundError, decryptIntegrationSecret, safeFetch } from '@toron/integrations';
 
 import { appDb } from './db';
+import { env } from './env';
 import { outboundPolicy } from './integrations';
 
 export interface WebhookTestResult {
@@ -13,11 +14,14 @@ export interface WebhookTestResult {
   error?: string;
 }
 
+/** Les webhooks créés avant le chiffrement gardent leur secret en clair, reconnaissable à son préfixe. */
+function signingSecret(stored: string): string {
+  return stored.startsWith('whsec_') ? stored : decryptIntegrationSecret(stored, env().BETTER_AUTH_SECRET);
+}
+
 async function deliverSingleWebhook(input: {
   tenantId: string;
-  webhookId: string;
-  url: string;
-  secret: string;
+  target: WebhookTarget;
   event: WebhookEvent;
   data: Record<string, unknown>;
 }): Promise<WebhookTestResult> {
@@ -27,14 +31,14 @@ async function deliverSingleWebhook(input: {
     timestamp: new Date().toISOString(),
     data: input.data,
   });
-  const signature = signWebhookPayload(input.secret, ts, rawBody);
 
   let statusCode: number | null = null;
   let ok = false;
   let errorMessage: string | null = null;
 
   try {
-    const res = await safeFetch(input.url, {
+    const signature = signWebhookPayload(signingSecret(input.target.signingSecret), ts, rawBody);
+    const res = await safeFetch(input.target.url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -49,13 +53,13 @@ async function deliverSingleWebhook(input: {
     ok = res.ok;
     if (!ok) errorMessage = `HTTP ${res.status}`;
   } catch (err) {
-    errorMessage = err instanceof OutboundError ? err.message : 'Erreur réseau';
+    errorMessage = err instanceof OutboundError ? err.message : 'Envoi impossible : si le secret applicatif a changé, recréez ce webhook.';
   }
 
   await withTenant(appDb().db, input.tenantId, (tx) =>
     recordWebhookDelivery(tx, {
       tenantId: input.tenantId,
-      webhookId: input.webhookId,
+      webhookId: input.target.id,
       event: input.event,
       statusCode,
       ok,
@@ -73,18 +77,11 @@ export async function dispatchTenantWebhooks(
   data: Record<string, unknown>,
 ): Promise<void> {
   try {
-    const hooks = await withTenant(appDb().db, tenantId, (tx) => listWebhooks(tx));
+    const hooks = await withTenant(appDb().db, tenantId, (tx) => listWebhookTargets(tx));
     const targets = hooks.filter((h) => h.active && (h.events.includes(event) || h.events.includes('*')));
     await Promise.allSettled(
       targets.map((h) =>
-        deliverSingleWebhook({
-          tenantId,
-          webhookId: h.id,
-          url: h.url,
-          secret: h.secret,
-          event,
-          data,
-        }),
+        deliverSingleWebhook({ tenantId, target: h, event, data }),
       ),
     );
   } catch {
@@ -94,13 +91,11 @@ export async function dispatchTenantWebhooks(
 
 export async function sendTestWebhook(
   tenantId: string,
-  webhook: { id: string; url: string; secret: string; name: string },
+  webhook: WebhookTarget,
 ): Promise<WebhookTestResult> {
   return deliverSingleWebhook({
     tenantId,
-    webhookId: webhook.id,
-    url: webhook.url,
-    secret: webhook.secret,
+    target: webhook,
     event: 'webhook.test',
     data: { message: 'Test de connectivité Toron GRC', webhookName: webhook.name },
   });

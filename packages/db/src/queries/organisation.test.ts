@@ -123,12 +123,12 @@ describe('export complet des données', () => {
     expect(names).not.toContain('users');
     expect(names).not.toContain('sessions');
 
-    const fromA = await withTenant(app.db, a.id, (tx) => exportTenantData(tx));
+    const fromA = await withTenant(app.db, a.id, (tx) => exportTenantData(tx, { access: { role: 'owner', custom: null }, userId }));
     expect(fromA.counts['scopes']).toBe(1);
     expect(fromA.counts['exports']).toBe(0);
     expect((fromA.tables['scopes']![0] as { tenant_id: string }).tenant_id).toBe(a.id);
 
-    const fromB = await withTenant(app.db, b.id, (tx) => exportTenantData(tx));
+    const fromB = await withTenant(app.db, b.id, (tx) => exportTenantData(tx, { access: { role: 'owner', custom: null }, userId }));
     const exported = fromB.tables['exports']![0]!;
     expect(exported).not.toHaveProperty('pdf');
     expect(exported['pdf_bytes']).toBe(5);

@@ -12,6 +12,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../client.ts';
 import * as schema from '../schema/index.ts';
 import type { TenantTx } from '../tenant.ts';
+import { CLASSIFIED_DOCUMENT_TITLE, listUnreadableDocumentIds, type DocumentReader } from './documents.ts';
 
 // ── 1. TRUST CENTER ─────────────────────────────────────────────────────
 
@@ -511,7 +512,8 @@ export interface PbcRequestRow {
   createdAt: Date;
 }
 
-export async function listPbcRequests(tx: TenantTx): Promise<PbcRequestRow[]> {
+export async function listPbcRequests(tx: TenantTx, reader: DocumentReader): Promise<PbcRequestRow[]> {
+  const hidden = await listUnreadableDocumentIds(tx, reader);
   const rows = await tx.execute(sql`
     SELECT p.id, p.audit_id, a.title AS audit_title, p.code, p.title, p.description,
            p.assignee_id, u.name AS assignee_name, p.due_date::text, p.status,
@@ -534,7 +536,8 @@ export async function listPbcRequests(tx: TenantTx): Promise<PbcRequestRow[]> {
     id: r.id, auditId: r.audit_id, auditTitle: r.audit_title, code: r.code, title: r.title,
     description: r.description, assigneeId: r.assignee_id, assigneeName: r.assignee_name,
     dueDate: r.due_date, status: r.status, evidenceId: r.evidence_id, evidenceTitle: r.evidence_title,
-    documentId: r.document_id, documentTitle: r.document_title,
+    documentId: r.document_id,
+    documentTitle: r.document_id && hidden.has(r.document_id) ? CLASSIFIED_DOCUMENT_TITLE : r.document_title,
     responseNote: r.response_note, auditorComment: r.auditor_comment, createdAt: new Date(r.created_at),
   }));
 }

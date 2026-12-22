@@ -1,8 +1,7 @@
-import { csvFileName, toCsv, type CsvColumn } from '@toron/core';
+import { clientIpFrom, csvFileName, toCsv, type CsvColumn } from '@toron/core';
 import { listAuditLog, withTenant, writeAuditEntry, type AuditRow } from '@toron/db';
 import { headers } from 'next/headers';
 
-import { normalizeIp } from '@/lib/action-guard';
 import { appDb } from '@/lib/db';
 import { todayParis } from '@/lib/format';
 import { getTenantContext } from '@/lib/tenant-context-cache';
@@ -49,7 +48,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     await writeAuditEntry(tx, {
       tenantId: ctx.tenantId, actorUserId: ctx.userId, action: 'journal.export', objectType: 'journal',
       objectId: ctx.tenantId, after: { filtre: filtre || null, lignes: rows.length },
-      ip: normalizeIp(h.get('x-forwarded-for')), userAgent: h.get('user-agent') || undefined,
+      ip: clientIpFrom(h), userAgent: h.get('user-agent') || undefined,
     });
   });
 

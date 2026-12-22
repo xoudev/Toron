@@ -23,11 +23,12 @@ COPY packages/typst/package.json packages/typst/
 COPY packages/mail/package.json packages/mail/
 COPY packages/integrations/package.json packages/integrations/
 COPY workers/package.json workers/
-# Corepack n'est plus livré avec Node 26 : pnpm est installé par npm, à la
-# version exacte du champ packageManager de package.json (source unique, la
-# même qu'en CI), sans exécution de scripts d'installation.
-RUN npm install --global --ignore-scripts --no-audit --no-fund \
-      "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
+# Corepack n'est plus livré avec Node 26 : pnpm est installé par npm ci, qui
+# vérifie l'empreinte figée dans infra/pnpm/package-lock.json, sans exécuter de
+# script d'installation. Version identique au champ packageManager (testé).
+COPY infra/pnpm/package.json infra/pnpm/package-lock.json /opt/pnpm/
+RUN npm ci --prefix /opt/pnpm --ignore-scripts --no-audit --no-fund \
+ && ln -s /opt/pnpm/node_modules/.bin/pnpm /usr/local/bin/pnpm
 RUN pnpm install --frozen-lockfile
 COPY tsconfig.base.json ./
 COPY packages packages

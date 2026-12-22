@@ -25,6 +25,13 @@ describe('environnement du web', () => {
     expect(parseEnv({ ...BASE, TORON_ENV: toronEnv, MAIL_OUTBOX_KEY: KEY }).MAIL_OUTBOX_KEY).toBe(KEY);
   });
 
+  it('valide le jeton des métriques et l’adresse du serveur d’IA', () => {
+    expect(() => parseEnv({ ...BASE, METRICS_TOKEN: 'court' })).toThrow(/METRICS_TOKEN trop court/);
+    expect(() => parseEnv({ ...BASE, TORON_OLLAMA_URL: 'file:///etc/passwd' })).toThrow(/TORON_OLLAMA_URL invalide/);
+    expect(parseEnv({ ...BASE, TORON_OLLAMA_URL: 'http://ollama:11434' }).TORON_OLLAMA_URL).toBe('http://ollama:11434');
+    expect(parseEnv({ ...BASE, METRICS_TOKEN: '', TORON_OLLAMA_URL: '' })).toMatchObject({ METRICS_TOKEN: undefined, TORON_OLLAMA_URL: undefined });
+  });
+
   it('refuse une clé trop courte et un TORON_ENV inconnu', () => {
     expect(() => parseEnv({ ...BASE, MAIL_OUTBOX_KEY: 'courte' })).toThrow(/MAIL_OUTBOX_KEY trop courte/);
     expect(() => parseEnv({ ...BASE, TORON_ENV: 'prod' })).toThrow(/TORON_ENV invalide/);

@@ -12,6 +12,8 @@ import {
 import { sql } from 'drizzle-orm';
 
 import type { TenantTx } from '../tenant.ts';
+import { listUnreadableDocumentIds } from './documents.ts';
+import { getMemberAccess } from './members.ts';
 import { listRisks } from './risks.ts';
 import { listLeaderRoles } from './training.ts';
 
@@ -175,7 +177,11 @@ export async function listMyWork(tx: TenantTx, userId: string): Promise<WorkItem
     ? new Map((await listRisks(tx)).map((r) => [r.id, r.treatmentPlan]))
     : new Map<string, TreatmentPlanState>();
 
-  return rows.map((r) => ({
+  // Un document classifié que la personne ne peut pas ouvrir n'est pas à lire.
+  const reader = rows.some((r) => r.kind === 'lecture') ? await getMemberAccess(tx, userId) : null;
+  const hidden = reader ? await listUnreadableDocumentIds(tx, { access: reader.access, userId }) : new Set<string>();
+
+  return rows.filter((r) => r.kind !== 'lecture' || !hidden.has(r.id)).map((r) => ({
     kind: r.kind,
     id: r.id,
     title: r.title,

@@ -18,8 +18,7 @@ import {
   refCodeFor,
   refNumber,
   retrieveRagChunks,
-  stripHtmlToPlainText,
-  validateLocalAiEndpoint,
+  htmlToPlainText,
   type LiveTenantSnapshot,
   type Access,
   type RagChunk,
@@ -48,17 +47,17 @@ import {
   type AiConfigRow,
   type TenantTx,
 } from '@toron/db';
+import { OutboundError } from '@toron/integrations';
+import { z } from 'zod';
+
+import { callLocalAi } from './local-ai';
 
 const MAX_INDEXED_DOCS = 25;
 const MAX_CHUNKS_PER_DOC = 6;
 const LLM_TIMEOUT_MS = 45_000;
-const PROBE_TIMEOUT_MS = 3_000;
 
-export interface LocalAiProbeResult {
-  reachable: boolean;
-  models: string[];
-  error?: string;
-}
+const OpenAiReply = z.object({ choices: z.array(z.object({ message: z.object({ content: z.string() }) })) });
+const OllamaReply = z.object({ message: z.object({ content: z.string() }) });
 
 export interface TenantRagContext {
   corpus: RagChunk[];
@@ -75,71 +74,6 @@ export interface ToriAnswerResult {
 
 function paddedRef(prefix: string, id: string): string {
   return `${prefix}-${String(refNumber(id)).padStart(3, '0')}`;
-}
-
-/**
- * Sonde un serveur IA local (Ollama GET /api/tags, avec repli /v1/models pour OpenAI-compat).
- * Jamais bloquant : délai maximal 3 s, anti-SSRF via validateLocalAiEndpoint.
- */
-export async function probeLocalAiServer(endpointUrl: string): Promise<LocalAiProbeResult> {
-  const check = validateLocalAiEndpoint(endpointUrl);
-  if (!check.ok) {
-    return { reachable: false, models: [], error: check.reason };
-  }
-
-  try {
-    const res = await fetch(`${check.url}/api/tags`, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-      cache: 'no-store',
-    });
-
-    if (res.ok) {
-      const payload = (await res.json()) as {
-        models?: { name?: string; model?: string }[];
-      };
-      const models = Array.from(
-        new Set(
-          (Array.isArray(payload?.models) ? payload.models : [])
-            .map((m) => String(m?.name ?? m?.model ?? '').trim())
-            .filter(Boolean),
-        ),
-      );
-      return { reachable: true, models };
-    }
-
-    // Repli OpenAI-compatible (LM Studio, vLLM, LocalAI) si /api/tags n'existe pas.
-    if (res.status === 404 || res.status === 405) {
-      const compat = await fetch(`${check.url}/v1/models`, {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(2_500),
-        cache: 'no-store',
-      });
-      if (compat.ok) {
-        const data = (await compat.json()) as { data?: { id?: string }[] };
-        const models = Array.from(
-          new Set(
-            (Array.isArray(data?.data) ? data.data : [])
-              .map((m) => String(m?.id ?? '').trim())
-              .filter(Boolean),
-          ),
-        );
-        return { reachable: true, models };
-      }
-    }
-
-    return { reachable: false, models: [], error: `HTTP ${res.status}` };
-  } catch (err) {
-    const msg =
-      err instanceof Error
-        ? err.name === 'TimeoutError'
-          ? 'Délai dépassé (3 s) : le serveur IA local ne répond pas.'
-          : err.message
-        : 'Serveur IA local injoignable.';
-    return { reachable: false, models: [], error: msg };
-  }
 }
 
 /**
@@ -245,7 +179,7 @@ export async function collectTenantRagContext(
       bodyHtml = await getVersionBody(tx, versionId, { publishedOnly: !canReadDrafts });
     }
 
-    const plain = bodyHtml ? stripHtmlToPlainText(bodyHtml) : '';
+    const plain = bodyHtml ? htmlToPlainText(bodyHtml) : '';
     const pieces = plain ? chunkPlainText(plain, 650, 90).slice(0, MAX_CHUNKS_PER_DOC) : [];
 
     if (pieces.length === 0) {
@@ -698,11 +632,6 @@ export async function generateToriAnswer(input: {
     return fallback();
   }
 
-  const endpointCheck = validateLocalAiEndpoint(input.config.endpointUrl);
-  if (!endpointCheck.ok) {
-    return fallback(endpointCheck.reason);
-  }
-
   const recentHistory = (input.history ?? []).slice(-6).map((m) => ({
     role: m.role,
     content: m.content.slice(0, 900),
@@ -728,24 +657,12 @@ export async function generateToriAnswer(input: {
 
   try {
     if (input.config.provider === 'openai_compat') {
-      const res = await fetch(`${endpointCheck.url}/v1/chat/completions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model,
-          temperature,
-          max_tokens: 650,
-          stream: false,
-          messages,
-        }),
-        signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
-        cache: 'no-store',
+      const res = await callLocalAi(input.config.endpointUrl, '/v1/chat/completions', {
+        timeoutMs: LLM_TIMEOUT_MS,
+        body: { model, temperature, max_tokens: 650, stream: false, messages },
       });
       if (!res.ok) return fallback(`HTTP ${res.status}`);
-      const data = (await res.json()) as {
-        choices?: { message?: { content?: string } }[];
-      };
-      const text = data?.choices?.[0]?.message?.content?.trim();
+      const text = OpenAiReply.safeParse(res.json).data?.choices[0]?.message.content.trim();
       if (!text) return fallback('Réponse vide du serveur OpenAI-compatible.');
       return {
         reply: cleanDashes(text),
@@ -756,28 +673,12 @@ export async function generateToriAnswer(input: {
     }
 
     // Fournisseur par défaut : Ollama local (/api/chat)
-    const res = await fetch(`${endpointCheck.url}/api/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model,
-        stream: false,
-        options: {
-          temperature,
-          num_ctx: 8192,
-          num_predict: 650,
-        },
-        messages,
-      }),
-      signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
-      cache: 'no-store',
+    const res = await callLocalAi(input.config.endpointUrl, '/api/chat', {
+      timeoutMs: LLM_TIMEOUT_MS,
+      body: { model, stream: false, options: { temperature, num_ctx: 8192, num_predict: 650 }, messages },
     });
     if (!res.ok) return fallback(`Ollama HTTP ${res.status}`);
-    const data = (await res.json()) as {
-      message?: { content?: string };
-      response?: string;
-    };
-    const text = (data?.message?.content ?? data?.response ?? '').trim();
+    const text = OllamaReply.safeParse(res.json).data?.message.content.trim();
     if (!text) return fallback('Réponse vide d’Ollama.');
     return {
       reply: cleanDashes(text),
@@ -786,7 +687,6 @@ export async function generateToriAnswer(input: {
       latencyMs: Date.now() - startedAt,
     };
   } catch (err) {
-    const reason = err instanceof Error ? err.message : 'Erreur de communication avec le moteur IA local.';
-    return fallback(reason);
+    return fallback(err instanceof OutboundError ? err.message : 'Erreur de communication avec le moteur IA local.');
   }
 }

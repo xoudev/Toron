@@ -1,11 +1,23 @@
 import { hashToken } from '@toron/core';
 import { getPublicTrustCenter, submitPublicTrustRequest } from '@toron/db';
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 
 import { appDb } from '@/lib/db';
+import { readJsonBody } from '@/lib/json-body';
 import { checkRateLimit, extractClientIp, incrementMetric, rateLimitHeaders } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
+
+const TrustRequest = z.object({
+  name: z.string('Nom complet requis (2 à 120 caractères).').trim()
+    .min(2, 'Nom complet requis (2 à 120 caractères).').max(120, 'Nom complet requis (2 à 120 caractères).'),
+  email: z.string('Adresse e-mail professionnelle invalide.').trim().toLowerCase()
+    .max(180, 'Adresse e-mail professionnelle invalide.').pipe(z.email('Adresse e-mail professionnelle invalide.')),
+  company: z.string('Nom d’entreprise requis.').trim().min(2, 'Nom d’entreprise requis.').max(140, 'Nom d’entreprise trop long (140 caractères maximum).'),
+  reason: z.string().trim().max(500, 'Motif trop long (500 caractères maximum).').nullish().transform((v) => v ?? ''),
+  ndaAccepted: z.literal(true, 'Vous devez accepter l’accord de confidentialité (NDA).'),
+});
 
 /**
  * Public endpoint for prospects/customers to sign the clickwrap NDA and request
@@ -27,31 +39,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     return NextResponse.json({ error: 'Centre de confiance introuvable ou désactivé.' }, { status: 404 });
   }
 
-  let body: Record<string, unknown>;
-  try {
-    body = (await req.json()) as Record<string, unknown>;
-  } catch {
-    return NextResponse.json({ error: 'Requête JSON invalide.' }, { status: 400 });
+  const body = await readJsonBody(req, 16 * 1024);
+  if (!body.ok) return NextResponse.json({ error: 'Requête JSON invalide.' }, { status: 400 });
+  const parsed = TrustRequest.safeParse(body.value);
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'Demande invalide.' }, { status: 400 });
   }
-
-  const name = String(body.name ?? '').trim();
-  const email = String(body.email ?? '').trim().toLowerCase();
-  const company = String(body.company ?? '').trim();
-  const reason = String(body.reason ?? '').trim().slice(0, 500);
-  const ndaAccepted = body.ndaAccepted === true;
-
-  if (name.length < 2 || name.length > 120) {
-    return NextResponse.json({ error: 'Nom complet requis (2 à 120 caractères).' }, { status: 400 });
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return NextResponse.json({ error: 'Adresse e-mail professionnelle invalide.' }, { status: 400 });
-  }
-  if (company.length < 2 || company.length > 140) {
-    return NextResponse.json({ error: 'Nom d’entreprise requis.' }, { status: 400 });
-  }
-  if (!ndaAccepted) {
-    return NextResponse.json({ error: 'Vous devez accepter l’accord de confidentialité (NDA).' }, { status: 400 });
-  }
+  const { name, email, company, reason } = parsed.data;
 
   const ndaHash = hashToken(center.ndaText || 'NDA-DEFAULT');
   const id = await submitPublicTrustRequest(appDb().db, {

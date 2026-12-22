@@ -1,3 +1,4 @@
+import { clientIpFrom } from '@toron/core/net';
 import { NextResponse, type NextRequest } from 'next/server';
 
 // ── §8.1 · Durcissement web : CSP stricte à nonce + rate limiting ──────
@@ -65,23 +66,6 @@ function rateLimited(key: string, limit: number, windowMs: number, now: number):
   return b.count > limit ? Math.max(1, Math.ceil((b.resetAt - now) / 1000)) : null;
 }
 
-/**
- * Extrait l'IP client sans faire confiance au début de X-Forwarded-For
- * (falsifiable par le client). Priorité à X-Real-IP (posé par le reverse proxy
- * Nginx/Caddy/Traefik), sinon dernière entrée ajoutée par le proxy dans XFF.
- */
-function clientIp(req: NextRequest): string {
-  const realIp = req.headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp.slice(0, 64);
-  const xff = req.headers.get('x-forwarded-for');
-  if (xff) {
-    const parts = xff.split(',').map((p) => p.trim()).filter(Boolean);
-    const proxyAppended = parts[parts.length - 1];
-    if (proxyAppended) return proxyAppended.slice(0, 64);
-  }
-  return 'unknown';
-}
-
 // Mot de passe oublié : le jeton ne transite que dans le corps du POST.
 // GET /api/auth/reset-password/<jeton> le validerait sans le consommer puis
 // le recopierait dans une URL de redirection ; ?token= le mettrait dans les
@@ -113,11 +97,15 @@ export function proxy(req: NextRequest): NextResponse {
   }
 
   // Rate limiting ciblé : authentification et endpoints publics (§8.1).
-  const ip = clientIp(req);
+  const trustedIp = clientIpFrom(req.headers);
+  const ip = trustedIp ?? 'unknown';
   const rule =
     pathname === RESET_REQUEST_PATH ? { bucket: 'reinit-demande', limit: RESET_LIMIT, windowMs: RESET_WINDOW_MS } :
     pathname === RESET_PATH ? { bucket: 'reinit', limit: RESET_LIMIT, windowMs: RESET_WINDOW_MS } :
     pathname.startsWith('/api/v1/') ? { bucket: 'api-v1', limit: 120, windowMs: 60_000 } :
+    pathname.startsWith('/api/scim/') ? { bucket: 'scim', limit: 240, windowMs: 60_000 } :
+    pathname.startsWith('/api/trust/') ? { bucket: 'trust', limit: 30, windowMs: 60_000 } :
+    pathname.startsWith('/confiance/') ? { bucket: 'confiance', limit: 60, windowMs: 60_000 } :
     pathname.startsWith('/api/auth') ? { bucket: 'auth', limit: 20, windowMs: 60_000 } :
     pathname.startsWith('/verifier') ? { bucket: 'verify', limit: 60, windowMs: 60_000 } :
     pathname.startsWith('/fournisseur/') ? { bucket: 'portal', limit: 60, windowMs: 60_000 } :
@@ -148,6 +136,12 @@ export function proxy(req: NextRequest): NextResponse {
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set('x-nonce', nonce);
   requestHeaders.set('Content-Security-Policy', csp);
+  // Better Auth lit le premier maillon de X-Forwarded-For, que le client écrit
+  // librement : l'application ne reçoit que l'adresse retenue ici.
+  for (const name of ['x-forwarded-for', 'x-real-ip']) {
+    if (trustedIp) requestHeaders.set(name, trustedIp);
+    else requestHeaders.delete(name);
+  }
 
   const res = NextResponse.next({ request: { headers: requestHeaders } });
   res.headers.set('Content-Security-Policy', csp);

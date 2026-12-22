@@ -5,6 +5,7 @@ import {
   MEMBERSHIP_ROLES,
   SSO_PROVIDER_PRESETS,
   WEBHOOK_EVENTS,
+  appError,
   canConfigureOrganisation,
   canManageMembers,
   generateApiKey,
@@ -23,7 +24,7 @@ import {
   deleteTenantSsoConfig,
   deleteWebhookRecord,
   getTenantSsoConfig,
-  listWebhooks,
+  listWebhookTargets,
   recordTenantSsoTest,
   revokeApiKeyRecord,
   revokeScimTokenRecord,
@@ -36,6 +37,7 @@ import {
 import { encryptIntegrationSecret } from '@toron/integrations';
 import { revalidatePath } from 'next/cache';
 
+import { logFailure } from '@/lib/action-guard';
 import { appDb, authDb } from '@/lib/db';
 import { env } from '@/lib/env';
 import { outboundPolicy } from '@/lib/integrations';
@@ -192,7 +194,7 @@ export async function createWebhookAction(
       tenantId: ctx.tenantId,
       name,
       url: urlCheck.url,
-      secret,
+      secret: encryptIntegrationSecret(secret, env().BETTER_AUTH_SECRET),
       events,
       createdBy: ctx.userId,
     });
@@ -239,7 +241,7 @@ export async function deleteWebhookAction(slug: string, id: string) {
 export async function testWebhookAction(slug: string, id: string) {
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.access)) return { ok: false as const, message: 'Droits insuffisants.' };
-  const hooks = await withTenant(appDb().db, ctx.tenantId, (tx) => listWebhooks(tx));
+  const hooks = await withTenant(appDb().db, ctx.tenantId, (tx) => listWebhookTargets(tx));
   const hook = hooks.find((h) => h.id === id);
   if (!hook) return { ok: false as const, message: 'Webhook introuvable.' };
   const res = await sendTestWebhook(ctx.tenantId, hook);
@@ -330,7 +332,8 @@ export async function saveTenantSsoAction(
     revalidatePath(`/t/${slug}/parametres`);
     return { ok: true, message: enabled ? 'Configuration SSO OIDC enregistrée et activée.' : 'Configuration SSO enregistrée (inactive).' };
   } catch (err) {
-    return { ok: false, message: err instanceof Error ? err.message : 'Erreur lors de l’enregistrement SSO.' };
+    const error = logFailure(err, appError('ERREUR_INTERNE', 'La configuration SSO n’a pas été enregistrée. Réessayez ; si l’erreur persiste, transmettez la référence à votre administrateur.'));
+    return { ok: false, message: `${error.message} (réf. ${error.correlationId})` };
   }
 }
 

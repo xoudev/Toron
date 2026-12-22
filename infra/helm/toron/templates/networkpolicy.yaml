@@ -1,0 +1,28 @@
+{{- if .Values.networkPolicy.enabled }}
+# Le web ne reçoit que sur son port ; le worker ne reçoit rien. Les sorties
+# restent libres : base, connecteurs, SSO.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-web
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: toron-web
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes: ["Ingress"]
+  ingress:
+    - ports:
+        - port: 3000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-worker
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: toron-worker
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes: ["Ingress"]
+{{- end }}

@@ -81,24 +81,6 @@ const STOPWORDS = new Set([
   'hello', 'hi', 'hey', 'thanks', 'thank', 'please', 'yes', 'no',
 ]);
 
-export function stripHtmlToPlainText(html: string): string {
-  return html
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<\/(p|div|h1|h2|h3|h4|li|tr|blockquote)>/gi, '\n')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/[ \t]+/g, ' ')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
-
 export function chunkPlainText(text: string, maxChars = 650, overlap = 90): string[] {
   const clean = text.trim();
   if (!clean) return [];
@@ -312,27 +294,6 @@ export function retrieveRagChunks(
   const topScore = scored[0]!.score;
   const minThreshold = Math.max(1.2, topScore * 0.32);
   return scored.filter((h) => h.score >= minThreshold).slice(0, topK);
-}
-
-/** Validation anti-SSRF pour l'URL du moteur IA local (autorise loopback + LAN prive, bloque metadonnees cloud). */
-export function validateLocalAiEndpoint(raw: string): { ok: true; url: string } | { ok: false; reason: string } {
-  const trimmed = raw.trim().replace(/\/$/, '');
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    return { ok: false, reason: 'URL de serveur IA invalide (ex. http://127.0.0.1:11434).' };
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return { ok: false, reason: 'Protocole HTTP ou HTTPS requis.' };
-  }
-  if (parsed.username || parsed.password) {
-    return { ok: false, reason: 'L’URL ne doit pas contenir d’identifiants intégrés.' };
-  }
-  if (/^(169\.254\.|100\.64\.|metadata\.google\.internal|0\.0\.0\.0)/i.test(parsed.hostname)) {
-    return { ok: false, reason: 'Hôte métadonnées cloud bloqué par la protection anti-SSRF.' };
-  }
-  return { ok: true, url: trimmed };
 }
 
 /** Base documentaire complete integree de Toron (toujours indexee dans le RAG de Tori). */

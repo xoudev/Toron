@@ -1,8 +1,7 @@
-import { canConfigureOrganisation } from '@toron/core';
+import { canConfigureOrganisation, clientIpFrom } from '@toron/core';
 import { exportTenantData, withTenant, writeAuditEntry } from '@toron/db';
 import { headers } from 'next/headers';
 
-import { normalizeIp } from '@/lib/action-guard';
 import { appDb } from '@/lib/db';
 import { getTenantContext } from '@/lib/tenant-context-cache';
 
@@ -19,11 +18,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
 
   const h = await headers();
   const data = await withTenant(appDb().db, ctx.tenantId, async (tx) => {
-    const payload = await exportTenantData(tx);
+    const payload = await exportTenantData(tx, { access: ctx.access, userId: ctx.userId });
     await writeAuditEntry(tx, {
       tenantId: ctx.tenantId, actorUserId: ctx.userId, action: 'tenant.export', objectType: 'organisation',
-      objectId: ctx.tenantId, after: { tables: Object.keys(payload.counts).length, rows: Object.values(payload.counts).reduce((a, b) => a + b, 0) },
-      ip: normalizeIp(h.get('x-forwarded-for')), userAgent: h.get('user-agent') || undefined,
+      objectId: ctx.tenantId, after: { tables: Object.keys(payload.counts).length, rows: Object.values(payload.counts).reduce((a, b) => a + b, 0), documentsOmis: payload.documentsOmis },
+      ip: clientIpFrom(h), userAgent: h.get('user-agent') || undefined,
     });
     return payload;
   });

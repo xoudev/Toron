@@ -16,13 +16,14 @@ import {
   SUPPLIER_RATING_LABEL,
   TRAINING_KIND_LABEL,
   TRAINING_SESSION_STATE_LABEL,
+  canReadDocument,
   refCodeFor,
   type CsvColumn,
   type SearchKind,
 } from '@toron/core';
 import {
   listActions, listAssets, listControlLibrary, listDocuments, listEvidences, listExceptions, listIncidents, listNc, listRisks,
-  listContinuityActivities, listCustomerSurveys, listObligations, listProcessing, listSuppliers, listTrainingSessions, type TenantTx,
+  listContinuityActivities, listCustomerSurveys, listObligations, listProcessing, listSuppliers, listTrainingSessions, type DocumentReader, type TenantTx,
 } from '@toron/db';
 
 import { todayParis } from '@/lib/format';
@@ -51,7 +52,7 @@ const label = (map: Record<string, string>, v: string | null | undefined) => (v 
 
 interface RegisterExport<T> {
   title: string;
-  load: (tx: TenantTx) => Promise<T[]>;
+  load: (tx: TenantTx, reader: DocumentReader) => Promise<T[]>;
   columns: CsvColumn<T>[];
 }
 
@@ -213,7 +214,7 @@ export const REGISTER_EXPORTS = {
   }),
   documents: register({
     title: 'Registre documentaire',
-    load: (tx) => listDocuments(tx),
+    load: async (tx, reader) => (await listDocuments(tx)).filter((d) => canReadDocument(reader.access, reader.userId, d)),
     columns: [
       { header: 'Code', value: code('document') },
       { header: 'Document', value: (r) => r.title },
@@ -305,7 +306,7 @@ export const REGISTER_EXPORTS = {
   }),
   continuite: register({
     title: 'Bilan d’impact des activités critiques',
-    load: (tx) => listContinuityActivities(tx, todayParis()),
+    load: (tx, reader) => listContinuityActivities(tx, todayParis(), reader),
     columns: [
       { header: 'Activité', value: (r) => r.name },
       { header: 'Criticité', value: (r) => CRITICALITY_LABEL[r.criticality] },

@@ -9,12 +9,11 @@ import {
   canEditVersion,
   canReadDocument,
   documentTemplate,
-  hardenDocumentHtml,
-  htmlToMarkdown,
   nextSemver,
   normalizeDocumentStyle,
   reviewOverdue,
 } from './documents.ts';
+import { hardenDocumentHtml, htmlToMarkdown } from './document-html.ts';
 
 describe('libellés des types de document', () => {
   it('chaque type a un libellé lisible, jamais le code brut', () => {

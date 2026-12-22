@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { appError, canEditModule, normalizeIp, type Access, type AppError, type PermissionModule } from '@toron/core';
+import { appError, canEditModule, clientIpFrom, type Access, type AppError, type PermissionModule } from '@toron/core';
 import { headers } from 'next/headers';
 
 import { getTenantContext } from './tenant-context-cache.ts';
@@ -8,10 +8,6 @@ import { getTenantContext } from './tenant-context-cache.ts';
 // Garde commune des server actions du produit (S4/S5) : contexte tenant
 // re-résolu côté serveur (le layout ne protège pas les actions), RBAC,
 // normalisation de l'IP source, journalisation corrélée des échecs.
-
-// normalizeIp vit dans @toron/core (l'authentification s'en sert aussi) ;
-// réexportée pour les appelants existants.
-export { normalizeIp };
 
 export type ActionResult<T = undefined> =
   | { ok: true; data: T }
@@ -51,7 +47,7 @@ export async function authorizeRole(
     tenantId: ctx.tenantId,
     userId: ctx.userId,
     access: ctx.access,
-    ip: normalizeIp(h.get('x-forwarded-for')),
+    ip: clientIpFrom(h),
     userAgent: h.get('user-agent') || undefined,
   };
 }

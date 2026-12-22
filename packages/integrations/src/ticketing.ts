@@ -9,7 +9,7 @@ import {
 } from '@toron/core';
 
 import type { IntegrationRuntime } from './runtime.ts';
-import { safeFetch, type SafeFetchInit } from './safe-fetch.ts';
+import { OutboundError, safeFetch, type SafeFetchInit } from './safe-fetch.ts';
 import { decryptIntegrationSecret } from './secrets.ts';
 
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -338,7 +338,7 @@ export async function testTicketIntegration(rt: IntegrationRuntime, config: Tick
   } catch (err) {
     return {
       ok: false,
-      message: err instanceof Error ? err.message : 'Erreur réseau lors du test ticketing.',
+      message: err instanceof OutboundError ? err.message : 'Erreur réseau lors du test ticketing.',
     };
   }
 }
@@ -551,7 +551,7 @@ export async function createExternalTicket(
   } catch (err) {
     return {
       ok: false,
-      message: err instanceof Error ? err.message : 'Erreur réseau lors de la création du ticket.',
+      message: err instanceof OutboundError ? err.message : 'Erreur réseau lors de la création du ticket.',
     };
   }
 }
@@ -704,7 +704,7 @@ export async function fetchExternalTicketStatus(
   } catch (err) {
     return {
       ok: false,
-      message: err instanceof Error ? err.message : 'Erreur réseau lors de la synchronisation du ticket.',
+      message: err instanceof OutboundError ? err.message : 'Erreur réseau lors de la synchronisation du ticket.',
     };
   }
 }

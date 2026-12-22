@@ -10,6 +10,8 @@ import {
 import { normalizeSoaItem, scoreAssessment, type AssessmentItemStatus } from '@toron/core';
 import { compileSoa, randomVerifySlug, sha256Hex, type SoaModel } from '@toron/typst';
 
+import { recordExportFailure } from './export-failure.ts';
+
 const STATUS_LABEL: Record<AssessmentItemStatus, string> = {
   conforme: 'Conforme',
   ecart: 'Écart',
@@ -86,8 +88,7 @@ export async function processSoaExport(
       sealExport(tx, { exportId: job.id, pdf, sha256, verifySlug: slug }),
     );
   } catch (err) {
-    const message = err instanceof Error ? err.message.slice(0, 400) : 'Erreur inconnue';
-    await withTenant(db, job.tenantId, (tx) => failExport(tx, job.id, message)).catch(() => {});
+    await recordExportFailure(db, job, err);
     throw err;
   }
 }

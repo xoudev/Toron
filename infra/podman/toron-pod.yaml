@@ -1,7 +1,10 @@
 # Toron — Pod Podman natif (podman kube play)
-# Usage après build des images locales (`toron-web:local`, `toron-worker:local`)
-# et création du secret Podman (`podman secret create toron-env infra/.env.selfhost`) :
-#   podman kube play --configmap infra/podman/toron-config.yaml infra/podman/toron-pod.yaml
+# ./install.sh génère et lance un pod équivalent. À la main, après build des
+# images locales (`toron-web:local`, `toron-worker:local`), copiez
+# infra/k8s/01-configmap.yaml et 02-secret.example.yaml, remplacez-y les valeurs
+# et l'hôte toron-db par 127.0.0.1, puis :
+#   podman kube play mon-secret.yaml
+#   podman kube play --configmap ma-config.yaml infra/podman/toron-pod.yaml
 #
 # Remarque : tous les conteneurs d'un Pod Podman partagent localhost (127.0.0.1).
 # Les URLs de base de données et ClamAV pointent donc vers 127.0.0.1.
@@ -14,29 +17,55 @@ metadata:
     app.kubernetes.io/name: toron
 # Les images postgres et clamav démarrent en root pour préparer leurs
 # répertoires puis abandonnent leurs privilèges ; allowPrivilegeEscalation
-# reste désactivé sur chaque conteneur.
+# reste désactivé et les capacités sont réduites à ce changement d'utilisateur.
+# Chaque conteneur ne reçoit que les secrets qu'il utilise.
 # nosemgrep: yaml.kubernetes.security.run-as-non-root.run-as-non-root
 spec:
   restartPolicy: Always
   containers:
     - name: db
       image: docker.io/library/postgres:18.6-alpine3.23@sha256:885cf05d376c7cf27afef02073e6bdac3841252537f16e244fd1c1e6a7c99fb1
-      envFrom:
-        - secretRef:
-            name: toron-secrets
       env:
         - name: POSTGRES_DB
           value: toron
         - name: POSTGRES_USER
           value: toron_admin
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: POSTGRES_PASSWORD
+        - name: TORON_APP_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: TORON_APP_DB_PASSWORD
+        - name: TORON_AUTH_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: TORON_AUTH_DB_PASSWORD
+        - name: TORON_MAIL_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: TORON_MAIL_DB_PASSWORD
       volumeMounts:
         - name: pgdata
           mountPath: /var/lib/postgresql
         - name: initdb
           mountPath: /docker-entrypoint-initdb.d
           readOnly: true
+        - name: db-run
+          mountPath: /var/run/postgresql
+        - name: db-tmp
+          mountPath: /tmp
       securityContext:
+        readOnlyRootFilesystem: true
         allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+          add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
 
     - name: clamav
       image: docker.io/clamav/clamav:1.5.4@sha256:ebec5bc138401b36ae987caa1a3fa3c3b2a21ed3d51f0bfa5852825e663e67b0
@@ -45,6 +74,9 @@ spec:
           mountPath: /var/lib/clamav
       securityContext:
         allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+          add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
 
     - name: web
       image: localhost/toron-web:local
@@ -55,13 +87,97 @@ spec:
       envFrom:
         - configMapRef:
             name: toron-config
-        - secretRef:
-            name: toron-secrets
       env:
         - name: CLAMAV_URL
           value: tcp://127.0.0.1:3310
         - name: NEXT_TELEMETRY_DISABLED
           value: "1"
+        - name: DATABASE_URL_APP
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: DATABASE_URL_APP
+        - name: DATABASE_URL_AUTH
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: DATABASE_URL_AUTH
+        - name: BETTER_AUTH_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: BETTER_AUTH_SECRET
+        - name: MAIL_OUTBOX_KEY
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: MAIL_OUTBOX_KEY
+        - name: METRICS_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: METRICS_TOKEN
+              optional: true
+        - name: OIDC_PROVIDER_NAME
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: OIDC_PROVIDER_NAME
+              optional: true
+        - name: OIDC_ISSUER_URL
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: OIDC_ISSUER_URL
+              optional: true
+        - name: OIDC_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: OIDC_CLIENT_ID
+              optional: true
+        - name: OIDC_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: OIDC_CLIENT_SECRET
+              optional: true
+        - name: OIDC_SCOPES
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: OIDC_SCOPES
+              optional: true
+        - name: S3_ENDPOINT
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: S3_ENDPOINT
+              optional: true
+        - name: S3_BUCKET
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: S3_BUCKET
+              optional: true
+        - name: S3_REGION
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: S3_REGION
+              optional: true
+        - name: S3_ACCESS_KEY_ID
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: S3_ACCESS_KEY_ID
+              optional: true
+        - name: S3_SECRET_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: S3_SECRET_ACCESS_KEY
+              optional: true
       securityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true
@@ -78,10 +194,25 @@ spec:
       envFrom:
         - configMapRef:
             name: toron-config
-        - secretRef:
-            name: toron-secrets
+      env:
+        - name: DATABASE_URL_APP
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: DATABASE_URL_APP
+        - name: BETTER_AUTH_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: BETTER_AUTH_SECRET
       securityContext:
         allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      volumeMounts:
+        - name: worker-tmp
+          mountPath: /tmp
 
     - name: mail
       image: localhost/toron-worker:local
@@ -89,10 +220,37 @@ spec:
       envFrom:
         - configMapRef:
             name: toron-config
-        - secretRef:
-            name: toron-secrets
+      env:
+        - name: DATABASE_URL_MAIL
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: DATABASE_URL_MAIL
+        - name: MAIL_OUTBOX_KEY
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: MAIL_OUTBOX_KEY
+        - name: SMTP_USER
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: SMTP_USER
+              optional: true
+        - name: SMTP_PASS
+          valueFrom:
+            secretKeyRef:
+              name: toron-secrets
+              key: SMTP_PASS
+              optional: true
       securityContext:
         allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      volumeMounts:
+        - name: mail-tmp
+          mountPath: /tmp
 
   volumes:
     - name: pgdata
@@ -105,7 +263,15 @@ spec:
       hostPath:
         path: ./infra/selfhost/initdb
         type: Directory
+    - name: db-run
+      emptyDir: {}
+    - name: db-tmp
+      emptyDir: {}
     - name: web-tmp
+      emptyDir: {}
+    - name: worker-tmp
+      emptyDir: {}
+    - name: mail-tmp
       emptyDir: {}
     - name: web-cache
       emptyDir: {}

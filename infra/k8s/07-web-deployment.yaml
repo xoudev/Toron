@@ -25,6 +25,10 @@ spec:
       labels:
         app: toron-web
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: web
           # Remplacez par l'image de votre registre privé (buildée depuis infra/web.Dockerfile)
@@ -55,6 +59,30 @@ spec:
                 secretKeyRef:
                   name: toron-secrets
                   key: MAIL_OUTBOX_KEY
+            - name: METRICS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: toron-secrets
+                  key: METRICS_TOKEN
+                  optional: true
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: toron-secrets
+                  key: OIDC_CLIENT_SECRET
+                  optional: true
+            - name: S3_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: toron-secrets
+                  key: S3_ACCESS_KEY_ID
+                  optional: true
+            - name: S3_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: toron-secrets
+                  key: S3_SECRET_ACCESS_KEY
+                  optional: true
           readinessProbe:
             httpGet:
               path: /connexion

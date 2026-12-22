@@ -7,15 +7,31 @@
 #        docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost up -d --build
 #      Avec Caddy HTTPS automatique :
 #        docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost --profile caddy up -d --build
-#   3. Initialiser le schéma + référentiels (zéro compte par défaut) :
-#        docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost run --rm -e DATABASE_URL_ADMIN="$DATABASE_URL_ADMIN" worker node packages/db/src/admin-cli.ts init
+#   3. Initialiser le schéma + référentiels (zéro compte par défaut), après « set -a; . infra/.env.selfhost; set +a » :
+#        docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost run --rm -e DATABASE_URL_ADMIN worker node packages/db/src/admin-cli.ts init
 #   4. Créer le compte admin temporaire (à supprimer après configuration) :
-#        docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost run --rm -e DATABASE_URL_AUTH="$DATABASE_URL_AUTH" worker node packages/db/src/admin-cli.ts create-bootstrap
+#        docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost run --rm -e DATABASE_URL_AUTH worker node packages/db/src/admin-cli.ts create-bootstrap
 
 services:
   db:
     image: docker.io/library/postgres:18.6-alpine3.23@sha256:885cf05d376c7cf27afef02073e6bdac3841252537f16e244fd1c1e6a7c99fb1
     restart: unless-stopped
+    networks:
+      - backend
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
+    # L'image démarre en root pour préparer ses répertoires, puis passe à son
+    # utilisateur : seules les capacités de ce changement sont gardées.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     security_opt:
       - no-new-privileges:true
     environment:
@@ -38,7 +54,12 @@ services:
     build:
       context: ..
       dockerfile: infra/web.Dockerfile
+      args:
+        SERVER_ACTION_ALLOWED_ORIGINS: ${SERVER_ACTION_ALLOWED_ORIGINS:-}
     restart: unless-stopped
+    networks:
+      - edge
+      - backend
     read_only: true
     tmpfs:
       - /tmp
@@ -58,12 +79,12 @@ services:
       MAIL_OUTBOX_KEY: ${MAIL_OUTBOX_KEY:?Definissez MAIL_OUTBOX_KEY (32+ car.)}
       CLAMAV_URL: ${CLAMAV_URL:-}
       ANTIVIRUS_DESACTIVE: ${ANTIVIRUS_DESACTIVE:-}
-      SERVER_ACTION_ALLOWED_ORIGINS: ${SERVER_ACTION_ALLOWED_ORIGINS:-}
       OUTBOUND_PRIVATE_HOSTS: ${OUTBOUND_PRIVATE_HOSTS:-}
       OIDC_PROVIDER_NAME: ${OIDC_PROVIDER_NAME:-}
       OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_SCOPES: ${OIDC_SCOPES:-}
       S3_ENDPOINT: ${S3_ENDPOINT:-}
       S3_BUCKET: ${S3_BUCKET:-}
       S3_REGION: ${S3_REGION:-}
@@ -71,6 +92,8 @@ services:
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
       TORON_OLLAMA_URL: ${TORON_OLLAMA_URL:-http://ollama:11434}
       TORON_OLLAMA_MODEL: ${TORON_OLLAMA_MODEL:-qwen2.5:3b}
+      # Jeton de lecture de /api/metrics ; vide, la page est fermée.
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
     ports:
       # Écoute locale par défaut : exposer via Caddy (--profile caddy) ou votre reverse proxy TLS.
       - "${TORON_BIND_HOST:-127.0.0.1}:${TORON_PORT:-3000}:3000"
@@ -89,6 +112,19 @@ services:
     image: docker.io/clamav/clamav:1.5.4@sha256:ebec5bc138401b36ae987caa1a3fa3c3b2a21ed3d51f0bfa5852825e663e67b0
     profiles: ["clamav"]
     restart: unless-stopped
+    networks:
+      - backend
+      - antivirus
+    # L'image démarre en root pour préparer ses répertoires, puis passe à son
+    # utilisateur : seules les capacités de ce changement sont gardées.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     security_opt:
       - no-new-privileges:true
     volumes:
@@ -99,6 +135,14 @@ services:
       context: ..
       dockerfile: infra/worker.Dockerfile
     restart: unless-stopped
+    networks:
+      - backend
+      - sortie
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
     environment:
@@ -119,6 +163,14 @@ services:
       dockerfile: infra/worker.Dockerfile
     profiles: ["smtp"]
     restart: unless-stopped
+    networks:
+      - backend
+      - sortie
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
     command: ["node", "workers/src/mail.ts"]
@@ -149,6 +201,8 @@ services:
     image: docker.io/library/caddy:2.11.7-alpine@sha256:d8542f48d34a9cf4e4c11a478865229840e87e4c96ea3f439101f31a5d35f75f
     profiles: ["caddy"]
     restart: unless-stopped
+    networks:
+      - edge
     read_only: true
     tmpfs:
       - /tmp
@@ -174,13 +228,31 @@ services:
 
   # Assistant IA local souverain Tori (Ollama, activé via --profile ai)
   ollama:
-    image: docker.io/ollama/ollama:latest
+    image: docker.io/ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
     profiles: ["ai"]
     restart: unless-stopped
+    networks:
+      - backend
+      - modeles
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
     volumes:
       - ollama-models:/root/.ollama
+
+networks:
+  # Seul réseau qui publie des ports ; le web y sort aussi (SSO, webhooks, tickets).
+  edge:
+  # Base, antivirus et IA locale : aucun accès à Internet par ce réseau.
+  backend:
+    internal: true
+  # Sortie du worker (connecteurs, tickets) et du service mail (relais SMTP).
+  sortie:
+  # Téléchargement des signatures ClamAV, et rien d'autre ne s'y attache.
+  antivirus:
+  # Téléchargement des modèles Ollama, et rien d'autre ne s'y attache.
+  modeles:
 
 volumes:
   pgdata:

@@ -1,0 +1,82 @@
+# Cloisonnement réseau du namespace : tout trafic entrant est refusé, sauf les
+# flux ci-dessous. Nécessite un CNI qui applique les NetworkPolicy (k3s,
+# Calico, Cilium) ; sans lui, ces règles sont sans effet.
+# Le web et les workers gardent leurs sorties : connecteurs, SSO, SMTP.
+# L'application refuse elle-même les adresses internes non déclarées.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: toron-refus-entrant
+  namespace: toron
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: toron-web
+  namespace: toron
+spec:
+  podSelector:
+    matchLabels:
+      app: toron-web
+  policyTypes: ["Ingress"]
+  ingress:
+    - ports:
+        - port: 3000
+---
+# La base ne répond qu'aux services de Toron et n'ouvre aucune connexion.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: toron-db
+  namespace: toron
+spec:
+  podSelector:
+    matchLabels:
+      app: toron-db
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: ["toron-web", "toron-worker", "toron-mail", "toron-init-db", "toron-admin-cli"]
+      ports:
+        - port: 5432
+  egress: []
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: toron-clamav
+  namespace: toron
+spec:
+  podSelector:
+    matchLabels:
+      app: toron-clamav
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: toron-web
+      ports:
+        - port: 3310
+---
+# Validation HTTP-01 de cert-manager : son pod éphémère répond sur 8089.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: toron-acme-http01
+  namespace: toron
+spec:
+  podSelector:
+    matchLabels:
+      acme.cert-manager.io/http01-solver: "true"
+  policyTypes: ["Ingress"]
+  ingress:
+    - ports:
+        - port: 8089

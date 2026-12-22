@@ -1,27 +1,20 @@
-import { timingSafeEqual } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 
 import { appDb } from '@/lib/db';
+import { env } from '@/lib/env';
+import { metricsAccess } from '@/lib/metrics-access';
 import { getRuntimeMetrics } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
-/**
- * Prometheus exposition endpoint (/api/metrics).
- * If METRICS_TOKEN is configured in the environment, requires Authorization: Bearer <METRICS_TOKEN>.
- */
+/** Métriques Prometheus. Accès : lib/metrics-access.ts. */
 export async function GET(req: Request) {
-  const expectedToken = process.env.METRICS_TOKEN?.trim();
-  if (expectedToken) {
-    const auth = req.headers.get('authorization') ?? '';
-    const match = /^Bearer\s+(.+)$/.exec(auth.trim());
-    const supplied = match?.[1] ?? '';
-    const ok =
-      supplied.length === expectedToken.length &&
-      timingSafeEqual(Buffer.from(supplied, 'utf8'), Buffer.from(expectedToken, 'utf8'));
-    if (!ok) {
-      return new Response('Unauthorized\n', { status: 401, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-    }
+  const access = metricsAccess(req.headers.get('authorization'), env().METRICS_TOKEN, process.env.NODE_ENV === 'development');
+  if (access !== 'autorise') {
+    return new Response(access === 'ferme' ? 'Not Found\n' : 'Unauthorized\n', {
+      status: access === 'ferme' ? 404 : 401,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
   }
 
   let dbUp: 0 | 1;

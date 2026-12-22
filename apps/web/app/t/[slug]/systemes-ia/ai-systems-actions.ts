@@ -6,7 +6,7 @@ import {
   canEditModule,
   classifyEuAiActRisk,
   euAiActObligations,
-  normalizeIp,
+  clientIpFrom,
   type AiRiskLevel,
 } from '@toron/core';
 import {
@@ -151,7 +151,7 @@ async function requireAiManager(slug: string): Promise<ManagerAuth | { error: st
   return {
     tenantId: ctx.tenantId,
     userId: ctx.userId,
-    ip: normalizeIp(h.get('x-forwarded-for')),
+    ip: clientIpFrom(h),
     userAgent: h.get('user-agent') || undefined,
   };
 }

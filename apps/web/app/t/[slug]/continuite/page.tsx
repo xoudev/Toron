@@ -1,4 +1,4 @@
-import { canManageContinuity, continuitySummary } from '@toron/core';
+import { canManageContinuity, canReadDocument, continuitySummary } from '@toron/core';
 import {
   listAssets, listContinuityActivities, listContinuityExercises, listDocuments, listEvidences, listProcesses, listSuppliers, listTenantMembers, withTenant,
 } from '@toron/db';
@@ -28,11 +28,11 @@ export default async function ContinuitePage({ params }: { params: Promise<{ slu
 
   const today = todayParis();
   const data = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
-    activities: await listContinuityActivities(tx, today),
+    activities: await listContinuityActivities(tx, today, { access: ctx.access, userId: ctx.userId }),
     exercises: await listContinuityExercises(tx),
     members: await listTenantMembers(tx),
     processes: overview.enabled('processus') ? await listProcesses(tx) : null,
-    documents: await listDocuments(tx),
+    documents: (await listDocuments(tx)).filter((d) => canReadDocument(ctx.access, ctx.userId, d)),
     assets: overview.enabled('actifs') ? await listAssets(tx) : [],
     suppliers: overview.enabled('fournisseurs') ? await listSuppliers(tx) : null,
     evidences: await listEvidences(tx),

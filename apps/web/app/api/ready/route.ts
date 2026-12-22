@@ -23,12 +23,11 @@ export async function GET() {
       },
       { headers: { 'Cache-Control': 'no-store' } },
     );
-  } catch (err) {
+  } catch {
     return NextResponse.json(
       {
         status: 'degraded',
         database: 'error',
-        error: err instanceof Error ? err.message : 'Database unreachable',
         timestamp: new Date().toISOString(),
       },
       { status: 503, headers: { 'Cache-Control': 'no-store' } },

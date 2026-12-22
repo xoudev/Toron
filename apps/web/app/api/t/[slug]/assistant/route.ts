@@ -13,8 +13,11 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { appDb } from '@/lib/db';
+import { readJsonBody } from '@/lib/json-body';
+import { probeLocalAiServer } from '@/lib/local-ai';
+import { checkRateLimit } from '@/lib/rate-limit';
 import { getTenantContext } from '@/lib/tenant-context-cache';
-import { collectTenantRagContext, generateToriAnswer, probeLocalAiServer } from '@/lib/toron-rag';
+import { collectTenantRagContext, generateToriAnswer } from '@/lib/toron-rag';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,6 +31,9 @@ const PostPromptSchema = z.object({
 const UuidSchema = z.string().uuid();
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'private, no-store' };
+
+/** Par compte : une réponse occupe le modèle local, partagé par toute l'instance. */
+const PROMPTS_PER_MINUTE = 20;
 
 export async function GET(
   req: Request,
@@ -91,14 +97,20 @@ export async function POST(
     return NextResponse.json({ error: 'Accès refusé.' }, { status: 403, headers: NO_STORE_HEADERS });
   }
 
-  let bodyRaw: unknown;
-  try {
-    bodyRaw = await req.json();
-  } catch {
+  const quota = checkRateLimit(`assistant:${ctx.userId}`, PROMPTS_PER_MINUTE);
+  if (!quota.allowed) {
+    return NextResponse.json(
+      { error: `Trop de questions en peu de temps. Réessayez dans ${quota.retryAfterSeconds} s.` },
+      { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': String(quota.retryAfterSeconds) } },
+    );
+  }
+
+  const body = await readJsonBody(req, 64 * 1024);
+  if (!body.ok) {
     return NextResponse.json({ error: 'Corps JSON invalide.' }, { status: 400, headers: NO_STORE_HEADERS });
   }
 
-  const parsed = PostPromptSchema.safeParse(bodyRaw);
+  const parsed = PostPromptSchema.safeParse(body.value);
   if (!parsed.success) {
     const firstIssue = parsed.error.issues[0]?.message ?? 'Paramètres invalides.';
     return NextResponse.json({ error: firstIssue }, { status: 400, headers: NO_STORE_HEADERS });

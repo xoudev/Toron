@@ -11,7 +11,7 @@ import {
   WORKFLOW_TRIGGERS,
   canEditModule,
   evaluateWorkflowConditions,
-  normalizeIp,
+  clientIpFrom,
   normalizeWorkflowDefinition,
   validateOutboundUrl,
   type WorkflowDefinition,
@@ -99,7 +99,7 @@ function validateAutomationWebhookUrl(raw: string): { ok: true; url: string } | 
 async function readRequestMeta(): Promise<{ ip?: string; userAgent?: string }> {
   const h = await headers();
   return {
-    ip: normalizeIp(h.get('x-forwarded-for')),
+    ip: clientIpFrom(h),
     userAgent: h.get('user-agent') || undefined,
   };
 }

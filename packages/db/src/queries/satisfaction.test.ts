@@ -4,9 +4,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createDb, type DbHandle } from '../client.ts';
 import { applyMigrations } from '../migrate.ts';
-import { DEMO, seedDemoTenant, seedIso27001Framework, seedRecyfFramework } from '../seed.ts';
+import { seedIso27001Framework, seedRecyfFramework } from '../seed.ts';
 import { withTenant } from '../tenant.ts';
 import { PG_IMAGE } from '../test-image.ts';
+import { DEMO, seedDemoTenant } from '../test-tenant.ts';
 import {
   createCustomerSurvey,
   deleteCustomerSurvey,

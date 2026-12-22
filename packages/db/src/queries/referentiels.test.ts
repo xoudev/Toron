@@ -6,13 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, type DbHandle } from '../client.ts';
 import { applyMigrations } from '../migrate.ts';
 import * as schema from '../schema/index.ts';
-import {
-  DEMO,
-  seedDemoTenant,
-  seedFrameworkCatalog,
-  seedIso27001Framework,
-  seedRecyfFramework,
-} from '../seed.ts';
+import { seedFrameworkCatalog, seedIso27001Framework, seedRecyfFramework } from '../seed.ts';
 import { withTenant } from '../tenant.ts';
 import {
   activateFrameworkOnScope,
@@ -31,6 +25,7 @@ import {
   unmapControlFromRequirement,
 } from './referentiels.ts';
 import { PG_IMAGE } from '../test-image.ts';
+import { DEMO, seedDemoTenant } from '../test-tenant.ts';
 
 // Couche d'accès du moteur de référentiels (5.2b), contre un vrai Postgres.
 // Le tenant démo fournit ReCyF + ISO 27001 + 3 contrôles mutualisés.

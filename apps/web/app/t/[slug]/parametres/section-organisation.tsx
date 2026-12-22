@@ -204,7 +204,7 @@ function BrandingCard({ slug, viewer, profile }: { slug: string; viewer: Viewer;
           </label>
           <label className="field">
             Pied de page par défaut des documents
-            <input value={docFooterText} onChange={(e) => setDocFooterText(e.target.value)} maxLength={240} placeholder="Ex. Propriété exclusive de Meridiane Logistics : reproduction interdite" disabled={!viewer.canConfigure} />
+            <input value={docFooterText} onChange={(e) => setDocFooterText(e.target.value)} maxLength={240} placeholder="Ex. Propriété exclusive de Nullsec Corp : reproduction interdite" disabled={!viewer.canConfigure} />
           </label>
           <label className="field">
             Mention légale / en-tête corporate (facultatif)

@@ -214,7 +214,7 @@ docker compose -f infra/compose.yaml --profile ai exec ollama ollama pull qwen2.
 Pour développer directement sur l'hôte avec rechargement à chaud (`apps/web`) :
 
 ```bash
-# Appliquer les migrations et charger le tenant de démonstration (Meridiane Logistics)
+# Appliquer les migrations et charger l'organisation de démonstration (Nullsec Corp)
 DATABASE_URL_MIGRATIONS="postgres://toron_local:toron_local_dev_only@localhost:5432/toron" pnpm --filter @toron/db migrate
 DATABASE_URL_MIGRATIONS="postgres://toron_local:toron_local_dev_only@localhost:5432/toron" pnpm --filter @toron/db seed
 

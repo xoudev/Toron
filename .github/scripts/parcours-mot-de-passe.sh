@@ -15,10 +15,10 @@ cd "$(dirname "$0")/../.."
 
 BASE=http://localhost:3000
 ORIGINE=http://localhost:3000
-# Compte de démo sans TOTP (packages/db/src/seed.ts).
-ADRESSE='camille.poirier@meridiane-logistics.example'
-ANCIEN='Meridiane#Demo2026'
-INCONNUE='personne.inconnue@meridiane-logistics.example'
+# Compte de démo sans TOTP (packages/db/src/demo/entreprise.ts).
+ADRESSE='sofia.brandt@nullsec.example'
+ANCIEN='Nullsec#Demo2026'
+INCONNUE='personne.inconnue@nullsec.example'
 SUJET_REINIT='Réinitialisation de votre mot de passe Toron'
 SUJET_MODIFIE='Votre mot de passe Toron a été modifié'
 LIEN_ATTENDU='^http://localhost:3000/mot-de-passe/nouveau#jeton=[A-Za-z0-9]{24}$'

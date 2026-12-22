@@ -95,7 +95,7 @@ export function normalizeDiscoveryDomain(
     return { ok: false, reason: 'Les domaines locaux ou internes ne sont pas éligibles.' };
   }
   if (!DOMAIN_RE.test(cleaned)) {
-    return { ok: false, reason: 'Format de domaine invalide (ex. meridiane.fr).' };
+    return { ok: false, reason: 'Format de domaine invalide (ex. exemple.fr).' };
   }
   return { ok: true, domain: cleaned };
 }

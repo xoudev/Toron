@@ -134,7 +134,8 @@ function sanitizePdfText(raw: string, font?: PDFFont): string {
     .replace(/\u2610/g, '[ ]')
     .replace(/\u2611/g, '\u2713')
     .replace(/\u00a0/g, ' ')
-    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '');
+    // Caractères de contrôle ASCII, sauf saut de ligne (tabulations déjà converties).
+    .replace(/(?![\n\u0080-\u009f])\p{Cc}/gu, '');
 
   const fontObj = (font as unknown as InternalFontWithEmbedder | undefined)?.embedder?.font;
   if (!fontObj?.hasGlyphForCodePoint || !font) return normalized;

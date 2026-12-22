@@ -40,7 +40,7 @@ function onEnter(e: KeyboardEvent<HTMLTableRowElement>, open: () => void) {
   }
 }
 
-function NpsBar({ promoters, passives, detractors, total }: { promoters: number; passives: number; detractors: number; total: number }) {
+function NpsBar({ promoters, passives, total }: { promoters: number; passives: number; total: number }) {
   const pPct = Math.round((promoters / total) * 100);
   const paPct = Math.round((passives / total) * 100);
   const dPct = Math.max(0, 100 - pPct - paPct);
@@ -136,7 +136,7 @@ export function SatisfactionBoard({ slug, today, userId, canManage, surveys, com
                     <span className="sat-score">{formatScore(s.method, s.score)}</span>
                     {s.trend ? <small className={`sat-sub sat-trend--${s.trend}`}>{TREND_LABEL[s.trend]} ({formatScore(s.method, s.previousScore!)} avant)</small> : null}
                     {s.method === 'nps' && s.respondents > 0 ? (
-                      <NpsBar promoters={s.promoters ?? 0} passives={s.passives ?? 0} detractors={s.detractors ?? 0} total={s.respondents} />
+                      <NpsBar promoters={s.promoters ?? 0} passives={s.passives ?? 0} total={s.respondents} />
                     ) : null}
                   </td>
                   <td>
@@ -210,7 +210,7 @@ function SurveyDrawer({ slug, today, userId, canManage, survey: s, members, evid
               <dt>Répartition</dt>
               <dd>
                 {s.promoters} promoteurs · {s.passives} passifs · {s.detractors} détracteurs
-                {s.respondents > 0 ? <NpsBar promoters={s.promoters ?? 0} passives={s.passives ?? 0} detractors={s.detractors ?? 0} total={s.respondents} /> : null}
+                {s.respondents > 0 ? <NpsBar promoters={s.promoters ?? 0} passives={s.passives ?? 0} total={s.respondents} /> : null}
               </dd>
             </div>
           ) : (

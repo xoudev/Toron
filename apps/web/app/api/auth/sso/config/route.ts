@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const envCfg = getOidcConfig();
-  let providers: Awaited<ReturnType<typeof listPublicSsoProviders>> = [];
+  let providers: Awaited<ReturnType<typeof listPublicSsoProviders>>;
   try {
     providers = await listPublicSsoProviders(authDb().db);
   } catch {

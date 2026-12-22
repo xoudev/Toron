@@ -1,4 +1,4 @@
-import { parsePrivateHosts } from '@toron/core';
+import { parsePrivateHosts, trimTrailingSlashes } from '@toron/core';
 import type { IntegrationRuntime } from '@toron/integrations';
 import { z } from 'zod';
 
@@ -36,7 +36,7 @@ export function parseWorkerEnv(source: Record<string, string | undefined>): Work
     runtime: {
       appSecret: e.BETTER_AUTH_SECRET ?? null,
       policy: { allowLocal: e.TORON_ENV === 'local', privateHosts: parsePrivateHosts(e.OUTBOUND_PRIVATE_HOSTS) },
-      publicBaseUrl: e.PUBLIC_BASE_URL.replace(/\/+$/, ''),
+      publicBaseUrl: trimTrailingSlashes(e.PUBLIC_BASE_URL),
     },
   };
 }

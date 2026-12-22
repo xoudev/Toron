@@ -3,6 +3,7 @@
 // comptée comme conforme : elle renvoie une erreur expliquée.
 
 import type { ConnectorCheckItem } from './enterprise-suite.ts';
+import { trimTrailingSlashes } from './outbound.ts';
 
 export type ConnectorReading = { ok: true; checks: ConnectorCheckItem[] } | { ok: false; reason: string };
 
@@ -108,7 +109,7 @@ export function readGitlabProject(input: { project: unknown; branchStatus: numbe
 
 /** Adresse de découverte OIDC depuis un émetteur complet ou un identifiant de locataire Entra. */
 export function oidcDiscoveryUrl(target: string): string | null {
-  const text = target.trim().replace(/\/+$/, '');
+  const text = trimTrailingSlashes(target.trim());
   if (/^https?:\/\//i.test(text)) {
     return text.endsWith('/.well-known/openid-configuration') ? text : `${text}/.well-known/openid-configuration`;
   }

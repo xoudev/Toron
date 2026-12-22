@@ -177,3 +177,16 @@ export function validateOutboundUrl(raw: string, policy: OutboundPolicy = STRICT
   }
   return { ok: true, url: parsed.toString() };
 }
+
+/** Retire les « / » finaux. Une boucle : /\/+$/ devient quadratique sur une longue suite de « / ». */
+export function trimTrailingSlashes(text: string): string {
+  let end = text.length;
+  while (end > 0 && text[end - 1] === '/') end -= 1;
+  return text.slice(0, end);
+}
+
+export function trimSlashes(text: string): string {
+  let start = 0;
+  while (text[start] === '/') start += 1;
+  return trimTrailingSlashes(text.slice(start));
+}

@@ -16,3 +16,13 @@ regexes = ['''^(?:nis2|rgpd)_[a-z]+(?:_[a-z]+)*$''']
 description = "Jeton factice des exemples d'appels API affichés dans les paramètres"
 regexTarget = "match"
 regexes = ['''Bearer trn_live_VOTRE_CLE\b''']
+
+# Valeurs exactes, et non un motif : tout autre secret dans un test reste détecté.
+[[allowlists]]
+description = "Valeurs factices des tests"
+regexTarget = "secret"
+regexes = [
+  '''^secret-applicatif-de-test-(?:de-)?32-caracteres$''',
+  '''^cle-de-test-du-courriel-0123456789abcdef$''',
+  '''^JetonDInvitation-0123456789_abcdefghijklmno$''',
+]

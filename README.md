@@ -108,18 +108,19 @@ Toutes les fonctionnalités ci-dessous sont implémentées et disponibles dans l
 | **Satisfaction client** | Suivi des enquêtes **NPS / CSAT**, objectifs qualité, tendances et traitement des réclamations clients. |
 | **Sensibilisation & COMEX NIS 2** | Gestion des campagnes, sessions, taux de complétion et suivi dédié de la formation obligatoire des dirigeants (COMEX / NIS 2). |
 | **Revue de direction** | Préparation automatisée de l'ordre du jour depuis les indicateurs réels, consignation des décisions et export **PV PDF scellé**. |
-| **Connecteurs continus** | Sondes automatisées **HTTPS/TLS**, **DNS (SPF / DMARC)**, **GitHub**, **GitLab**, **Entra ID** et **Trivy** avec archivage horodaté des preuves SHA-256. |
-| **Automatisations visuelles** | Moteur de règles no-code **`QUAND -> SI -> ALORS`** avec **simulateur Dry-run**, notifications webhooks **Slack / Microsoft Teams / Mattermost** et création automatique de tickets **Jira**. |
+| **Connecteurs continus** | Sondes automatisées **HTTPS/TLS**, **DNS (SPF / DMARC)**, **GitHub**, **GitLab**, **Entra ID** et **Trivy**, quotidiennes ou hebdomadaires. Un résultat conforme est archivé comme preuve SHA-256 ; une dérive ne l'est jamais. |
+| **Automatisations visuelles** | Moteur de règles no-code **`QUAND -> SI -> ALORS`** avec **simulateur Dry-run**, notifications webhooks **Slack / Microsoft Teams / Mattermost** et création automatique de tickets **Jira / GitHub / Linear**. Les règles actives s'exécutent toutes les heures, sans retraiter un élément déjà traité. |
 | **Tori (Assistant IA local)** | Copilote **RAG souverain** sur **Ollama (`qwen2.5:3b` par défaut)** interrogeant les données de votre tenant en respectant strictement l'isolation **RLS** et le niveau de **classification** documentaire de l'utilisateur. |
 
 ### 6. Sécurité & Entreprise
 
 - **Authentification & IAM** : Better Auth auto-hébergé (Argon2id), **SSO OIDC** (PKCE S256, vérification JWKS RS256/ES256, provisionnement JIT), **SCIM 2.0** (`/api/scim/v2/*`).
 - **MFA TOTP obligatoire** : imposée pour les rôles à privilèges (`Propriétaire`, `Direction`, `RSSI`).
-- **Rôles personnalisés modulaires** : matrice fine sur **17 modules** en plus des 8 rôles natifs, évaluée exclusivement côté serveur.
+- **Rôles personnalisés** : droits par module (**21 modules**) en plus des 8 rôles natifs, attribuables aux membres et aux invitations, évalués côté serveur.
+- **E-mails** : invitations et récapitulatif hebdomadaire des échéances (désactivable), envoyés par votre relais SMTP.
 - **Journal d'audit chaîné SHA-256** : table `audit_log` append-only sans API d'effacement, vérifiable pour détecter toute altération.
 - **API REST v1 & OpenAPI 3.1** : endpoints `/api/v1/*` (`status`, `risks`, `actions`, `evidences`, `incidents`, `vulnerabilities`), spécification sur `/api/openapi.json` et documentation interactive sur `/api/docs`.
-- **Sécurité des fichiers & ergonomie** : antivirus **ClamAV fail-closed**, stockage local ou S3 compatible, interface **bilingue FR / EN**, thèmes **Sombre & Clair**.
+- **Sécurité des fichiers & ergonomie** : antivirus **ClamAV fail-closed**, stockage local ou S3 compatible, interface en **français**, traduite en partie en anglais, thèmes **Sombre & Clair**.
 
 ---
 
@@ -163,7 +164,7 @@ Activez les profils Docker Compose selon votre infrastructure :
 |---|---|---|
 | `--profile clamav` | `clamav` | Analyse antivirus locale des preuves (recommandé en production, ~1,5 Go RAM). |
 | `--profile caddy` | `caddy` | Reverse proxy HTTPS automatique (Let's Encrypt sur ports 80/443). |
-| `--profile smtp` | `mail` | Worker d'envoi d'e-mails via votre relais SMTP d'entreprise. |
+| `--profile smtp` | `mail` | Envoi des e-mails (réinitialisation, invitations, récapitulatif) via votre relais SMTP. Sans lui, le lien d'invitation se transmet à la main. |
 | `--profile ai` | `ollama` | Serveur LLM local pour l'assistant **Tori** (`TORON_OLLAMA_MODEL=qwen2.5:3b`). |
 
 Exemple complet avec HTTPS Caddy, ClamAV, SMTP et IA locale Tori :
@@ -257,6 +258,7 @@ Toron/
 │   ├── db/                  # Schéma Drizzle, migrations SQL, politiques RLS, seeds, admin-cli
 │   ├── ui/                  # Design system, tokens sémantiques et composants partagés
 │   ├── frameworks/          # Référentiels intégrés (ISO 27001, ReCyF, ISO 9001, RGPD, DORA, SOC 2, HDS...)
+│   ├── integrations/        # Appels sortants filtrés, connecteurs, automatisations, ticketing
 │   ├── typst/               # Gabarits PDF Typst (SoA, rapport direction, EBIOS RM, PV revue)
 │   └── mail/                # Gabarits e-mails et chiffrement/scellement de la file email_outbox
 ├── workers/                 # Traitements asynchrones (exports PDF scellés, envoi SMTP, planificateur)
@@ -311,7 +313,7 @@ Toron couvre déjà un périmètre SMSI, QMS, EBIOS RM, tiers, automatisations e
 - **QMS & Diffusion documentaire v2** : pilotes externes sans compte, liens de lecture publics révocables (`/lire/[jeton]`), quiz QCM de compréhension, métadonnées personnalisées extensibles, circuit d'approbation multi-étapes et campagnes d'attestation à grande échelle.
 - **RGPD Avancé** : registre dédié aux violations de données personnelles (**CNIL 72 h / Art. 33-34**) distinct des incidents NIS 2 ANSSI.
 - **Analyse de risques quantitative** : quantification financière (**méthode FAIR / ALE en euros**) pour les arbitrages COMEX.
-- **Productivité & Planification** : export calendrier iCal (`.ics`), déclenchement cron des workflows visuels et rappels automatisés e-mail / Slack / Teams.
+- **Productivité & Planification** : export calendrier iCal (`.ics`), choix de la fréquence des workflows, rappels avant échéance par Slack / Teams.
 - **Validation terrain de connecteurs tiers** : tests bout-en-bout sur comptes externes réels (Entra ID, GitLab privé, Cloudflare, Linear, SMTP réel, S3 externe).
 - **Architecture V2 (Rust)** : exploration d'un moteur backend en Rust (`Axum` + `SQLx` + `Tokio`) pour les très grands volumes multi-entités.
 

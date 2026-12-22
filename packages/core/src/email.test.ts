@@ -2,12 +2,23 @@ import { describe, expect, it } from 'vitest';
 
 import {
   CIRCUIT_CLOSED, LEASE_SECONDS, MAX_SEND_ATTEMPTS, MIN_SEND_MARGIN_SECONDS, circuitGate, circuitNext,
-  classifyProviderResponse, isReservedRecipient, nextAttemptAt, recipientAllowed, type CircuitState, type ProviderVerdict,
+  classifyProviderResponse, invitationEmailState, isReservedRecipient, nextAttemptAt, recipientAllowed, type CircuitState, type ProviderVerdict,
 } from './email.ts';
 
 const NOW = new Date('2026-10-10T12:00:00Z');
 const at = (seconds: number) => new Date(NOW.getTime() + seconds * 1000);
 const IN_TWO_DAYS = at(48 * 3600);
+
+describe('e-mail d’invitation à l’écran', () => {
+  it('ne promet plus un envoi qui tarde', () => {
+    expect(invitationEmailState(null, null, NOW)).toBe('aucun');
+    expect(invitationEmailState('a_envoyer', at(-60), NOW)).toBe('en_cours');
+    expect(invitationEmailState('en_cours', at(-601), NOW)).toBe('en_retard');
+    expect(invitationEmailState('envoye', at(-90_000), NOW)).toBe('envoye');
+    expect(invitationEmailState('echec', at(-60), NOW)).toBe('echec');
+    expect(invitationEmailState('expire', at(-60), NOW)).toBe('echec');
+  });
+});
 
 describe('reprises', () => {
   it('constantes de la file', () => {

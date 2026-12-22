@@ -1,5 +1,6 @@
 // Intégrations entreprise : clés API REST (hachées SHA-256) et Webhooks
-// sortants signés HMAC-SHA256 avec protection anti-SSRF.
+// sortants signés HMAC-SHA256. Le filtre des adresses internes vit dans
+// outbound.ts et s'applique à l'envoi (@toron/integrations).
 
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 

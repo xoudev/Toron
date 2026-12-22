@@ -119,7 +119,7 @@ describe('calendar ICS export & sealed ZIP audit pack', () => {
 });
 
 describe('API keys & webhooks security', () => {
-  it('hashes API keys, signs HMAC webhooks, and blocks SSRF targets', () => {
+  it('hashes API keys, signs HMAC webhooks, and rejects unusable targets', () => {
     const key = generateApiKey();
     expect(key.plaintext.startsWith('trn_live_')).toBe(true);
     expect(hashApiKey(key.plaintext)).toBe(key.keyHash);

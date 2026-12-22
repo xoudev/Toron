@@ -13,6 +13,13 @@ export const ACCOUNT_EMAIL_QUOTAS = {
   globalPerHour: 200,
 } as const;
 
+/** Quotas des invitations, miroir de enqueue_invitation_email (migration 0055), vérifié par un test. */
+export const TENANT_EMAIL_QUOTAS = {
+  invitationParAdresse: 3,
+  invitationParAdresseToutesOrganisations: 6,
+  invitationParOrganisation: 100,
+} as const;
+
 /** Un envoi qui ne peut plus partir 5 minutes avant l'expiration du lien n'est pas tenté. */
 export const MIN_SEND_MARGIN_SECONDS = 300;
 export const MAX_SEND_ATTEMPTS = 6;
@@ -172,3 +179,24 @@ export function recipientAllowed(address: string, allowlist: readonly string[]):
     return entry.includes('@') ? entry === normalized : entry === domain;
   });
 }
+
+export type InvitationEmailState = 'aucun' | 'en_cours' | 'en_retard' | 'envoye' | 'echec';
+
+/** Au-delà, le service d'envoi ne tourne sans doute pas : l'écran cesse de promettre un e-mail. */
+export const INVITATION_EMAIL_LATE_SECONDS = 600;
+
+/** Ce que l'écran des invitations dit de l'e-mail, à partir du statut de la file. */
+export function invitationEmailState(status: string | null, queuedAt: Date | null, now: Date): InvitationEmailState {
+  if (status === null || queuedAt === null) return 'aucun';
+  if (status === 'envoye') return 'envoye';
+  if (status === 'echec' || status === 'expire') return 'echec';
+  return now.getTime() - queuedAt.getTime() > INVITATION_EMAIL_LATE_SECONDS * 1000 ? 'en_retard' : 'en_cours';
+}
+
+export const INVITATION_EMAIL_STATE_LABEL: Record<InvitationEmailState, string> = {
+  aucun: 'Sans e-mail',
+  en_cours: 'E-mail en cours d’envoi',
+  en_retard: 'E-mail pas encore parti',
+  envoye: 'E-mail envoyé',
+  echec: 'E-mail non envoyé',
+};

@@ -23,6 +23,7 @@ import {
   deleteSiteAction,
   saveEntityAction,
   saveSiteAction,
+  setWeeklyDigestAction,
   updateOrganisationAction,
   updateOrganisationBrandingAction,
 } from './actions';
@@ -34,6 +35,7 @@ export function SectionOrganisation({ slug, viewer, profile, entities, sites }: 
   return (
     <>
       <ProfileCard slug={slug} viewer={viewer} profile={profile} />
+      <DigestCard slug={slug} viewer={viewer} enabled={profile.weeklyDigestEnabled} />
       <BrandingCard slug={slug} viewer={viewer} profile={profile} />
       <EntitiesCard slug={slug} viewer={viewer} entities={entities} />
       <SitesCard slug={slug} viewer={viewer} entities={entities} sites={sites} />
@@ -391,6 +393,40 @@ function ProfileCard({ slug, viewer, profile }: { slug: string; viewer: Viewer; 
           <p className="hint">Lecture seule : la configuration est réservée au propriétaire, à la direction, au RSSI et au responsable qualité.</p>
         )}
       </form>
+    </article>
+  );
+}
+
+function DigestCard({ slug, viewer, enabled }: { slug: string; viewer: Viewer; enabled: boolean }) {
+  const router = useRouter();
+  const [on, setOn] = useState(enabled);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+
+  function toggle(next: boolean) {
+    setError(null); setOn(next);
+    start(async () => {
+      const res = await setWeeklyDigestAction(slug, { enabled: next });
+      if (res.ok) router.refresh(); else { setOn(!next); setError(res.error.message); }
+    });
+  }
+
+  return (
+    <article className="card settings-card">
+      <div className="settings-card-head">
+        <div>
+          <h2>Rappels par e-mail</h2>
+          <p className="hint">L’e-mail ne contient que des nombres et un lien vers « Mon travail » : aucun titre de risque ni d’incident.</p>
+        </div>
+      </div>
+      <label className={`module-row${on ? ' is-on' : ''}`}>
+        <input type="checkbox" role="switch" checked={on} disabled={!viewer.canConfigure || pending} onChange={(e) => toggle(e.target.checked)} />
+        <span>
+          <b>Récapitulatif du lundi</b>
+          <small>Chaque membre reçoit le nombre de ses éléments en retard ou dus sous 7 jours. Rien ne part s’il n’a rien à traiter.</small>
+        </span>
+      </label>
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
     </article>
   );
 }

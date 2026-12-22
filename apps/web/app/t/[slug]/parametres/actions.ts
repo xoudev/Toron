@@ -8,7 +8,7 @@ import {
 import {
   applyOrgStyleToAllDocuments, countOwners, createInvitation, deleteCustomRole, deleteLegalEntity, deleteOrganisationScope, deleteSite, getMembership,
   getOrganisationProfile, isEmailMember, listCustomRoles, removeMember, revokeInvitation, saveLegalEntity, saveOrganisationScope,
-  saveSite, setDisabledModules, setMemberExpiration, updateMemberRole, updateOrganisationBranding, updateOrganisationProfile, upsertCustomRole, verifyAuditChain, withTenant, writeAuditEntry,
+  saveSite, setDisabledModules, setMemberExpiration, setWeeklyDigest, updateMemberRole, updateOrganisationBranding, updateOrganisationProfile, upsertCustomRole, verifyAuditChain, withTenant, writeAuditEntry,
 } from '@toron/db';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { authorizeRole, isActionError, logFailure, type ActionResult } from '@/lib/action-guard';
 import { appDb } from '@/lib/db';
 import { env } from '@/lib/env';
+import { queueInvitationEmail, type InvitationDelivery } from '@/lib/invitation-email';
 
 export type { ActionResult };
 
@@ -309,7 +310,7 @@ const InviteSchema = z.object({
   role: AssignedRole,
 });
 
-export async function inviteMemberAction(slug: string, input: unknown): Promise<ActionResult<{ link: string; expiresAt: string; email: string }>> {
+export async function inviteMemberAction(slug: string, input: unknown): Promise<ActionResult<{ link: string; expiresAt: string; email: string; delivery: InvitationDelivery }>> {
   const auth = await authorizeRole(slug, managesMembers, MEMBER_REFUSAL);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = InviteSchema.safeParse(input);
@@ -327,12 +328,12 @@ export async function inviteMemberAction(slug: string, input: unknown): Promise<
         tenantId: auth.tenantId, actorUserId: auth.userId, action: 'invitation.create', objectType: 'invitation',
         objectId: inv.id, after: { role, customRoleId, expiresAt: inv.expiresAt }, ip: auth.ip, userAgent: auth.userAgent,
       });
-      return { refused: null, ...inv };
+      return { refused: null, ...inv, delivery: await queueInvitationEmail(tx, inv, auth.userId) };
     });
     if (created.refused) return { ok: false, error: created.refused };
     revalidatePath(`/t/${slug}/parametres`);
     const base = env().BETTER_AUTH_URL.replace(/\/$/, '');
-    return { ok: true, data: { link: `${base}/invitations/${created.token}`, expiresAt: created.expiresAt.toISOString(), email } };
+    return { ok: true, data: { link: `${base}/invitations/${created.token}`, expiresAt: created.expiresAt.toISOString(), email, delivery: created.delivery } };
   } catch (err) {
     return { ok: false, error: logFailure(err, appError('ECHEC_INVITATION', 'L’invitation n’a pas pu être créée : réessayez.')) };
   }
@@ -570,6 +571,28 @@ export async function setModulesAction(slug: string, input: unknown): Promise<Ac
     return { ok: true, data: { disabled } };
   } catch (err) {
     return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'Les modules n’ont pas été enregistrés : réessayez.')) };
+  }
+}
+
+/** Récapitulatif d'échéances du lundi, pour toute l'organisation. */
+export async function setWeeklyDigestAction(slug: string, input: unknown): Promise<ActionResult> {
+  const auth = await authorizeRole(slug, canConfigureOrganisation, CONFIG_REFUSAL);
+  if (isActionError(auth)) return { ok: false, error: auth };
+  const parsed = z.object({ enabled: z.boolean() }).safeParse(input);
+  if (!parsed.success) return invalid('Réglage invalide : rechargez la page.');
+  try {
+    await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const before = (await getOrganisationProfile(tx)).weeklyDigestEnabled;
+      await setWeeklyDigest(tx, parsed.data.enabled);
+      await writeAuditEntry(tx, {
+        tenantId: auth.tenantId, actorUserId: auth.userId, action: 'organisation.weekly_digest', objectType: 'organisation',
+        objectId: auth.tenantId, before: { enabled: before }, after: { enabled: parsed.data.enabled }, ip: auth.ip, userAgent: auth.userAgent,
+      });
+    });
+    revalidatePath(`/t/${slug}/parametres`);
+    return { ok: true, data: undefined };
+  } catch (err) {
+    return { ok: false, error: logFailure(err, appError('ECHEC_MISE_A_JOUR', 'Le réglage n’a pas été enregistré : réessayez.')) };
   }
 }
 

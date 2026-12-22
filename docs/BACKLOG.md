@@ -266,3 +266,18 @@ description courte, phase cible pressentie.
   sessions, la purge des jetons `reset-password:*` en attente, l'e-mail
   « mot de passe modifié » et l'audit dans chaque organisation. Phase
   cible : MVP.
+- **2026-12-22 · Vérifier la propriété des domaines SSO** — Les domaines
+  e-mail d'une configuration SSO sont déclaratifs : une organisation peut
+  réclamer celui d'une autre entreprise. Exiger un enregistrement DNS TXT
+  avant de les prendre en compte. Phase cible : avant ouverture du SaaS.
+- **2026-12-22 · SSO obligatoire** — La colonne `enforce_sso` existe, mais
+  aucun écran ne la propose et rien ne l'applique. Ajouter le réglage et le
+  refus des sessions par mot de passe, avec un propriétaire de secours. Phase
+  cible : V2.
+- **2026-12-22 · Envoyer le lien des demandes fournisseurs par la file
+  d'e-mails** — La file accepte désormais les e-mails d'organisation
+  (migration 0055) : ajouter un type pour le portail fournisseur, avec
+  relance avant l'échéance. Phase cible : V2.
+- **2026-12-22 · Rappels personnels** — Le récapitulatif du lundi se coupe
+  pour toute l'organisation ; permettre à chacun de le couper ou de choisir
+  son rythme. Phase cible : V2.

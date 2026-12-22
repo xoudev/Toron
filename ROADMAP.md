@@ -36,8 +36,9 @@ Le registre des risques actuel (grilles 3x3 / 4x4 / 5x5) et les 5 ateliers EBIOS
 ## 4. Productivité & Planification
 
 - **Export calendrier iCal (`.ics`)** : abonnement et export standard des échéances SMSI/QMS (revues documentaires, audits, tests PCA/PRA, expiration de preuves, échéances d'actions) vers Outlook, Thunderbird, Nextcloud ou Google Calendar.
-- **Exécution cron planifiée des workflows visuels** : étendre le moteur `QUAND -> SI -> ALORS` aux déclencheurs temporels récurrents (quotidiens, hebdomadaires, mensuels) en plus des événements applicatifs.
-- **Rappels automatiques e-mail / Slack / Teams** : notifications programmées avant échéance (J-30, J-7, retard critique) vers les responsables concernés et canaux d'équipe.
+- **Fréquence des workflows** : les règles `QUAND -> SI -> ALORS` actives s'exécutent toutes les heures ; permettre de choisir un rythme quotidien, hebdomadaire ou mensuel.
+- **Rappels avant échéance** : le récapitulatif du lundi donne à chacun ses retards et ses échéances sous 7 jours ; ajouter des rappels par échéance (J-30, J-7), le choix du rythme par personne et l'envoi vers Slack / Teams.
+- **Traduction anglaise complète** : l'interface n'est traduite qu'en partie.
 
 ---
 

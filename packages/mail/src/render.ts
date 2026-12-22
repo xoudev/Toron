@@ -5,9 +5,11 @@ import { publicOrigin } from '@toron/core';
 
 import type { EmailKind, EmailParams } from './kinds.ts';
 import { essai } from './templates/essai.ts';
+import { invitation } from './templates/invitation.ts';
 import type { RenderedEmail } from './templates/layout.ts';
 import { motDePasseModifie } from './templates/mot-de-passe-modifie.ts';
 import { motDePasseReinitialisation } from './templates/mot-de-passe-reinitialisation.ts';
+import { rappelEcheances } from './templates/rappel-echeances.ts';
 
 export type { RenderedEmail } from './templates/layout.ts';
 
@@ -21,6 +23,8 @@ export interface TemplateInput<K extends EmailKind> {
 const TEMPLATES: { [K in EmailKind]: (input: TemplateInput<K>) => RenderedEmail } = {
   mot_de_passe_reinitialisation: motDePasseReinitialisation,
   mot_de_passe_modifie: motDePasseModifie,
+  invitation,
+  rappel_echeances: rappelEcheances,
   essai,
 };
 

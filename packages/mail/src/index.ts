@@ -1,6 +1,7 @@
 export {
   EMAIL_KINDS,
   OUTBOX_EMAIL_KINDS,
+  displayName,
   emailLink,
   isEmailKind,
   parseEmailParams,

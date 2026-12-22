@@ -1,4 +1,4 @@
-import { canConfigureOrganisation, canManageMembers, invitationState } from '@toron/core';
+import { canConfigureOrganisation, canManageMembers } from '@toron/core';
 import {
   countAuditLog, exportedTableNames, getAiConfig, getAuditChainHead, getOrganisationProfile, getTenantSsoConfig, listApiKeys, listAuditLog, listCustomRoles, listInvitations, listLegalEntities,
   listScimTokens, listScopeDetails, listSites, listTenantMemberDetails, listTicketIntegrations, listWebhooks, withTenant,
@@ -39,7 +39,6 @@ export default async function ParametresPage({
   const page = Math.max(1, Number.parseInt(typeof sp['page'] === 'string' ? sp['page'] : '1', 10) || 1);
 
   const session = await getSession();
-  const now = new Date();
 
   const data = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
     profile: await getOrganisationProfile(tx),
@@ -47,7 +46,7 @@ export default async function ParametresPage({
     sites: await listSites(tx),
     scopes: await listScopeDetails(tx),
     members: await listTenantMemberDetails(tx),
-    invitations: await listInvitations(tx),
+    invitations: canManageMembers(ctx.access.role) ? await listInvitations(tx) : [],
     customRoles: await listCustomRoles(tx),
     audit: await listAuditLog(tx, { limit: JOURNAL_PAGE_SIZE, offset: (page - 1) * JOURNAL_PAGE_SIZE, actionPrefix: filtre || undefined }),
     auditTotal: await countAuditLog(tx, { actionPrefix: filtre || undefined }),
@@ -60,7 +59,6 @@ export default async function ParametresPage({
     aiConfig: await getAiConfig(tx),
   }));
 
-  const pendingInvitations = data.invitations.filter((i) => invitationState(i, now) === 'en_attente').length;
   const oidc = getOidcConfig();
   const s3 = getS3Config();
   const infra = {
@@ -97,7 +95,6 @@ export default async function ParametresPage({
           members={data.members}
           invitations={data.invitations}
           customRoles={data.customRoles}
-          pendingInvitations={pendingInvitations}
           journal={{ rows: data.audit, total: data.auditTotal, page, pageSize: JOURNAL_PAGE_SIZE, filtre, head: data.chainHead }}
           exportTables={exportedTableNames()}
           apiKeys={data.apiKeys}

@@ -43,7 +43,7 @@ Better Auth (auth dans notre Postgres, TOTP) · Scaleway Object Storage
 (URLs signées) · Scaleway TEM (e-mails) · pg-boss (jobs) · Typst
 (livrables PDF scellés) · **souveraineté : aucun sous-traitant US** ·
 monorepo pnpm : `apps/web` (application), `apps/site` (vitrine statique,
-Cloudflare Pages), `packages/{db,core,ui,frameworks,typst,mail}`, `workers/`,
+Cloudflare Pages), `packages/{db,core,ui,frameworks,integrations,typst,mail}`, `workers/`,
 `infra/`.
 
 ## Conventions (exécutoires — PLAN.md §13)

@@ -1,7 +1,6 @@
 // Helpers d'affichage partagés par les écrans de données (client + serveur).
 // Purs, sans dépendance serveur.
 
-
 /** Initiales d'un nom pour l'avatar (2 lettres max). */
 export function initials(name: string | null | undefined): string {
   if (!name) return '—';

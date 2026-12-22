@@ -110,7 +110,9 @@ export function ConnectorsBoard({
               else {
                 form.reset();
                 setShowNew(false);
-                setFeedback('Connecteur enregistré. Cliquez sur « Exécuter » pour lancer la première vérification.');
+                setFeedback(fd.get('schedule') === 'manual'
+                  ? 'Connecteur enregistré. Cliquez sur « Exécuter » pour lancer une vérification.'
+                  : 'Connecteur enregistré. La première vérification part dans le quart d’heure ; « Exécuter » la lance tout de suite.');
                 router.refresh();
               }
             });
@@ -161,7 +163,7 @@ export function ConnectorsBoard({
           <p className="hint" style={{ margin: 0 }}>{meta.description}</p>
           <label className="ent-inline-check">
             <input type="checkbox" name="autoEvidence" defaultChecked />
-            <span>Archiver automatiquement chaque rapport JSON scellé SHA-256 dans le Coffre de preuves</span>
+            <span>Archiver le rapport JSON scellé SHA-256 dans le Coffre de preuves quand le résultat est conforme (une fois par semaine au plus)</span>
           </label>
           <div>
             <button type="submit" className="btn btn-primary btn-sm" disabled={pending}>

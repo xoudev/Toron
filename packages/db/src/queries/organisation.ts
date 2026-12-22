@@ -12,6 +12,8 @@ export interface OrganisationProfile {
   id: string; name: string; slug: string; employeeCount: number | null;
   sector: string | null; region: string; plan: string; createdAt: Date;
   disabledModules: OptionalModule[];
+  /** Récapitulatif d'échéances envoyé le lundi aux membres concernés. */
+  weeklyDigestEnabled: boolean;
   logoDataUrl: string | null;
   brandColor: string | null;
   docFooterText: string | null;
@@ -27,6 +29,7 @@ export async function getOrganisationProfile(tx: TenantTx): Promise<Organisation
     employeeCount: schema.tenants.employeeCount, sector: schema.tenants.sector,
     region: schema.tenants.region, plan: schema.tenants.plan, createdAt: schema.tenants.createdAt,
     disabledModules: schema.tenants.disabledModules,
+    weeklyDigestEnabled: schema.tenants.weeklyDigestEnabled,
     logoDataUrl: schema.tenants.logoDataUrl,
     brandColor: schema.tenants.brandColor,
     docFooterText: schema.tenants.docFooterText,
@@ -85,6 +88,12 @@ export async function setDisabledModules(tx: TenantTx, modules: readonly string[
   await tx.update(schema.tenants).set({ disabledModules: normalized })
     .where(sql`${schema.tenants.id} = current_setting('app.tenant_id')::uuid`);
   return normalized;
+}
+
+/** Active ou coupe le récapitulatif hebdomadaire de l'organisation courante. */
+export async function setWeeklyDigest(tx: TenantTx, enabled: boolean): Promise<void> {
+  await tx.update(schema.tenants).set({ weeklyDigestEnabled: enabled })
+    .where(sql`${schema.tenants.id} = current_setting('app.tenant_id')::uuid`);
 }
 
 export async function updateOrganisationProfile(tx: TenantTx, input: {

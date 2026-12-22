@@ -13,8 +13,3 @@ ALTER TABLE continuity_activities
 ALTER TABLE continuity_activities
   ADD CONSTRAINT continuity_activities_rto_hours_check CHECK (rto_hours >= 0 AND rto_hours <= 8760),
   ADD CONSTRAINT continuity_activities_rpo_hours_check CHECK (rpo_hours >= 0 AND rpo_hours <= 8760);
-
--- Aligne la PDMA cible de Renault Group (15 min = 0.25 h) si l'activité existe.
-UPDATE continuity_activities
-   SET rpo_hours = 0.25
- WHERE name = 'Ligne assemblage ElectriCity Douai';

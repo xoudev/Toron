@@ -474,7 +474,7 @@ function sanitizeFilenameSegment(raw: string, maxLen: number): string {
 
 /**
  * Construit un nom de fichier d'export normé et sûr pour tous les OS.
- * Exemple : `Renault-Group_DOC-221_PSSI-Renault-Group_v1.0.pdf`
+ * Exemple : `Nullsec-Corp_DOC-221_PSSI-Nullsec-Corp_v1.0.pdf`
  */
 export function buildDocumentExportFilename(
   tenantName: string,

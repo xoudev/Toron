@@ -40,7 +40,7 @@ export default async function ObligationsPage({ params }: { params: Promise<{ sl
       <Topbar
         crumbRoot="Pilotage"
         crumbCurrent="Obligations"
-        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>{open.length} APPLICABLE{open.length > 1 ? 'S' : ''}</span><ExportCsvLink slug={slug} registre="obligations" /><ThemeToggle /></>}
+        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>{open.length} applicable{open.length > 1 ? 's' : ''}</span><ExportCsvLink slug={slug} registre="obligations" /><ThemeToggle /></>}
       />
       <main className="app-page">
         <div className="page-head">

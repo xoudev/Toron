@@ -64,7 +64,8 @@ export default async function ConnectorsPage({ params }: { params: Promise<{ slu
           <div>
             <h1>Connecteurs continus</h1>
             <p className="sub">
-              Sondes techniques HTTPS/TLS, DNS, GitHub, GitLab, Entra ID et scanners, avec archivage SHA-256 dans le coffre de preuves.
+              Toron interroge vos outils (sites web, messagerie, GitHub, GitLab, Entra ID, scanners) et peut
+              archiver les résultats conformes parmi vos preuves.
             </p>
           </div>
         </div>

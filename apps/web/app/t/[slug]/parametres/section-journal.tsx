@@ -244,13 +244,13 @@ export function SectionJournal({ slug, journal }: { slug: string; journal: Journ
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
                             <div style={{ minWidth: 0 }}>
                               <span className="drawer-section-label" style={{ display: 'block', marginBottom: 4 }}>Avant</span>
-                              <pre className="ds-mono" style={{ margin: 0, padding: 10, borderRadius: 8, background: 'var(--surface)', border: '1px solid var(--border)', fontSize: 11, maxHeight: 180, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                              <pre className="ds-mono" style={{ margin: 0, padding: 10, borderRadius: 8, background: 'var(--surface)', border: '1px solid var(--border)', fontSize: 11.5, maxHeight: 180, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                                 {a.before ? JSON.stringify(a.before, null, 2) : 'Aucune donnée'}
                               </pre>
                             </div>
                             <div style={{ minWidth: 0 }}>
                               <span className="drawer-section-label" style={{ display: 'block', marginBottom: 4 }}>Après</span>
-                              <pre className="ds-mono" style={{ margin: 0, padding: 10, borderRadius: 8, background: 'var(--surface)', border: '1px solid var(--border)', fontSize: 11, maxHeight: 180, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                              <pre className="ds-mono" style={{ margin: 0, padding: 10, borderRadius: 8, background: 'var(--surface)', border: '1px solid var(--border)', fontSize: 11.5, maxHeight: 180, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                                 {a.after ? JSON.stringify(a.after, null, 2) : 'Aucune donnée'}
                               </pre>
                             </div>

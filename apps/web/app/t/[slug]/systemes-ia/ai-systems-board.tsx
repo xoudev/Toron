@@ -324,8 +324,8 @@ export function AiSystemsBoard({
         <div>
           <h1>Systèmes IA & Gouvernance</h1>
           <p className="sub">
-            Inventoriez vos usages d’intelligence artificielle, qualifiez automatiquement leur niveau de risque
-            au titre du Règlement UE 2024/1689 (EU AI Act) et suivez vos dossiers ISO/IEC 42001.
+            Listez vos usages d’intelligence artificielle. Toron en déduit le niveau de risque prévu par le règlement
+            européen (UE 2024/1689) et suit vos dossiers ISO/IEC 42001.
           </p>
         </div>
         <div className="page-head-actions">
@@ -486,7 +486,7 @@ export function AiSystemsBoard({
                   />
                 ) : null}
                 <span>{key === 'tous' ? 'Tous' : RISK_SHORT_LABEL[key]}</span>
-                <span className="ds-mono" style={{ fontSize: 10 }}>{count}</span>
+                <span className="ds-mono" style={{ fontSize: 11 }}>{count}</span>
               </button>
             );
           })}
@@ -632,7 +632,7 @@ export function AiSystemsBoard({
                       <td style={{ overflow: 'hidden' }}>
                         <div className="ds-primary" style={{ minWidth: 0 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                            <span className="ds-id" style={{ fontSize: 9.5, padding: '1px 5px', flexShrink: 0 }}>
+                            <span className="ds-id" style={{ fontSize: 11, padding: '1px 5px', flexShrink: 0 }}>
                               {refCode('IA', sys.id)}
                             </span>
                             <span
@@ -685,7 +685,7 @@ export function AiSystemsBoard({
                             label="Analyse FRIA Art. 27"
                             done={sys.friaDone}
                           />
-                          <span className="ds-mono" style={{ fontSize: 10, marginLeft: 1 }}>
+                          <span className="ds-mono" style={{ fontSize: 11, marginLeft: 1 }}>
                             {doneCount}/3
                           </span>
                         </div>
@@ -857,7 +857,7 @@ function ReadinessDot({
         padding: '0 5px',
         borderRadius: 5,
         fontFamily: 'var(--font-mono)',
-        fontSize: 10,
+        fontSize: 11,
         fontWeight: 600,
         border: done
           ? '1px solid color-mix(in srgb, var(--ok) 45%, var(--border))'
@@ -1019,7 +1019,7 @@ function AiSystemDetailDrawer({
             <p className="drawer-section-label" style={{ margin: 0 }}>
               Pièces du dossier ISO/IEC 42001 & EU AI Act
             </p>
-            <span className="ds-mono" style={{ fontSize: 11 }}>
+            <span className="ds-mono" style={{ fontSize: 11.5 }}>
               {doneCount}/3 validées
             </span>
           </div>

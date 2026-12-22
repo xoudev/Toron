@@ -36,8 +36,8 @@ body {
 
 body {
   font-family: var(--font-sans);
-  font-size: 13.5px;
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 1.55;
   background: var(--bg);
   color: var(--text);
   overflow-x: clip;
@@ -109,7 +109,8 @@ button {
 }
 
 .app-page {
-  padding: 26px 32px 48px;
+  /* Le bas laisse passer le bouton de l’assistant sans masquer la dernière ligne. */
+  padding: 28px 32px 96px;
   max-width: 1360px;
   width: 100%;
   min-width: 0;
@@ -181,19 +182,6 @@ button {
   color: var(--text);
 }
 
-.sidebar-env-tag {
-  margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
-  color: var(--accent);
-}
-
 .sidebar-tenant {
   padding: 9px 10px;
   width: 100%;
@@ -242,14 +230,13 @@ button {
   color: var(--btn-primary-fg);
   display: grid;
   place-items: center;
-  font-family: var(--font-mono);
   font-weight: 700;
   font-size: 12px;
 }
 
 .sidebar-tenant-name {
   display: block;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 650;
   letter-spacing: -0.01em;
   color: var(--text);
@@ -261,7 +248,7 @@ button {
 .sidebar-tenant-detail {
   display: block;
   color: var(--text-3);
-  font-size: 10.5px;
+  font-size: 11.5px;
   line-height: 1.3;
   white-space: nowrap;
   overflow: hidden;
@@ -285,11 +272,8 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
   color: var(--text-3);
   padding: 6px 10px;
   border-radius: var(--radius-m);
@@ -302,15 +286,6 @@ button {
 .nav-group-title:hover {
   color: var(--text-2);
   background: color-mix(in srgb, var(--surface) 70%, transparent);
-}
-.nav-group-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.nav-group-count {
-  font-size: 9.5px;
-  color: var(--text-3);
 }
 .nav-group-chevron {
   transition: transform 0.18s ease;
@@ -330,10 +305,10 @@ button {
   align-items: center;
   gap: 9px;
   width: 100%;
-  padding: 6.5px 10px;
+  padding: 7px 10px;
   border-radius: 8px;
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 450;
   position: relative;
   text-align: left;
@@ -392,8 +367,7 @@ a.nav-item:hover .nav-item-icon {
 
 .nav-badge {
   margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   background: var(--btn-primary-bg);
   color: var(--btn-primary-fg);
@@ -412,27 +386,6 @@ a.nav-item:hover .nav-item-icon {
   grid-template-columns: minmax(0, 1fr);
   gap: 9px;
   flex: none;
-}
-
-.eu-note {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  line-height: 1.3;
-  letter-spacing: 0.08em;
-  color: var(--text-3);
-  padding-bottom: 7px;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
-}
-
-.eu-note-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--ok);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent);
 }
 
 .sidebar-user {
@@ -454,8 +407,7 @@ a.nav-item:hover .nav-item-icon {
   border: 1px solid var(--border-strong);
   display: grid;
   place-items: center;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--text);
   flex: none;
@@ -463,7 +415,7 @@ a.nav-item:hover .nav-item-icon {
 
 .sidebar-user-name {
   display: block;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text);
   white-space: nowrap;
@@ -474,7 +426,7 @@ a.nav-item:hover .nav-item-icon {
 .sidebar-user-role {
   display: block;
   color: var(--text-3);
-  font-size: 10.5px;
+  font-size: 11.5px;
 }
 
 .sidebar-actions {
@@ -486,8 +438,8 @@ a.nav-item:hover .nav-item-icon {
 }
 
 .sidebar-link {
-  font-size: 11px;
-  color: var(--text-3);
+  font-size: 12px;
+  color: var(--text-2);
   padding: 0;
   text-decoration: none;
 }
@@ -521,9 +473,7 @@ a.nav-item:hover .nav-item-icon {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.04em;
+  font-size: 11.5px;
   color: var(--text-3);
 }
 
@@ -621,7 +571,7 @@ a.nav-item:hover .nav-item-icon {
   background: var(--btn-primary-bg);
   color: var(--btn-primary-fg);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
   display: grid;
   place-items: center;
@@ -933,10 +883,7 @@ details:not(.nav-group)[open] > summary::before {
 }
 
 .auth-aside-kicker {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 11.5px;
   color: var(--accent);
 }
 
@@ -973,7 +920,7 @@ details:not(.nav-group)[open] > summary::before {
 }
 
 .auth-pillars .mono {
-  font-size: 10.5px;
+  font-size: 11.5px;
   color: var(--accent);
   font-weight: 600;
 }
@@ -1022,8 +969,8 @@ details:not(.nav-group)[open] > summary::before {
 .auth-card input {
   font: inherit;
   color: var(--text);
-  background: var(--surface-2);
-  border: 1px solid var(--border-strong);
+  background: var(--field-bg);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius-m);
   padding: 9px 12px;
 }
@@ -1048,7 +995,7 @@ details:not(.nav-group)[open] > summary::before {
   position: absolute;
   right: 8px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11.5px;
   color: var(--text-2);
   padding: 4px 8px;
   border-radius: var(--radius-s);
@@ -1089,8 +1036,8 @@ details:not(.nav-group)[open] > summary::before {
 .auth-card select {
   font: inherit;
   color: var(--text);
-  background-color: var(--surface-2);
-  border: 1px solid var(--border);
+  background-color: var(--field-bg);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius-m);
 }
 
@@ -1128,7 +1075,6 @@ details:not(.nav-group)[open] > summary::before {
 }
 .org-brand b {
   font-size: 15px;
-  letter-spacing: 0.06em;
 }
 
 .org-head-actions {
@@ -1144,11 +1090,8 @@ details:not(.nav-group)[open] > summary::before {
 }
 
 .org-card h2 {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--text-3);
   margin-bottom: 8px;
 }
@@ -1186,7 +1129,7 @@ details:not(.nav-group)[open] > summary::before {
 }
 .org-item small {
   display: block;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-2);
   margin-top: 1px;
 }
@@ -1198,7 +1141,7 @@ details:not(.nav-group)[open] > summary::before {
 }
 .org-inline-form p[role='alert'] {
   color: var(--danger);
-  font-size: 11.5px;
+  font-size: 12px;
   max-width: 260px;
   text-align: right;
 }
@@ -1229,8 +1172,8 @@ details:not(.nav-group)[open] > summary::before {
 .org-create select {
   font: inherit;
   color: var(--text);
-  background-color: var(--surface-2);
-  border: 1px solid var(--border);
+  background-color: var(--field-bg);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius-m);
 }
 .org-create input:not([type='checkbox']):not([type='radio']) {
@@ -1294,7 +1237,7 @@ details:not(.nav-group)[open] > summary::before {
 }
 kbd {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-s);
@@ -1366,12 +1309,12 @@ kbd {
 }
 .search-hit small {
   display: block;
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--text-2);
 }
 .search-status {
   padding: 8px 14px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-3);
   border-top: 1px solid var(--border);
 }
@@ -1404,7 +1347,7 @@ kbd {
 .totp-steps li {
   flex: 1;
   counter-increment: totp;
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--text-3);
   padding-top: 6px;
   border-top: 2px solid var(--border);
@@ -1442,9 +1385,7 @@ kbd {
 }
 .totp-secret {
   display: block;
-  font-family: var(--font-mono);
   font-size: 13px;
-  letter-spacing: 0.04em;
   word-spacing: 0.2em;
   padding: 8px 10px;
   margin-top: 6px;
@@ -1455,12 +1396,12 @@ kbd {
   overflow-wrap: anywhere;
 }
 .totp-manual small {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-3);
 }
 /* Seule mention de l'usage unique des codes : contraste AA exigé. */
 .totp-backup small {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-2);
 }
 .totp-backup {
@@ -1559,7 +1500,7 @@ kbd {
   height: 17px;
   padding: 0 4px;
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 700;
   line-height: 17px;
   text-align: center;
@@ -1611,10 +1552,9 @@ kbd {
   font-weight: 600;
 }
 .notif-meta {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-3);
 }
-
 
 /* ── Visite guidée interactive (Spotlight + Backdrop Blur) ────────────── */
 .sidebar-tour-btn {
@@ -1628,7 +1568,7 @@ kbd {
   border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
   background: color-mix(in srgb, var(--accent) 8%, var(--surface-2));
   color: var(--text);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 .sidebar-tour-btn svg {
@@ -1740,10 +1680,8 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--accent);
 }
 
@@ -1820,7 +1758,7 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--text-3);
 }
 

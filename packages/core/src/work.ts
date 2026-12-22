@@ -3,12 +3,13 @@
 // classement et les libellés se décident ici.
 
 export const WORK_KINDS = [
-  'action', 'incident', 'nc', 'lecture', 'risque', 'preuve', 'document', 'audit', 'fournisseur', 'obligation', 'traitement', 'controle', 'processus', 'derogation',
+  'validation', 'action', 'incident', 'nc', 'lecture', 'risque', 'preuve', 'document', 'audit', 'fournisseur', 'obligation', 'traitement', 'controle', 'processus', 'derogation',
   'formation', 'continuite',
 ] as const;
 export type WorkKind = (typeof WORK_KINDS)[number];
 
 export const WORK_KIND_META: Record<WorkKind, { label: string; plural: string; path: string }> = {
+  validation: { label: 'À valider', plural: 'Validations', path: '/documents' },
   action: { label: 'Action', plural: 'Actions', path: '/plan-action' },
   incident: { label: 'Incident', plural: 'Incidents', path: '/incidents' },
   nc: { label: 'Non-conformité', plural: 'Non-conformités', path: '/non-conformites' },
@@ -46,7 +47,12 @@ export interface WorkItem {
   due: string | null;
   /** Ce qui est attendu (« Revue du risque », « Notification 72 h »…). */
   detail: string;
+  /** Écran à ouvrir quand il diffère de celui du type (validation d'une fiche processus). */
+  path?: string;
 }
+
+/** Jours laissés à un valideur avant que la demande compte comme en retard. */
+export const APPROVAL_DUE_DAYS = 7;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

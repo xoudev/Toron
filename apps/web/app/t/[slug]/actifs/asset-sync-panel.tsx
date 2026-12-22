@@ -78,7 +78,7 @@ const KIND_HELP_HINTS: Record<AssetSyncKind, { title: string; body: string }> = 
   },
   ct_subdomains: {
     title: 'Surface d’attaque publique (0 secret)',
-    body: 'Saisissez votre domaine racine (ex. meridiane.fr). Toron interroge les journaux publics Certificate Transparency (crt.sh) avec bascule DNS automatique, sans aucune clé API.',
+    body: 'Saisissez votre domaine racine (ex. exemple.fr). Toron interroge les journaux publics Certificate Transparency (crt.sh) avec bascule DNS automatique, sans aucune clé API.',
   },
   iac_import: {
     title: 'Import Architecture IaC',
@@ -102,7 +102,7 @@ const IAC_EXAMPLES: Record<IaCFormat, string> = {
   auth-keycloak-prod:
     image: quay.io/keycloak/keycloak:26.0
   erp-core-api:
-    image: registry.meridiane.fr/erp-api:4.2
+    image: registry.exemple.fr/erp-api:4.2
   postgres-prod-billing:
     image: postgres:18-alpine
   redis-session-cache:
@@ -119,7 +119,7 @@ spec:
     spec:
       containers:
         - name: web
-          image: ghcr.io/meridiane/portal:3.4
+          image: ghcr.io/exemple/portal:3.4
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -151,7 +151,7 @@ metadata:
         {
           type: 'aws_s3_bucket',
           name: 'documents_clients_archive',
-          instances: [{ attributes: { id: 'meridiane-docs-clients-prod', bucket: 'meridiane-docs-clients-prod' } }],
+          instances: [{ attributes: { id: 'exemple-docs-clients-prod', bucket: 'exemple-docs-clients-prod' } }],
         },
         {
           type: 'aws_lb',
@@ -173,7 +173,7 @@ metadata:
       items: [
         {
           id: 'GLPI-101',
-          hostname: 'srv-ad-dc01.meridiane.fr',
+          hostname: 'srv-ad-dc01.exemple.fr',
           type: 'hardware',
           description: 'Contrôleur de domaine Active Directory principal',
         },
@@ -219,7 +219,7 @@ const ASSET_SYNC_GUIDE_STEPS: readonly GuideStep[] = [
   },
   {
     title: 'Cartographier la surface publique sans secret',
-    body: 'Dans Découverte Web / Domaine, saisissez votre domaine (ex. meridiane.fr) : Toron découvre automatiquement vos sous-domaines exposés via Certificate Transparency (crt.sh) avec repli DNS.',
+    body: 'Dans Découverte Web / Domaine, saisissez votre domaine (ex. exemple.fr) : Toron découvre automatiquement vos sous-domaines exposés via Certificate Transparency (crt.sh) avec repli DNS.',
   },
 ];
 
@@ -464,7 +464,7 @@ export function AssetSyncPanel({
           <span
             style={{
               fontFamily: 'var(--font-mono, ui-monospace, monospace)',
-              fontSize: 10.5,
+              fontSize: 11.5,
               padding: '1px 6px',
               borderRadius: 999,
               background: 'color-mix(in srgb, currentColor 18%, transparent)',
@@ -818,7 +818,7 @@ export function AssetSyncPanel({
                           <div
                             className="ds-mono"
                             style={{
-                              fontSize: 11,
+                              fontSize: 11.5,
                               color: 'var(--text-3)',
                               marginTop: 6,
                               wordBreak: 'break-all',
@@ -986,7 +986,7 @@ export function AssetSyncPanel({
                                 <td>
                                   <div style={{ fontWeight: 600 }}>{item.name}</div>
                                   {item.description ? (
-                                    <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                                    <div style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
                                       {item.description}
                                     </div>
                                   ) : null}
@@ -1073,7 +1073,7 @@ export function AssetSyncPanel({
                       <input
                         value={domainInput}
                         onChange={(e) => setDomainInput(e.target.value)}
-                        placeholder="ex. meridiane.fr"
+                        placeholder="ex. exemple.fr"
                         required
                       />
                     </label>

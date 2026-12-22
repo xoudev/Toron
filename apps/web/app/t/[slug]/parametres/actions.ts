@@ -1,7 +1,7 @@
 'use server';
 
 import {
-  MEMBERSHIP_ROLES, MEMBERSHIP_ROLE_LABEL, PERMISSION_MODULES, SCOPE_KINDS, appError, assignableRoles, auditChainVerdict, canConfigureOrganisation, canManageMembers,
+  MEMBERSHIP_ROLES, MEMBERSHIP_ROLE_LABEL, PERMISSION_MODULES, SCOPE_KINDS, appError, assignableRoles, auditChainVerdict, canDefineRoles, canConfigureOrganisation, canManageMembers,
   memberRemovalVerdict, memberRoleChangeVerdict, normalizeDocumentStyle, normalizeEmail, OPTIONAL_MODULES, parseCustomPermissions, type AuditChainVerdict,
   type Access, type MembershipRole,
 } from '@toron/core';
@@ -22,6 +22,7 @@ export type { ActionResult };
 
 const CONFIG_REFUSAL = 'La configuration de l’organisation est réservée au propriétaire, à la direction, au RSSI et au responsable qualité.';
 const MEMBER_REFUSAL = 'La gestion des membres est réservée au propriétaire et à la direction.';
+const ROLE_REFUSAL = 'La création et la modification des rôles sont réservées au propriétaire, à la direction et au RSSI.';
 
 /** Un rôle personnalisé repose sur « lecteur » : il ne gère jamais les accès. */
 const managesMembers = (access: Access) => canManageMembers(access.role);
@@ -473,7 +474,7 @@ const roleNameKey = (name: string) => name.trim().toLocaleLowerCase('fr');
 const SYSTEM_ROLE_NAMES = new Set(Object.values(MEMBERSHIP_ROLE_LABEL).map(roleNameKey));
 
 export async function saveCustomRoleAction(slug: string, input: unknown): Promise<ActionResult<{ id: string }>> {
-  const auth = await authorizeRole(slug, managesMembers, MEMBER_REFUSAL);
+  const auth = await authorizeRole(slug, canDefineRoles, ROLE_REFUSAL);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = CustomRoleSchema.safeParse(input);
   if (!parsed.success) return invalid(firstIssue(parsed.error, 'Rôle personnalisé invalide.'));
@@ -516,7 +517,7 @@ export async function saveCustomRoleAction(slug: string, input: unknown): Promis
 }
 
 export async function deleteCustomRoleAction(slug: string, id: string): Promise<ActionResult> {
-  const auth = await authorizeRole(slug, managesMembers, MEMBER_REFUSAL);
+  const auth = await authorizeRole(slug, canDefineRoles, ROLE_REFUSAL);
   if (isActionError(auth)) return { ok: false, error: auth };
   if (!Uuid.safeParse(id).success) return invalid('Rôle invalide.');
   try {

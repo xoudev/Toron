@@ -42,16 +42,15 @@ export default async function SensibilisationPage({ params }: { params: Promise<
       <Topbar
         crumbRoot="Système de management"
         crumbCurrent="Sensibilisation et formation"
-        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>{summary.upcoming} À VENIR</span><ExportCsvLink slug={slug} registre="sensibilisation" /><ThemeToggle /></>}
+        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>{summary.upcoming} à venir</span><ExportCsvLink slug={slug} registre="sensibilisation" /><ThemeToggle /></>}
       />
       <main className="app-page">
         <div className="page-head">
           <div>
             <h1>Sensibilisation et formation</h1>
             <p className="sub">
-              Les sessions de sensibilisation et de formation, leur public, leur participation et la feuille d’émargement
-              au coffre de preuves. Les salariés sont comptés, pas nommés ; seuls les membres de l’organisation dans
-              Toron, dont les dirigeants, apparaissent nommément.
+              Vos sessions de formation : public, participation et feuille d’émargement. Les salariés sont comptés, pas
+              nommés. Seuls les membres de l’organisation dans Toron, dont les dirigeants, apparaissent par leur nom.
             </p>
           </div>
         </div>

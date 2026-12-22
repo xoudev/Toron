@@ -52,7 +52,6 @@ export const NAV_LABELS: Record<ToronLocale, Record<string, string>> = {
     settings: 'Paramètres',
     account_security: 'Sécurité du compte',
     switch_org: 'Changer d’organisation',
-    env_status: 'AUTO-HÉBERGÉ · RLS ACTIF',
   },
   en: {
     group_pilotage: 'Governance',
@@ -96,7 +95,6 @@ export const NAV_LABELS: Record<ToronLocale, Record<string, string>> = {
     settings: 'Settings',
     account_security: 'Account Security',
     switch_org: 'Switch Organization',
-    env_status: 'SELF-HOSTED · RLS ACTIVE',
   },
 };
 
@@ -109,6 +107,18 @@ export function tNav(locale: ToronLocale, key: string): string {
  * buttons, table headers, tabs, pills and placeholders when EN locale is active.
  */
 export const FR_TO_EN_UI: Record<string, string> = {
+  // Accueil
+  'Bonjour': 'Hello',
+  'Voir mon travail': 'See my work',
+  'Ce qui vous attend': 'What needs you',
+  'Tout voir': 'See all',
+  'Rien d’urgent pour vous cette semaine.': 'Nothing urgent for you this week.',
+  'À surveiller dans l’organisation': 'Watch list for the organisation',
+  'En bref': 'At a glance',
+  'Couverture par référentiel': 'Coverage by framework',
+  'Exposition aux risques': 'Risk exposure',
+  'Accès direct': 'Shortcuts',
+
   // Crumbs & headings
   'Pilotage': 'Governance',
   'Risques': 'Risks',
@@ -272,6 +282,7 @@ export const FR_TO_EN_UI: Record<string, string> = {
   'GRAVITÉ': 'SEVERITY',
   'VRAISEMBLANCE': 'LIKELIHOOD',
   'Niveau net': 'Residual Level',
+  'Risques restants, par gravité et vraisemblance': 'Remaining risks, by severity and likelihood',
   'Traitement': 'Treatment',
   'Plan de traitement': 'Treatment Plan',
   'Réduire': 'Mitigate',

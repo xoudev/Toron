@@ -4,10 +4,15 @@ import {
   MEMBERSHIP_ROLES,
   MEMBERSHIP_ROLE_PURPOSE,
   PERMISSION_MODULES,
+  assignableRoles,
+  canDefineRoles,
   canManageControls,
+  canManageMembers,
   modulePermission,
+  parseCustomPermissions,
   tenantAccessVerdict,
   totpRequiredForRole,
+  type MembershipRole,
 } from './authz.ts';
 import { isLeaderRole } from './training.ts';
 
@@ -89,6 +94,20 @@ describe('MEMBERSHIP_ROLE_PURPOSE (descriptions affichées à l’invitation)', 
       expect(modulePermission('rssi', m.key), m.key).toBe(m.key === 'membres' ? 'lecture' : 'gestion');
     }
     expect(MEMBERSHIP_ROLE_PURPOSE.rssi).toMatch(/^Tous les droits sauf la gestion des membres/);
+  });
+
+  it('le RSSI définit les rôles sans pouvoir les attribuer', () => {
+    const system = (role: MembershipRole) => canDefineRoles({ role, custom: null });
+    expect(MEMBERSHIP_ROLES.filter(system)).toEqual(['owner', 'direction', 'rssi']);
+    expect(canManageMembers('rssi')).toBe(false);
+    expect(assignableRoles('rssi')).toEqual([]);
+    // Qui définit les droits des autres s'est authentifié deux fois.
+    expect(MEMBERSHIP_ROLES.filter(system).every(totpRequiredForRole)).toBe(true);
+  });
+
+  it('un rôle personnalisé ne définit jamais de rôle, même avec tous les droits délégables', () => {
+    const permissions = parseCustomPermissions(Object.fromEntries(PERMISSION_MODULES.map((m) => [m.key, 'gestion'])));
+    expect(canDefineRoles({ role: 'lecteur', custom: { id: 'r', name: 'Tout', permissions } })).toBe(false);
   });
 
   it('direction : mêmes droits que le propriétaire sur chaque module, comme annoncé', () => {

@@ -21,6 +21,7 @@
     "./fournisseurs.css": "./src/styles/fournisseurs.css",
     "./obligations.css": "./src/styles/obligations.css",
     "./derogations.css": "./src/styles/derogations.css",
+    "./validation.css": "./src/styles/validation.css",
     "./controles.css": "./src/styles/controles.css",
     "./sensibilisation.css": "./src/styles/sensibilisation.css",
     "./continuite.css": "./src/styles/continuite.css",

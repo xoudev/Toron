@@ -408,7 +408,7 @@ export function UarBoard({
         <div>
           <h1>Revues d’accès utilisateurs</h1>
           <p className="sub">
-            Recensez et réexaminez périodiquement les droits d’accès (ISO 27001 A.5.18 / A.8.2, SOC 2 CC6.2), déclenchez les actions de révocation P1 et scellez un rapport SHA-256 opposable.
+            Vérifiez régulièrement qui a accès à quoi (ISO 27001 A.5.18 et A.8.2, SOC 2 CC6.2). Un accès à retirer crée une action prioritaire, et la revue terminée devient une preuve scellée pour l’auditeur.
           </p>
         </div>
         <div className="page-head-actions">
@@ -589,7 +589,7 @@ export function UarBoard({
                       flexWrap: 'wrap',
                       alignItems: 'center',
                       gap: 6,
-                      fontSize: 11,
+                      fontSize: 11.5,
                       color: 'var(--text-3)',
                     }}
                   >
@@ -1130,7 +1130,7 @@ export function UarBoard({
                                           className="ds-muted ds-mono"
                                           title={`Par ${item.decidedByName}${item.decidedAt ? ` · ${formatTimestampFr(item.decidedAt)}` : ''}`}
                                           style={{
-                                            fontSize: 10.5,
+                                            fontSize: 11.5,
                                             overflow: 'hidden',
                                             textOverflow: 'ellipsis',
                                             whiteSpace: 'nowrap',

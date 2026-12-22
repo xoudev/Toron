@@ -178,7 +178,7 @@ export function AccountSecurityClient({
           <span
             className="mono"
             style={{
-              fontSize: 10.5,
+              fontSize: 11.5,
               fontWeight: 700,
               padding: '2px 9px',
               borderRadius: 999,

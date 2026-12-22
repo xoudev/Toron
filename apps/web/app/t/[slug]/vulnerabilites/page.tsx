@@ -39,15 +39,15 @@ export default async function VulnerabilitesPage({ params }: { params: Promise<{
       <Topbar
         crumbRoot="Risques"
         crumbCurrent="Vulnérabilités & pentests"
-        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>{summary.open} OUVERTE{summary.open > 1 ? 'S' : ''}</span><ThemeToggle /></>}
+        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>{summary.open} ouverte{summary.open > 1 ? 's' : ''}</span><ThemeToggle /></>}
       />
       <main className="app-page">
         <div className="page-head">
           <div>
             <h1>Vulnérabilités & tests d’intrusion</h1>
             <p className="sub">
-              Centralisez constats de pentests, alertes CVE et résultats de scanners avec suivi des délais SLA par sévérité CVSS,
-              re-tests et conversion directe en actions correctives.
+              Les failles trouvées par vos tests d’intrusion, vos scanners et les alertes publiques, avec un délai de
+              correction selon leur gravité. Une faille se transforme en action en un clic.
             </p>
           </div>
         </div>

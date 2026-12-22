@@ -1,4 +1,5 @@
 import {
+  APPROVAL_DUE_DAYS,
   BIA_REVIEW_MONTHS,
   EXCEPTION_DECIDER_ROLES,
   LEADER_TRAINING_MONTHS,
@@ -12,6 +13,7 @@ import {
 import { sql } from 'drizzle-orm';
 
 import type { TenantTx } from '../tenant.ts';
+import { listMyPendingApprovals } from './approvals.ts';
 import { listUnreadableDocumentIds } from './documents.ts';
 import { getMemberAccess } from './members.ts';
 import { listRisks } from './risks.ts';
@@ -181,17 +183,27 @@ export async function listMyWork(tx: TenantTx, userId: string): Promise<WorkItem
   const reader = rows.some((r) => r.kind === 'lecture') ? await getMemberAccess(tx, userId) : null;
   const hidden = reader ? await listUnreadableDocumentIds(tx, { access: reader.access, userId }) : new Set<string>();
 
-  return rows.filter((r) => r.kind !== 'lecture' || !hidden.has(r.id)).map((r) => ({
+  const approvals = (await listMyPendingApprovals(tx, userId)).map((a): WorkItem => ({
+    kind: 'validation',
+    id: a.openId,
+    title: a.title,
+    due: new Date(a.requestedAt.getTime() + APPROVAL_DUE_DAYS * 86_400_000).toISOString().slice(0, 10),
+    detail: `Votre validation est attendue : ${a.stepLabel}`,
+    ...(a.kind === 'processus' ? { path: '/processus' } : {}),
+  }));
+
+  return approvals.concat(rows.filter((r) => r.kind !== 'lecture' || !hidden.has(r.id)).map((r) => ({
     kind: r.kind,
     id: r.id,
     title: r.title,
     due: r.due,
     detail: r.kind === 'risque' ? RISK_PLAN_LABEL[plans.get(r.id) ?? 'en_cours'] ?? 'Revue du risque' : detailFor(r),
-  }));
+  })));
 }
 
 function detailFor(r: Row): string {
   switch (r.kind) {
+    case 'validation': return 'Votre validation est attendue';
     case 'action': return ACTION_STATUS_LABEL[r.detail ?? ''] ?? 'Action à réaliser';
     case 'incident': return r.detail ? `${NOTIF_LABEL[r.detail] ?? 'Notification'} à transmettre` : 'Incident à clôturer';
     case 'nc': return NC_STATUS_LABEL[r.detail ?? ''] ?? 'Non-conformité à traiter';

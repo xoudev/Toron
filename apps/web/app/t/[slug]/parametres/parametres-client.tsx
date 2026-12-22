@@ -2,7 +2,7 @@
 
 import type { MembershipRole } from '@toron/core';
 import type {
-  AiConfigRow, ApiKeyRow, AuditRow, CustomRoleRow, InvitationRow, LegalEntityRow, OrganisationProfile, ScimTokenRow, ScopeDetail, SiteRow, TenantMemberDetail, TenantSsoConfigRow, TicketIntegrationRow, WebhookRow,
+  AiConfigRow, ApiKeyRow, ApprovalCircuitRow, ApproverCandidate, AuditRow, CustomRoleRow, InvitationRow, LegalEntityRow, OrganisationProfile, ScimTokenRow, ScopeDetail, SiteRow, TenantMemberDetail, TenantSsoConfigRow, TicketIntegrationRow, WebhookRow,
 } from '@toron/db';
 
 import { SectionDonnees } from './section-donnees';
@@ -14,6 +14,7 @@ import { SectionModules } from './section-modules';
 import { SectionOrganisation } from './section-organisation';
 import { SectionPerimetres } from './section-perimetres';
 import { SectionSecurite } from './section-securite';
+import { SectionValidations, type ProcessForCircuit } from './section-validations';
 import { SECTIONS, type Section } from './sections';
 
 export interface Viewer {
@@ -24,6 +25,8 @@ export interface Viewer {
   twoFactorEnabled: boolean;
   canConfigure: boolean;
   canManageMembers: boolean;
+  /** Crée et ajuste les rôles de l'organisation, sans forcément les attribuer. */
+  canDefineRoles: boolean;
 }
 
 export interface JournalPage {
@@ -47,6 +50,9 @@ export function ParametresClient(props: {
   members: TenantMemberDetail[];
   invitations: InvitationRow[];
   customRoles: CustomRoleRow[];
+  circuits: ApprovalCircuitRow[];
+  approvers: ApproverCandidate[];
+  processes: ProcessForCircuit[];
   journal: JournalPage;
   exportTables: string[];
   apiKeys: ApiKeyRow[];
@@ -85,6 +91,9 @@ export function ParametresClient(props: {
         ) : null}
         {section === 'membres' ? (
           <SectionMembres slug={slug} viewer={props.viewer} members={props.members} invitations={props.invitations} customRoles={props.customRoles} />
+        ) : null}
+        {section === 'validations' ? (
+          <SectionValidations slug={slug} viewer={props.viewer} circuits={props.circuits} candidates={props.approvers} processes={props.processes} />
         ) : null}
         {section === 'securite' ? (
           <SectionSecurite slug={slug} viewer={props.viewer} members={props.members} customRoles={props.customRoles} profile={props.profile} infra={props.infra} />

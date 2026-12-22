@@ -86,7 +86,7 @@ export default async function ReferentielsPage({
         actions={
           <>
             <span className="topbar-crumb" style={{ marginRight: 4 }}>
-              {active.length} ACTIF{active.length > 1 ? 'S' : ''}
+              {active.length} actif{active.length > 1 ? 's' : ''}
             </span>
             {canManage ? <CreateFrameworkButton slug={slug} /> : null}
             <ExportCsvLink slug={slug} registre="controles" label="Exporter les contrôles" />
@@ -99,8 +99,8 @@ export default async function ReferentielsPage({
           <div>
             <h1>Référentiels</h1>
             <p className="sub">
-              Un contrôle, une preuve, un document peuvent satisfaire plusieurs référentiels : le
-              cross-mapping les mutualise.
+              Les normes et textes que vous suivez. Un contrôle, une preuve ou un document compte pour tous les
+              référentiels qui le demandent : vous ne le prouvez qu’une fois.
             </p>
           </div>
         </div>

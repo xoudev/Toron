@@ -66,11 +66,8 @@
   margin: 22px 0 12px;
 }
 .section-rule-label {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--text-3);
   white-space: nowrap;
 }
@@ -85,7 +82,7 @@
 .chip-ref {
   display: inline-block;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
   letter-spacing: 0.03em;
   border: 1px solid var(--border);
   border-radius: var(--radius-s);
@@ -146,9 +143,7 @@
   letter-spacing: -0.01em;
 }
 .fw-card-meta {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.04em;
+  font-size: 11.5px;
   color: var(--text-2);
   margin-top: 3px;
 }
@@ -166,7 +161,7 @@
 /* Référentiel recommandé pour la nature des périmètres de l'organisation */
 .fw-card-reco {
   align-self: flex-start;
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--accent);
   border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
   background: color-mix(in srgb, var(--accent) 7%, transparent);
@@ -204,7 +199,7 @@
   color: var(--text);
 }
 .stat-label {
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--text-3);
   margin-top: 2px;
 }
@@ -229,7 +224,7 @@
 }
 .tooling-pct {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--text-2);
   min-width: 34px;
   text-align: right;
@@ -285,7 +280,7 @@
 }
 .mut-band .mut-band-link {
   margin-left: auto;
-  font-size: 11.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -315,9 +310,7 @@
   margin-top: 6px;
 }
 .empty-state-note {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.06em;
+  font-size: 11px;
   color: var(--text-3);
   margin-top: 6px;
 }
@@ -338,8 +331,7 @@
   letter-spacing: -0.01em;
 }
 .detail-head .sub {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11.5px;
   color: var(--text-2);
   margin-top: 3px;
 }
@@ -388,11 +380,8 @@
   padding: 8px;
 }
 .tree-section-label {
-  font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--text-3);
   padding: 12px 8px 4px;
 }
@@ -432,7 +421,7 @@
 }
 .tree-node-id {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11.5px;
   color: var(--text-2);
   flex: none;
   min-width: 34px;
@@ -452,8 +441,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--text-2);
   flex: none;
 }
@@ -488,8 +476,7 @@
   font-weight: 600;
 }
 .req-list-head .meta {
-  font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-3);
   margin-top: 2px;
 }
@@ -503,7 +490,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-2);
   border: 1px solid var(--border-strong);
   border-radius: 999px;
@@ -542,7 +529,7 @@
 }
 .req-row-id {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--text-2);
   padding-top: 1px;
 }
@@ -562,7 +549,7 @@
 }
 .control-chip {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 11px;
   border: 1px solid var(--border);
   border-radius: var(--radius-s);
   padding: 1px 5px;
@@ -581,9 +568,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.04em;
+  font-size: 11px;
   border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
   background: color-mix(in srgb, var(--accent) 7%, transparent);
   border-radius: 8px;
@@ -626,7 +611,7 @@
   min-width: 0;
 }
 .panel-header .chip-ref {
-  font-size: 11px;
+  font-size: 11.5px;
 }
 .panel-title {
   font-size: 13px;
@@ -644,11 +629,8 @@
   border-bottom: 1px solid var(--border);
 }
 .panel-section-label {
-  font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--text-3);
   margin-bottom: 8px;
 }
@@ -685,8 +667,7 @@
   font-size: 12.5px;
 }
 .linked-control-meta {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--text-2);
   margin-top: 2px;
   display: flex;
@@ -715,7 +696,7 @@
   flex: none;
 }
 .link-btn {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-2);
   padding: 2px 8px;
   border-radius: var(--radius-s);
@@ -752,8 +733,8 @@
   font: inherit;
   font-size: 12.5px;
   color: var(--text);
-  background-color: var(--surface-2);
-  border: 1px solid var(--border);
+  background-color: var(--field-bg);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius-m);
   height: var(--ctrl-h, 36px);
   min-height: var(--ctrl-h, 36px);
@@ -787,8 +768,8 @@
   font-size: 13px;
   font-weight: 400;
   color: var(--text);
-  background-color: var(--surface-2);
-  border: 1px solid var(--border);
+  background-color: var(--field-bg);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius-m);
 }
 .field input:not([type='checkbox']):not([type='radio']),
@@ -840,10 +821,7 @@
   margin-top: 8px;
 }
 .impact-framework-label {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 11px;
   color: var(--text-3);
   margin-bottom: 4px;
 }
@@ -856,9 +834,7 @@
 }
 .impact-uncovered {
   color: var(--danger);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.04em;
+  font-size: 11px;
 }
 .dialog-actions {
   display: flex;
@@ -895,8 +871,8 @@
   font: inherit;
   font-size: 12.5px;
   color: var(--text);
-  background-color: var(--surface-2);
-  border: 1px solid var(--border);
+  background-color: var(--field-bg);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius-m);
   height: var(--ctrl-h, 36px);
   min-height: var(--ctrl-h, 36px);
@@ -915,10 +891,7 @@
   border-radius: var(--radius-m);
 }
 .campaign-bar-label {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 11px;
   color: var(--text-3);
 }
 .campaign-metrics {
@@ -942,7 +915,7 @@
   color: var(--danger);
 }
 .metric-label {
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--text-2);
 }
 .coverage-track {
@@ -979,7 +952,7 @@
   font-weight: 500;
 }
 .export-hash {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-3);
   margin-left: auto;
 }
@@ -1019,7 +992,7 @@
 .nis2-picker-help {
   flex-basis: 100%;
   margin: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-3);
 }
 
@@ -1030,7 +1003,7 @@
   justify-content: center;
   gap: 5px;
   height: var(--pill-h, 22px);
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1;
   border-radius: 999px;
   padding: 0 8px;
@@ -1131,7 +1104,7 @@
   align-items: center;
   gap: 8px;
   margin-top: 8px;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 a.inherit-peer {
   color: inherit;
@@ -1170,10 +1143,7 @@ a.inherit-peer:hover .chip-ref {
 }
 .verify-brand .tag {
   margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 11px;
   color: var(--text-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-s);
@@ -1185,8 +1155,7 @@ a.inherit-peer:hover .chip-ref {
   letter-spacing: -0.01em;
 }
 .verify-meta {
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--text-2);
   line-height: 1.9;
   margin-top: 12px;
@@ -1198,7 +1167,7 @@ a.inherit-peer:hover .chip-ref {
 }
 .hash-mono {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--text);
   word-break: break-all;
   background: var(--surface-2);

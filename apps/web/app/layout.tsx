@@ -14,6 +14,7 @@ import '@toron/ui/nc.css';
 import '@toron/ui/fournisseurs.css';
 import '@toron/ui/obligations.css';
 import '@toron/ui/derogations.css';
+import '@toron/ui/validation.css';
 import '@toron/ui/controles.css';
 import '@toron/ui/sensibilisation.css';
 import '@toron/ui/continuite.css';
@@ -55,14 +56,14 @@ export const metadata: Metadata = {
     'Plateforme de conformité et de gestion des risques. ISO 27001, NIS 2, ISO 9001, RGPD sur un socle unique.',
 };
 
-// Applique le thème mémorisé avant le premier rendu (évite le flash). Servi
+// Applique le thème choisi, sinon celui de l’appareil, avant le premier rendu (évite le flash). Servi
 // avec le nonce de la CSP stricte (§8.1), fourni par le proxy (proxy.ts).
-const themeInit = `try{var t=localStorage.getItem('toron-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}`;
+const themeInit = `try{var t=localStorage.getItem('toron-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)}catch(e){}`;
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
-    <html lang="fr" data-theme="dark" suppressHydrationWarning className={`${jakartaSans.variable} ${plexMono.variable}`}>
+    <html lang="fr" data-theme="light" suppressHydrationWarning className={`${jakartaSans.variable} ${plexMono.variable}`}>
       <body>
         <Script id="theme-init" nonce={nonce} strategy="beforeInteractive">
           {themeInit}

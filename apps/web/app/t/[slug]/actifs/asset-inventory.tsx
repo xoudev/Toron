@@ -101,7 +101,7 @@ export function AssetInventory({
                         {a.externalSource ? (
                           <span
                             className="badge badge--info"
-                            style={{ height: 19, padding: '0 6px', fontSize: 9.5 }}
+                            style={{ height: 19, padding: '0 6px', fontSize: 11 }}
                             title={
                               a.lastSyncedAt
                                 ? `Synchronisé depuis ${a.externalSource} le ${new Date(a.lastSyncedAt).toLocaleString('fr-FR')}`
@@ -313,7 +313,7 @@ function DetailDialog({
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
             <span className="badge badge--info">Sync · {asset.externalSource}</span>
             {asset.lastSyncedAt ? (
-              <span className="ds-mono" style={{ fontSize: 11, color: 'var(--text-3)' }}>
+              <span className="ds-mono" style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
                 Dernière synchro : {new Date(asset.lastSyncedAt).toLocaleString('fr-FR')}
               </span>
             ) : null}

@@ -337,7 +337,7 @@ génériques ratent. Lien discret : une NC d'origine fournisseur propose
 TÂCHE : conçois l'écran « Paramètres » avec navigation secondaire à gauche :
 Organisation, Périmètres, Utilisateurs & rôles, Sécurité, Journal d'audit,
 Données. Montre trois sections : (a) Organisation : entités juridiques et
-sites (Meridiane Logistics SAS · 3 sites), rattachements ; (b) Utilisateurs
+sites (Nullsec Corp SAS · 3 sites), rattachements ; (b) Utilisateurs
 & rôles : table des membres avec rôle (Direction, RSSI, Responsable
 qualité, Pilote de processus, Auditeur, Contributeur, Lecteur), et une
 matrice de permissions par module — avec la règle de séparation des tâches

@@ -61,13 +61,13 @@ function extractZipTextEntries(zipBuf: Buffer): Map<string, string> {
   return entries;
 }
 
-function buildRichRenaultHtml(): string {
+function buildRichHtml(): string {
   const raciRows = Array.from({ length: 24 }, (_, idx) => {
     const n = String(idx + 1).padStart(2, '0');
     const bgAttr = idx % 5 === 0 ? ' style="background-color:#eff6ff"' : '';
     return `<tr>
       <td><strong>CTRL-${n}</strong></td>
-      <td${bgAttr}>Contrôle d'accès privilégié périmètre usine #${n} (<em>exigence ISO 27001 A.5.${n}</em>)</td>
+      <td${bgAttr}>Contrôle d'accès privilégié périmètre SOC #${n} (<em>exigence ISO 27001 A.5.${n}</em>)</td>
       <td>RSSI Groupe</td>
       <td>Direction SI</td>
       <td>C / I</td>
@@ -77,13 +77,13 @@ function buildRichRenaultHtml(): string {
   return `
     <h1>Politique de Sécurité du Système d'Information (PSSI)</h1>
     <p style="text-align:justify">
-      Établie pour <strong>Renault Group</strong> à l'attention des équipes européennes :
+      Établie pour <strong>Nullsec Corp</strong> à l'attention des équipes de Lyon, Lille et Nantes :
       caractères français complets « É à ç œ € » et validation ✓.
       Ce paragraphe combine <em>italique</em>, <u>souligné</u>, <s>obsolète</s>,
       <span style="color:#b91c1c">alerte rouge</span>,
       <mark data-color="#fef08a">surlignage jaune</mark>,
       du code inline <code>ISO-27001:2022</code>, des indices H<sub>2</sub>O et exposants 10<sup>6</sup>,
-      ainsi qu'un lien officiel <a href="https://www.renaultgroup.com/securite">Portail Sécurité Renault</a>.
+      ainsi qu'un lien officiel <a href="https://www.nullsec.example/securite">Portail Sécurité Nullsec</a>.
     </p>
 
     <div data-callout="info" data-callout-title="Engagement Direction (ISO 27001 §5.2)">
@@ -152,19 +152,19 @@ function makePayload(
   overrides?: Partial<DocumentExportPayload['style']>,
 ): DocumentExportPayload {
   return {
-    title: 'PSSI Renault Group - Gouvernance & Conformité',
+    title: 'PSSI Nullsec Corp - Gouvernance & Conformité',
     docCode: 'DOC-221',
     docTypeLabel: 'PSSI',
     classification: 'confidentiel',
     semver: '1.0',
-    tenantName: 'Renault Group',
+    tenantName: 'Nullsec Corp',
     tenantLogo: VALID_PNG_DATA_URL,
-    tenantFooterText: 'Renault Group · Document maîtrisé SMSI',
+    tenantFooterText: 'Nullsec Corp · Document maîtrisé SMSI',
     tenantLegalMention: 'SAS au capital de 500M€ · RCS Nanterre',
     ownerName: 'Claire Moreau',
     reviewDue: '2027-06-30',
     bodySha256: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',
-    html: buildRichRenaultHtml(),
+    html: buildRichHtml(),
     style: {
       ...DEFAULT_DOCUMENT_STYLE,
       layout,
@@ -200,7 +200,7 @@ describe('Parite des moteurs export documentaire (PDF, DOCX, HTML) sur les 4 pre
         .join('\n');
       expect(allObjectsText).toContain('/FontDescriptor');
       expect(allObjectsText).toContain('/FontFile2');
-      expect(allObjectsText).toContain('https://www.renaultgroup.com/securite');
+      expect(allObjectsText).toContain('https://www.nullsec.example/securite');
     });
 
     it(`preset "${preset}" : genere un DOCX OOXML valide avec en-tete, pied de page, callouts et tableaux`, async () => {
@@ -231,16 +231,16 @@ describe('Parite des moteurs export documentaire (PDF, DOCX, HTML) sur les 4 pre
 
       // En-tete de tableau repetitif OOXML + contenu francais exact
       expect(docXml).toContain('w:tblHeader');
-      expect(docXml).toContain('Renault Group');
+      expect(docXml).toContain('Nullsec Corp');
       expect(docXml).toContain('É à ç œ €');
-      expect(docXml).toContain('Portail Sécurité Renault');
+      expect(docXml).toContain('Portail Sécurité Nullsec');
     });
 
     it(`preset "${preset}" : genere un HTML Print Preview A4 fidele`, () => {
       const payload = makePayload(preset);
       const html = generateDocumentPrintHtml(payload);
       expect(html).toContain(`doc-masthead--${preset}`);
-      expect(html).toContain('Renault Group');
+      expect(html).toContain('Nullsec Corp');
       expect(html).toContain('DOC-221');
       expect(html).toContain('doc-callout--critical');
       expect(html).toContain('CONFIDENTIEL');
@@ -274,6 +274,6 @@ describe('Parite des moteurs export documentaire (PDF, DOCX, HTML) sur les 4 pre
     expect(docxBuf[1]).toBe(0x4b);
 
     const mdBuf = generateDocumentMarkdownBuffer(monoPayload);
-    expect(mdBuf.toString('utf8')).toContain('# PSSI Renault Group');
+    expect(mdBuf.toString('utf8')).toContain('# PSSI Nullsec Corp');
   });
 });

@@ -36,16 +36,15 @@ export default async function ProcessusPage({ params }: { params: Promise<{ slug
       <Topbar
         crumbRoot="Qualité"
         crumbCurrent="Processus"
-        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>PACK QMS · ISO 9001</span><ThemeToggle /></>}
+        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>ISO 9001</span><ThemeToggle /></>}
       />
       <main className="app-page">
         <div className="page-head">
           <div>
             <h1>Processus</h1>
             <p className="sub">
-              Cartographie des processus par famille (Management, Réalisation, Support). Chaque
-              fiche porte sa cartouche SIPOC, ses indicateurs et ses exigences : le témoin d’accentuation
-              marque un contrôle ISO 27001 adossé au QMS : sécurité et qualité mutualisées.
+              Vos processus, rangés par famille. Ouvrez une fiche pour voir ses étapes, ses indicateurs, qui la valide et
+              les exigences couvertes. Le losange compte les contrôles de sécurité qui servent aussi à la qualité.
             </p>
           </div>
         </div>

@@ -19,6 +19,7 @@ import { Dialog, Drawer } from '@toron/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition, type KeyboardEvent } from 'react';
 
+import { ApprovalPanel } from '@/components/approval-panel';
 import { CommentsThread } from '@/components/comments-thread';
 import { RequirementPicker } from '@/components/requirement-picker';
 import { RowMenu, type RowMenuItem } from '@/components/row-menu';
@@ -172,7 +173,6 @@ export function DocumentsBoard({
                 <tr>
                   <th style={{ width: 78 }}>ID</th>
                   <th>Document</th>
-                  <th style={{ width: 96 }}>Type</th>
                   <th style={{ width: 108 }}>Accès</th>
                   <th style={{ width: 60 }}>Ver.</th>
                   <th style={{ width: 108 }}>Statut</th>
@@ -183,7 +183,7 @@ export function DocumentsBoard({
               </thead>
               <tbody>
                 {shown.map((d) => {
-                  const subParts: string[] = [];
+                  const subParts: string[] = [DOCUMENT_TYPE_LABEL[d.type]];
                   if (d.processName) subParts.push(d.processName);
                   if (d.requirementCount > 0) {
                     subParts.push(`${d.requirementCount} exigence${d.requirementCount > 1 ? 's' : ''}`);
@@ -205,10 +205,9 @@ export function DocumentsBoard({
                         <div className="ds-primary">
                           <span>{d.title}</span>
                           {d.archivedAt ? <span className="ds-chip" style={{ marginLeft: 8 }}>Archivé</span> : null}
-                          {subParts.length > 0 ? <small>{subParts.join(' · ')}</small> : null}
+                          <small>{subParts.join(' · ')}</small>
                         </div>
                       </td>
-                      <td><span className="ds-chip">{DOCUMENT_TYPE_LABEL[d.type]}</span></td>
                       <td>
                         <span className={`doc-class ${CLASS_TONE[d.classification]}`} title={DOCUMENT_CLASSIFICATION_HINT[d.classification]}>
                           {DOCUMENT_CLASSIFICATION_LABEL[d.classification]}
@@ -595,7 +594,7 @@ function VersionsDrawer({
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [versions, setVersions] = useState<DocumentVersionRow[] | null>(null);
+  const [versions, setVersions] = useState<(DocumentVersionRow & { needsCircuit: boolean })[] | null>(null);
   const [nextSemver, setNextSemver] = useState('1.0');
   const [viewing, setViewing] = useState<{ id: string; semver: string; body: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -719,7 +718,7 @@ function VersionsDrawer({
       <span className="ds-id" id="doc-drawer-title">{refCode('DOC', doc.id)}</span>
       <span className="ds-chip">{DOCUMENT_TYPE_LABEL[doc.type]}</span>
       <span className={`doc-class ${CLASS_TONE[doc.classification]}`}>{DOCUMENT_CLASSIFICATION_LABEL[doc.classification]}</span>
-      {doc.reviewOverdue ? <span className="ds-accept-badge pending">REVUE ÉCHUE</span> : null}
+      {doc.reviewOverdue ? <span className="ds-accept-badge pending">Revue échue</span> : null}
     </>
   );
 
@@ -763,6 +762,8 @@ function VersionsDrawer({
         </div>
       )}
 
+      <ApprovalPanel slug={slug} target={{ documentId: doc.id }} revision={`${doc.processId}|${versions?.map((v) => `${v.id}${v.status}`).join() ?? ''}`} onChange={reload} />
+
       <AcknowledgementSection slug={slug} doc={doc} canManage={canManage} />
 
       <DocumentRequirementsSection slug={slug} docId={doc.id} requirements={requirements} canManage={canManage} />
@@ -802,11 +803,11 @@ function VersionsDrawer({
                   <span className="spacer" />
                   {canManage && v.status === 'brouillon' ? (
                     <>
-                      <button className="btn btn-ghost btn-sm" disabled={pending} onClick={() => submitReview(v.id)}>Soumettre</button>
-                      {canApprove ? <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => publish(v.id)}>Publier</button> : null}
+                      <button className={`btn ${v.needsCircuit ? 'btn-primary' : 'btn-ghost'} btn-sm`} disabled={pending} onClick={() => submitReview(v.id)}>Soumettre</button>
+                      {canApprove && !v.needsCircuit ? <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => publish(v.id)}>Publier</button> : null}
                     </>
                   ) : null}
-                  {canManage && v.status === 'en_revue' ? (
+                  {canManage && v.status === 'en_revue' && !v.needsCircuit ? (
                     <>
                       <button className="btn btn-ghost btn-sm" disabled={pending} onClick={() => returnDraft(v.id)}>Renvoyer</button>
                       {canApprove ? <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => publish(v.id)}>Approuver &amp; publier</button> : null}

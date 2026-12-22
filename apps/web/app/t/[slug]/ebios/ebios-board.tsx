@@ -1057,7 +1057,7 @@ function KillChain({
                     </div>
                     {canManage ? (
                       <div style={{ display: 'inline-flex', gap: 2, flexShrink: 0 }}>
-                        <button type="button" className="link-btn" style={{ fontSize: 11 }} title="Modifier l’étape" onClick={() => setEditingAction(a)}>✎</button>
+                        <button type="button" className="link-btn" style={{ fontSize: 11.5 }} title="Modifier l’étape" onClick={() => setEditingAction(a)}>✎</button>
                         <button
                           type="button"
                           className="link-btn"
@@ -1074,7 +1074,7 @@ function KillChain({
                 </div>
               ))}
               {canManage ? <ActionAdd slug={slug} scenarioId={scenario.id} phase={ph.key} onRun={onRun} pending={pending} /> : null}
-              {acts.length === 0 && !canManage ? <span className="ds-muted" style={{ fontSize: 11 }}>-</span> : null}
+              {acts.length === 0 && !canManage ? <span className="ds-muted" style={{ fontSize: 11.5 }}>-</span> : null}
             </div>
           );
         })}
@@ -1390,17 +1390,17 @@ function ActionAdd({ slug, scenarioId, phase, onRun, pending }: { slug: string; 
   const [label, setLabel] = useState('');
   const [tid, setTid] = useState('');
   const [tname, setTname] = useState('');
-  if (!open) return <button className="link-btn" style={{ fontSize: 11 }} onClick={() => setOpen(true)}>+ Étape de l’attaquant</button>;
+  if (!open) return <button className="link-btn" style={{ fontSize: 11.5 }} onClick={() => setOpen(true)}>+ Étape de l’attaquant</button>;
   return (
     <div style={{ marginTop: 4 }}>
-      <input aria-label="Ce que fait l’attaquant" placeholder="Ce que fait l’attaquant" value={label} onChange={(e) => setLabel(e.target.value)} style={{ width: '100%', fontSize: 11, marginBottom: 4 }} />
+      <input aria-label="Ce que fait l’attaquant" placeholder="Ce que fait l’attaquant" value={label} onChange={(e) => setLabel(e.target.value)} style={{ width: '100%', fontSize: 11.5, marginBottom: 4 }} />
       <div style={{ display: 'flex', gap: 4, marginBottom: 4 }}>
-        <input aria-label="Code MITRE ATT&CK" placeholder="T1566" value={tid} onChange={(e) => setTid(e.target.value)} style={{ width: 68, fontSize: 11 }} />
-        <input aria-label="Nom technique" placeholder="Technique" value={tname} onChange={(e) => setTname(e.target.value)} style={{ flex: 1, fontSize: 11, minWidth: 0 }} />
+        <input aria-label="Code MITRE ATT&CK" placeholder="T1566" value={tid} onChange={(e) => setTid(e.target.value)} style={{ width: 68, fontSize: 11.5 }} />
+        <input aria-label="Nom technique" placeholder="Technique" value={tname} onChange={(e) => setTname(e.target.value)} style={{ flex: 1, fontSize: 11.5, minWidth: 0 }} />
       </div>
       <div style={{ display: 'flex', gap: 4 }}>
-        <button className="btn btn-primary btn-sm" style={{ fontSize: 11, padding: '2px 8px' }} disabled={pending || label.trim().length < 2} onClick={() => onRun(async () => { const r = await addActionAction(slug, { scenarioId, phase, label: label.trim(), mitreId: tid.trim() || null, mitreName: tname.trim() || null }); if (r.ok) { setLabel(''); setTid(''); setTname(''); setOpen(false); } return r; })}>Ajouter</button>
-        <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '2px 8px' }} aria-label="Annuler" onClick={() => setOpen(false)}>×</button>
+        <button className="btn btn-primary btn-sm" style={{ fontSize: 11.5, padding: '2px 8px' }} disabled={pending || label.trim().length < 2} onClick={() => onRun(async () => { const r = await addActionAction(slug, { scenarioId, phase, label: label.trim(), mitreId: tid.trim() || null, mitreName: tname.trim() || null }); if (r.ok) { setLabel(''); setTid(''); setTname(''); setOpen(false); } return r; })}>Ajouter</button>
+        <button className="btn btn-ghost btn-sm" style={{ fontSize: 11.5, padding: '2px 8px' }} aria-label="Annuler" onClick={() => setOpen(false)}>×</button>
       </div>
     </div>
   );

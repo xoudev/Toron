@@ -89,11 +89,11 @@ export function CommentsThread({
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                  <span className="ds-avatar" style={{ width: 22, height: 22, fontSize: 10 }}>
+                  <span className="ds-avatar" style={{ width: 22, height: 22, fontSize: 11 }}>
                     {initials(c.authorName)}
                   </span>
                   <strong style={{ fontSize: 12.5 }}>{c.authorName ?? 'Membre'}</strong>
-                  <span className="ds-muted ds-mono" style={{ fontSize: 11 }}>
+                  <span className="ds-muted ds-mono" style={{ fontSize: 11.5 }}>
                     {new Date(c.createdAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>
@@ -125,7 +125,7 @@ export function CommentsThread({
               key={m.userId}
               type="button"
               className="ds-chip"
-              style={{ cursor: 'pointer', fontSize: 11 }}
+              style={{ cursor: 'pointer', fontSize: 11.5 }}
               onClick={() => insertMention(m.name)}
             >
               @{m.name.split(/\s+/)[0]}

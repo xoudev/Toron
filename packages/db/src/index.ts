@@ -140,6 +140,25 @@ export {
   type ExceptionInput,
 } from './queries/exceptions.ts';
 export {
+  decideApproval,
+  deleteApprovalCircuit,
+  findOpenRequest,
+  getEffectiveCircuit,
+  listApprovalCircuits,
+  listApprovalRequests,
+  listApproverCandidates,
+  listMyPendingApprovals,
+  processNeedsCircuit,
+  requestApproval,
+  saveApprovalCircuit,
+  versionNeedsCircuit,
+  withdrawApproval,
+  type ApprovalCircuitRow,
+  type ApprovalObject,
+  type ApprovalRequestView,
+  type ApproverCandidate,
+} from './queries/approvals.ts';
+export {
   listControlLibrary,
   listControlReviews,
   getControlDetail,

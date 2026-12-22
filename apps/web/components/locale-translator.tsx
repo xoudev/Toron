@@ -33,12 +33,6 @@ export function LocaleTranslator({ locale }: { locale: ToronLocale }) {
         node.nodeValue = raw.replace(trimmed, direct);
         return;
       }
-      // Handle "Matrice 4×4 · cotation nette (G × V)" pattern
-      const matrixMatch = /^Matrice\s+(\d+×\d+)\s*·\s*cotation nette\s*\(G\s*×\s*V\)$/i.exec(trimmed);
-      if (matrixMatch?.[1]) {
-        node.nodeValue = raw.replace(trimmed, `Matrix ${matrixMatch[1]} · residual rating (G × L)`);
-        return;
-      }
       // Handle "Label (N)" patterns cleanly
       const countMatch = /^(.+?)\s*\((\d+)\)$/.exec(trimmed);
       if (countMatch?.[1]) {

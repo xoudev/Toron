@@ -39,7 +39,7 @@ export default async function PlanActionPage({ params }: { params: Promise<{ slu
         actions={
           <>
             <span className="topbar-crumb" style={{ marginRight: 4 }}>
-              {open} OUVERTE{open > 1 ? 'S' : ''}
+              {open} ouverte{open > 1 ? 's' : ''}
             </span>
             <ExportCsvLink slug={slug} registre="actions" />
             <ThemeToggle />
@@ -51,8 +51,8 @@ export default async function PlanActionPage({ params }: { params: Promise<{ slu
           <div>
             <h1>Plan d’action</h1>
             <p className="sub">
-              Un seul plan pour toutes les origines : risques, écarts, constats. Le retard se calcule
-              sur l’échéance, il ne se déclare pas.
+              Toutes les actions de l’organisation, qu’elles viennent d’un risque, d’un écart ou d’un audit. Une action
+              passe en retard d’elle-même quand son échéance est dépassée.
             </p>
           </div>
         </div>

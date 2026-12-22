@@ -44,7 +44,7 @@ export default async function NonConformitesPage({
       <Topbar
         crumbRoot="Qualité"
         crumbCurrent="Non-conformités & CAPA"
-        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>PACK QMS · ISO 9001</span><ExportCsvLink slug={slug} registre="non-conformites" />
+        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>ISO 9001</span><ExportCsvLink slug={slug} registre="non-conformites" />
             <ThemeToggle /></>}
       />
       <main className="app-page">
@@ -52,8 +52,8 @@ export default async function NonConformitesPage({
           <div>
             <h1>Non-conformités &amp; CAPA</h1>
             <p className="sub">
-              Analyse de cause racine (5 pourquoi), coût de non-qualité, actions correctives dans le plan d’action commun
-              et vérification d’efficacité planifiée à J+90 après la clôture.
+              Un écart, une réclamation, une erreur : cherchez la cause avec les 5 pourquoi, chiffrez le coût, lancez
+              les actions. Toron vous rappelle de vérifier leur efficacité 90 jours après la clôture.
             </p>
           </div>
         </div>

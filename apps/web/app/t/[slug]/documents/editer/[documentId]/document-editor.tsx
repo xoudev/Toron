@@ -119,6 +119,7 @@ export function DocumentEditor({
   nextSemver,
   latestStatus,
   canApprove,
+  circuitSteps,
 }: {
   slug: string;
   documentId: string;
@@ -145,6 +146,8 @@ export function DocumentEditor({
   hasDraft: boolean;
   latestStatus: DocumentVersionStatus | null;
   canApprove: boolean;
+  /** Étapes du circuit de validation, ou null si la règle par rôle s'applique. */
+  circuitSteps: string[] | null;
   entityMeta: string;
 }) {
   const router = useRouter();
@@ -443,7 +446,8 @@ export function DocumentEditor({
             return;
           }
           setIsCreatingDraft(false);
-          setSavedMsg(`Version v${semver} soumise pour approbation.`);
+          const { waitingFor } = sub.data;
+          setSavedMsg(waitingFor.length > 0 ? `Version v${semver} soumise. ${waitingFor.join(', ')} : validation demandée.` : `Version v${semver} soumise pour approbation.`);
           router.refresh();
           return;
         }
@@ -827,6 +831,7 @@ export function DocumentEditor({
                   className="btn btn-primary btn-sm"
                   disabled={pending}
                   onClick={() => saveVersion('review')}
+                  title={circuitSteps ? `Circuit de validation : ${circuitSteps.join(', puis ')}` : undefined}
                 >
                   Soumettre
                 </button>

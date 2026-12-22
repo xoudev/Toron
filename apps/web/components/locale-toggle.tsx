@@ -40,7 +40,7 @@ export function LocaleToggle({ current }: { current: ToronLocale }) {
             onClick={() => select(code)}
             style={{
               padding: '3px 9px',
-              fontSize: 11,
+              fontSize: 11.5,
               fontWeight: 600,
               letterSpacing: '0.04em',
               borderRadius: 'calc(var(--radius-s) - 2px)',

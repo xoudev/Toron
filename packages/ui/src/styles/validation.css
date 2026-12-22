@@ -1,0 +1,318 @@
+/* Circuits de validation (migration 0056). Tokens uniquement. */
+
+.appr-num {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-2);
+  background: var(--surface-3);
+}
+
+/* ── Suivi d'une demande ─────────────────────────────────────────────── */
+.appr-card {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background: var(--surface-2);
+}
+.appr-card.is-mine {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+}
+.appr-lead {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-size: 14px;
+}
+.appr-lead span {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.appr-steps,
+.appr-steps ul,
+.appr-path,
+.circ-steps,
+.circ-list,
+.circ-path {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.appr-done {
+  margin: 10px 0 0;
+  font-size: 13.5px;
+  color: var(--ok);
+}
+.appr-steps q {
+  quotes: '«\00a0' '\00a0»';
+}
+.appr-steps {
+  display: grid;
+  width: 100%;
+}
+.appr-step {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding-bottom: 16px;
+}
+.appr-step:last-child {
+  padding-bottom: 0;
+}
+.appr-step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 26px;
+  bottom: 2px;
+  left: 11.5px;
+  width: 1px;
+  background: var(--border-strong);
+}
+.appr-step > div {
+  flex: 1;
+  min-width: 0;
+}
+.appr-step p {
+  margin: 2px 0 6px;
+  font-size: 13.5px;
+}
+.appr-step small {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.appr-step.is-faite .appr-num {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+}
+.appr-step.is-en_cours .appr-num {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.appr-step.is-refusee .appr-num {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+}
+.appr-steps ul {
+  display: grid;
+  gap: 6px;
+}
+.appr-steps ul li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.appr-steps q {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-2);
+}
+.appr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.appr-refuse {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+}
+.appr-past {
+  margin-top: 12px;
+  font-size: 13px;
+}
+.appr-past summary {
+  cursor: pointer;
+  color: var(--text-2);
+}
+.appr-past .appr-card {
+  margin-top: 10px;
+}
+
+/* ── Circuit prévu ───────────────────────────────────────────────────── */
+.appr-path {
+  display: grid;
+  gap: 10px;
+}
+.appr-path li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13.5px;
+}
+.appr-path small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+/* ── Réglage des circuits ────────────────────────────────────────────── */
+.dialog:has(.circ-steps) {
+  max-width: 680px;
+}
+.circ-list > li + li {
+  border-top: 1px solid var(--border);
+}
+.circ-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr) auto;
+  gap: 16px;
+  align-items: center;
+  padding: 12px 0;
+  font-size: 13.5px;
+}
+.circ-row small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.circ-inherit {
+  color: var(--text-3);
+}
+.circ-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 30px;
+  font-size: 13.5px;
+}
+.circ-path li {
+  position: relative;
+}
+.circ-path li + li::before {
+  content: '→';
+  position: absolute;
+  left: -22px;
+  bottom: 0;
+  color: var(--text-3);
+}
+.circ-path small {
+  display: block;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.circ-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.circ-presets button {
+  cursor: pointer;
+}
+.circ-steps {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.circ-step {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background: var(--surface-2);
+}
+.circ-step > .appr-num {
+  margin-top: 6px;
+}
+.circ-step-body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+.circ-step-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.circ-step-head input {
+  flex: 1;
+  min-width: 150px;
+}
+.circ-approvers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.circ-approvers select {
+  width: auto;
+  max-width: 100%;
+}
+.circ-approver {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 4px 0 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface-3);
+}
+.circ-approver button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  font-size: 15px;
+  color: var(--text-2);
+  background: none;
+  cursor: pointer;
+}
+.circ-approver button:hover {
+  color: var(--danger);
+}
+.circ-rule {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.circ-rule label,
+.circ-author {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.circ-author {
+  align-items: flex-start;
+  margin: 16px 0;
+  font-size: 13.5px;
+}
+.circ-author small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+@media (max-width: 760px) {
+  .circ-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .circ-row .btn {
+    justify-self: start;
+  }
+}

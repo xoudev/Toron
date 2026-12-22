@@ -222,7 +222,7 @@ export function SectionIa({
                   );
                 })}
               </div>
-              <span className="ds-muted" style={{ fontSize: 11 }}>
+              <span className="ds-muted" style={{ fontSize: 11.5 }}>
                 {detectedModels.length > 0
                   ? `${detectedModels.length} modèle${detectedModels.length > 1 ? 's' : ''} détecté${detectedModels.length > 1 ? 's' : ''} sur votre serveur local.`
                   : 'Cliquez sur « Tester Ollama » pour découvrir automatiquement les modèles déjà téléchargés.'}
@@ -247,7 +247,7 @@ export function SectionIa({
                   {temperature.toFixed(2)}
                 </code>
               </div>
-              <span className="ds-muted" style={{ fontSize: 11 }}>
+              <span className="ds-muted" style={{ fontSize: 11.5 }}>
                 0.15 à 0.25 recommandé pour des réponses factuelles et précises en audit.
               </span>
             </label>
@@ -270,7 +270,7 @@ export function SectionIa({
                   {maxContextChunks}
                 </code>
               </div>
-              <span className="ds-muted" style={{ fontSize: 11 }}>
+              <span className="ds-muted" style={{ fontSize: 11.5 }}>
                 6 extraits offre le meilleur équilibre entre précision et vitesse sur CPU.
               </span>
             </label>

@@ -47,16 +47,16 @@ export default async function ContinuitePage({ params }: { params: Promise<{ slu
       <Topbar
         crumbRoot="Risques"
         crumbCurrent="Continuité d’activité"
-        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>{summary.activities} ACTIVITÉ{summary.activities > 1 ? 'S' : ''}</span><ExportCsvLink slug={slug} registre="continuite" /><ThemeToggle /></>}
+        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>{summary.activities} activité{summary.activities > 1 ? 's' : ''}</span><ExportCsvLink slug={slug} registre="continuite" /><ThemeToggle /></>}
       />
       <main className="app-page">
         <div className="page-head">
           <div>
             <h1>Continuité d’activité</h1>
             <p className="sub">
-              Le bilan d’impact des activités critiques : durée d’interruption admissible (DMIA), perte de données
-              admissible (PDMA), mode dégradé, dépendances : et les exercices qui prouvent qu’on sait reprendre dans
-              ces délais. Un objectif manqué ouvre des actions correctives.
+              Pour chaque activité critique : combien de temps elle peut s’arrêter (DMIA), combien de données vous
+              pouvez perdre (PDMA), comment travailler en attendant, et les exercices qui prouvent que vous savez
+              reprendre à temps. Un objectif manqué ouvre des actions correctives.
             </p>
           </div>
         </div>

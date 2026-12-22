@@ -13,6 +13,7 @@ export * from './nonconformities.ts';
 export * from './suppliers.ts';
 export * from './obligations.ts';
 export * from './processing.ts';
+export * from './approvals.ts';
 export * from './exceptions.ts';
 export * from './control-reviews.ts';
 export * from './training.ts';

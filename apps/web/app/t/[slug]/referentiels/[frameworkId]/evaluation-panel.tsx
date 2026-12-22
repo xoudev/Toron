@@ -200,7 +200,7 @@ export function EvaluationPanel({
               </span>
             </a>
           ))}
-          <p style={{ marginTop: 8, fontSize: 11, color: 'var(--text-3)' }}>
+          <p style={{ marginTop: 8, fontSize: 11.5, color: 'var(--text-3)' }}>
             Ouvrez le référentiel concerné pour valider ces statuts dans sa campagne (traçabilité conservée).
           </p>
         </div>

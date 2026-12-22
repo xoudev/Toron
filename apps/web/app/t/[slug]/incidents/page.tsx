@@ -33,7 +33,7 @@ export default async function IncidentsPage({ params }: { params: Promise<{ slug
         crumbCurrent="Incidents"
         actions={
           <>
-            <span className="topbar-crumb" style={{ marginRight: 4 }}>{open} OUVERT{open > 1 ? 'S' : ''}</span>
+            <span className="topbar-crumb" style={{ marginRight: 4 }}>{open} ouvert{open > 1 ? 's' : ''}</span>
             <ExportCsvLink slug={slug} registre="incidents" />
             <ThemeToggle />
           </>
@@ -44,8 +44,8 @@ export default async function IncidentsPage({ params }: { params: Promise<{ slug
           <div>
             <h1>Incidents</h1>
             <p className="sub">
-              Chronologie réglementaire NIS 2 : alerte 24 h, notification 72 h, rapport J+30. Les
-              échéances se calculent à la qualification ; la timeline est immuable.
+              Déclarez un incident, Toron suit les délais pour vous : alerte sous 24 h, notification sous 72 h, rapport
+              final sous un mois. Chaque étape est horodatée et ne peut plus être modifiée.
             </p>
           </div>
         </div>

@@ -66,11 +66,12 @@ export async function createProcess(tx: TenantTx, input: CreateProcessInput): Pr
   return row!.id;
 }
 
-export async function setProcessWorkflow(tx: TenantTx, processId: string, workflow: ProcessWorkflow): Promise<number> {
+/** Change le statut ; avec `from`, seulement s'il est encore celui attendu. */
+export async function setProcessWorkflow(tx: TenantTx, processId: string, workflow: ProcessWorkflow, from?: ProcessWorkflow): Promise<number> {
   const u = await tx
     .update(schema.processes)
     .set({ workflow })
-    .where(eq(schema.processes.id, processId))
+    .where(and(eq(schema.processes.id, processId), from ? eq(schema.processes.workflow, from) : undefined))
     .returning({ id: schema.processes.id });
   return u.length;
 }

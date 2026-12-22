@@ -4,7 +4,7 @@ import { Sidebar } from '@toron/ui';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 
-import { tNav, type ToronLocale } from '@/lib/i18n';
+import type { ToronLocale } from '@/lib/i18n';
 
 import { buildNav } from './nav';
 
@@ -40,7 +40,6 @@ export function TenantSidebar({
       tenantDetail={tenantDetail}
       tenantLogoUrl={tenantLogoUrl}
       tenantBrandColor={tenantBrandColor}
-      envStatusLabel={tNav(locale, 'env_status')}
       groups={buildNav(slug, pathname, urgentWork, disabledModules, locale)}
       userName={userName}
       userRole={userRole}

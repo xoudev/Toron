@@ -589,7 +589,7 @@ function RequirementPanel({
               Justification&nbsp;: {item.soaJustification}
             </p>
           ) : null}
-          <p style={{ marginTop: 6, fontSize: 11, color: 'var(--text-3)' }}>
+          <p style={{ marginTop: 6, fontSize: 11.5, color: 'var(--text-3)' }}>
             Campagne clôturée : statut figé.
           </p>
         </div>
@@ -834,7 +834,7 @@ function DeleteControlDialog({
                   <div className="impact-req" key={r.requirementId}>
                     <span className="chip-ref">{r.requirementRef}</span>
                     <span style={{ flex: 1, minWidth: 0 }}>{truncate(r.requirementTitle, 40)}</span>
-                    {r.becomesUncovered ? <span className="impact-uncovered">DÉCOUVERTE</span> : null}
+                    {r.becomesUncovered ? <span className="impact-uncovered">Plus couverte</span> : null}
                   </div>
                 ))}
               </div>

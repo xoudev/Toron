@@ -4,7 +4,7 @@
  */
 
 export const NOTIFICATION_SUBJECTS = [
-  'action', 'risque', 'obligation', 'fournisseur', 'traitement', 'derogation', 'controle', 'activite', 'exercice',
+  'action', 'risque', 'obligation', 'fournisseur', 'traitement', 'derogation', 'controle', 'activite', 'exercice', 'document', 'processus',
 ] as const;
 export type NotificationSubject = (typeof NOTIFICATION_SUBJECTS)[number];
 
@@ -18,6 +18,8 @@ const SUBJECT_PATH: Record<NotificationSubject, string> = {
   controle: 'controles',
   activite: 'continuite',
   exercice: 'continuite',
+  document: 'documents',
+  processus: 'processus',
 };
 
 const SUBJECT_PHRASE: Record<NotificationSubject, string> = {
@@ -30,6 +32,8 @@ const SUBJECT_PHRASE: Record<NotificationSubject, string> = {
   controle: 'Un contrôle vous est confié',
   activite: 'Une activité critique vous est confiée',
   exercice: 'Un exercice de continuité vous est confié',
+  document: 'Un document vous est confié',
+  processus: 'Un processus vous est confié',
 };
 
 /**
@@ -51,6 +55,14 @@ export function assignmentTitle(subject: NotificationSubject, objectTitle: strin
   const name = objectTitle.trim().replace(/\s+/g, ' ');
   const short = name.length > 160 ? `${name.slice(0, 157)}…` : name;
   return `${SUBJECT_PHRASE[subject]} : ${short}`;
+}
+
+const APPROVAL_PHRASE = { a_valider: 'À valider', valide: 'Validé', refuse: 'Refusé, à reprendre' } as const;
+
+/** Libellé d'une notification du circuit de validation. */
+export function approvalTitle(event: keyof typeof APPROVAL_PHRASE, objectTitle: string): string {
+  const name = objectTitle.trim().replace(/\s+/g, ' ');
+  return `${APPROVAL_PHRASE[event]} : ${name.length > 160 ? `${name.slice(0, 157)}…` : name}`;
 }
 
 /**

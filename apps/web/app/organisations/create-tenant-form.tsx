@@ -31,7 +31,7 @@ export function CreateTenantForm({ open: initiallyOpen }: { open: boolean }) {
       </p>
       <label>
         Nom de l’organisation
-        <input name="name" minLength={2} maxLength={120} required autoComplete="organization" placeholder="Ex. Meridiane Logistics" />
+        <input name="name" minLength={2} maxLength={120} required autoComplete="organization" placeholder="Ex. Nullsec Corp" />
       </label>
       <label>
         Nom du premier périmètre

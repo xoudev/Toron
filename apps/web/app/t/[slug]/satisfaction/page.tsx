@@ -48,15 +48,15 @@ export default async function SatisfactionPage({ params }: { params: Promise<{ s
       <Topbar
         crumbRoot="Qualité"
         crumbCurrent="Satisfaction client"
-        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>{summary.surveys} ENQUÊTE{summary.surveys > 1 ? 'S' : ''} SUR 12 MOIS</span><ExportCsvLink slug={slug} registre="satisfaction" /><ThemeToggle /></>}
+        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>{summary.surveys} enquête{summary.surveys > 1 ? 's' : ''} sur 12 mois</span><ExportCsvLink slug={slug} registre="satisfaction" /><ThemeToggle /></>}
       />
       <main className="app-page">
         <div className="page-head">
           <div>
             <h1>Satisfaction client</h1>
             <p className="sub">
-              Les mesures de satisfaction : baromètres NPS, questionnaires CSAT : avec leur objectif et leur tendance, et
-              les réclamations clients des douze derniers mois. Résultats agrégés uniquement : aucun client n’est nommé.
+              Ce que pensent vos clients : enquêtes NPS et CSAT, avec leur objectif et leur tendance, et les réclamations
+              des douze derniers mois. Les résultats sont regroupés, aucun client n’est nommé.
             </p>
           </div>
         </div>

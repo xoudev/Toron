@@ -68,8 +68,9 @@ Cloudflare Pages), `packages/{db,core,ui,frameworks,integrations,typst,mail}`, `
 - Commits conventionnels, PRs petites. DoD d'une PR : lint + typecheck +
   tests verts, checklist OWASP du module cochée, migration réversible,
   seed démo à jour si le modèle change, capture d'écran si UI.
-- Données de démo : tenant « Meridiane Logistics » (148 salariés,
-  3 sites, périmètre SMSI + QMS), cohérent partout. Jamais de lorem ipsum.
+- Données de démo : organisation « Nullsec Corp » (92 salariés,
+  3 sites, périmètres SMSI et qualité, `packages/db/src/demo/`), cohérente
+  partout. Jamais de lorem ipsum.
 - `packages/ui` est la seule source de tokens ; aucune couleur en dur.
 - Jamais le texte intégral des normes ISO (copyright AFNOR) : identifiants
   de clauses + reformulations maison uniquement. ReCyF/ANSSI : public.
@@ -102,7 +103,7 @@ Cloudflare Pages), `packages/{db,core,ui,frameworks,integrations,typst,mail}`, `
 - `DATABASE_URL_MIGRATIONS=… pnpm --filter @toron/db migrate` — applique
   les migrations SQL (rôle DDL, jamais le rôle applicatif).
 - `DATABASE_URL_MIGRATIONS=… pnpm --filter @toron/db seed` — seed ReCyF
-  v2.5 complet + tenant démo « Meridiane Logistics » (idempotent).
+  v2.5 complet + organisation de démonstration « Nullsec Corp » (idempotent).
 - `pnpm --filter @toron/workers mail` — service mail hors Docker, en
   transport fichier (variables : `docs/exploitation-courriel.md`). Avec
   Docker, le service `mail` du compose dépose les e-mails dans

@@ -73,15 +73,15 @@ export default async function TraitementsPage({
       <Topbar
         crumbRoot="Pilotage"
         crumbCurrent="Traitements RGPD"
-        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>{items.length} TRAITEMENT{items.length > 1 ? 'S' : ''}</span><ExportCsvLink slug={slug} registre="traitements" /><ThemeToggle /></>}
+        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>{items.length} traitement{items.length > 1 ? 's' : ''}</span><ExportCsvLink slug={slug} registre="traitements" /><ThemeToggle /></>}
       />
       <main className="app-page">
         <div className="page-head">
           <div>
             <h1>Conformité RGPD</h1>
             <p className="sub">
-              Pilotez au même endroit le registre des traitements (Art. 30), vos analyses d’impact (AIPD · Art. 35) et
-              le suivi des demandes d’exercice de droits sous 30 jours (DSAR · Art. 15 à 22).
+              Vos obligations RGPD au même endroit : le registre des traitements (art. 30), les analyses d’impact
+              (art. 35) et les demandes des personnes, à traiter sous un mois (art. 12 et 15 à 22).
             </p>
           </div>
         </div>

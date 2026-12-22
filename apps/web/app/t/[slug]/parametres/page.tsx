@@ -1,7 +1,7 @@
-import { canConfigureOrganisation, canManageMembers } from '@toron/core';
+import { canConfigureOrganisation, canDefineRoles, canManageMembers } from '@toron/core';
 import {
-  countAuditLog, exportedTableNames, getAiConfig, getAuditChainHead, getOrganisationProfile, getTenantSsoConfig, listApiKeys, listAuditLog, listCustomRoles, listInvitations, listLegalEntities,
-  listScimTokens, listScopeDetails, listSites, listTenantMemberDetails, listTicketIntegrations, listWebhooks, withTenant,
+  countAuditLog, exportedTableNames, getAiConfig, getAuditChainHead, getOrganisationProfile, getTenantSsoConfig, listApiKeys, listApprovalCircuits, listApproverCandidates, listAuditLog, listCustomRoles, listInvitations, listLegalEntities,
+  listProcesses, listScimTokens, listScopeDetails, listSites, listTenantMemberDetails, listTicketIntegrations, listWebhooks, withTenant,
 } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
@@ -48,6 +48,9 @@ export default async function ParametresPage({
     members: await listTenantMemberDetails(tx),
     invitations: canManageMembers(ctx.access.role) ? await listInvitations(tx) : [],
     customRoles: await listCustomRoles(tx),
+    circuits: section === 'validations' ? await listApprovalCircuits(tx) : [],
+    approvers: section === 'validations' ? await listApproverCandidates(tx) : [],
+    processes: section === 'validations' ? (await listProcesses(tx)).map((p) => ({ id: p.id, name: p.name, pilotName: p.pilotName })) : [],
     audit: await listAuditLog(tx, { limit: JOURNAL_PAGE_SIZE, offset: (page - 1) * JOURNAL_PAGE_SIZE, actionPrefix: filtre || undefined }),
     auditTotal: await countAuditLog(tx, { actionPrefix: filtre || undefined }),
     chainHead: await getAuditChainHead(tx),
@@ -77,7 +80,7 @@ export default async function ParametresPage({
           <div>
             <h1>Paramètres & administration</h1>
             <p className="sub">
-              Organisation, périmètres, rôles, intégrations et journal d’audit immuable de <b>{ctx.tenantName}</b>.
+              Les informations, les membres, les validations et les réglages de <b>{ctx.tenantName}</b>.
             </p>
           </div>
         </div>
@@ -86,7 +89,7 @@ export default async function ParametresPage({
           section={section}
           viewer={{
             userId: ctx.userId, role: ctx.access.role, viaSso: ctx.viaSso, twoFactorEnabled: Boolean(session?.user.twoFactorEnabled),
-            canConfigure: canConfigureOrganisation(ctx.access), canManageMembers: canManageMembers(ctx.access.role),
+            canConfigure: canConfigureOrganisation(ctx.access), canManageMembers: canManageMembers(ctx.access.role), canDefineRoles: canDefineRoles(ctx.access),
           }}
           profile={data.profile}
           entities={data.entities}
@@ -95,6 +98,9 @@ export default async function ParametresPage({
           members={data.members}
           invitations={data.invitations}
           customRoles={data.customRoles}
+          circuits={data.circuits}
+          approvers={data.approvers}
+          processes={data.processes}
           journal={{ rows: data.audit, total: data.auditTotal, page, pageSize: JOURNAL_PAGE_SIZE, filtre, head: data.chainHead }}
           exportTables={exportedTableNames()}
           apiKeys={data.apiKeys}

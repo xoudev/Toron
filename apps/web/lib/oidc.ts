@@ -1,8 +1,10 @@
 import 'server-only';
 
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { validateOutboundUrl, type OutboundPolicy } from '@toron/core';
+import { OutboundError, safeFetch } from '@toron/integrations';
+import { createRemoteJWKSet, customFetch, jwtVerify } from 'jose';
 
 export interface OidcConfig {
   issuerUrl: string;
@@ -26,65 +28,15 @@ export function getOidcConfig(): OidcConfig | null {
   };
 }
 
-// ── Chiffrement AES-256-GCM des secrets client OIDC en base ─────────────
-
-function deriveSsoKey(appSecret: string): Buffer {
-  return createHash('sha256').update(`toron-sso-v1:${appSecret}`).digest();
+/** Le fournisseur déclaré par l'exploitant (OIDC_ISSUER_URL) est joignable même sur le réseau interne. */
+export function trustOidcIssuer(policy: OutboundPolicy, issuerUrl: string): OutboundPolicy {
+  if (!URL.canParse(issuerUrl)) return policy;
+  return { ...policy, privateHosts: [...policy.privateHosts, new URL(issuerUrl).hostname.toLowerCase()] };
 }
 
-export function encryptSsoSecret(plaintext: string, appSecret: string): string {
-  const key = deriveSsoKey(appSecret);
-  const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', key, iv);
-  const enc = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return `v1:${iv.toString('base64url')}:${tag.toString('base64url')}:${enc.toString('base64url')}`;
-}
-
-export function decryptSsoSecret(ciphertext: string, appSecret: string): string {
-  const parts = ciphertext.split(':');
-  if (parts.length !== 4 || parts[0] !== 'v1') {
-    throw new Error('Secret SSO chiffré invalide.');
-  }
-  const key = deriveSsoKey(appSecret);
-  const iv = Buffer.from(parts[1]!, 'base64url');
-  const tag = Buffer.from(parts[2]!, 'base64url');
-  const enc = Buffer.from(parts[3]!, 'base64url');
-  const decipher = createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 });
-  decipher.setAuthTag(tag);
-  return Buffer.concat([decipher.update(enc), decipher.final()]).toString('utf8');
-}
-
-// ── Validation SSRF des URLs OIDC ───────────────────────────────────────
-
-const METADATA_HOST_RE = /^(169\.254\.|100\.64\.|metadata\.google\.internal|0\.0\.0\.0)/i;
-const LOCAL_HOST_RE = /^(localhost|127\.|::1$|\[::1\])/i;
-
-export function validateOidcIssuerUrl(
-  raw: string,
-  allowLocalHttp = process.env.TORON_ENV !== 'production',
-): { ok: true; url: string } | { ok: false; reason: string } {
-  const trimmed = raw.trim().replace(/\/$/, '');
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    return { ok: false, reason: 'URL d’émetteur OIDC invalide.' };
-  }
-  if (parsed.username || parsed.password) {
-    return { ok: false, reason: 'L’URL d’émetteur ne doit pas contenir d’identifiants.' };
-  }
-  if (METADATA_HOST_RE.test(parsed.hostname)) {
-    return { ok: false, reason: 'Hôte métadonnées cloud interdit (protection anti-SSRF).' };
-  }
-  const isLocal = LOCAL_HOST_RE.test(parsed.hostname);
-  if (parsed.protocol !== 'https:' && !(allowLocalHttp && isLocal && parsed.protocol === 'http:')) {
-    return { ok: false, reason: 'L’URL d’émetteur OIDC doit utiliser HTTPS.' };
-  }
-  if (!allowLocalHttp && isLocal) {
-    return { ok: false, reason: 'Adresse locale interdite en production.' };
-  }
-  return { ok: true, url: trimmed };
+export function validateOidcIssuerUrl(raw: string, policy: OutboundPolicy): { ok: true; url: string } | { ok: false; reason: string } {
+  const check = validateOutboundUrl(raw, policy);
+  return check.ok ? { ok: true, url: raw.trim().replace(/\/+$/, '') } : check;
 }
 
 export interface OidcDiscovery {
@@ -95,15 +47,20 @@ export interface OidcDiscovery {
   jwks_uri?: string;
 }
 
-export async function discoverOidc(issuerUrl: string): Promise<OidcDiscovery> {
-  const check = validateOidcIssuerUrl(issuerUrl);
-  if (!check.ok) throw new Error(check.reason);
-  const wellKnown = `${check.url}/.well-known/openid-configuration`;
-  const res = await fetch(wellKnown, { signal: AbortSignal.timeout(7000) });
-  if (!res.ok) throw new Error(`OIDC discovery HTTP ${res.status}`);
-  const data = (await res.json()) as Partial<OidcDiscovery>;
+export async function discoverOidc(issuerUrl: string, policy: OutboundPolicy): Promise<OidcDiscovery> {
+  const check = validateOidcIssuerUrl(issuerUrl, policy);
+  if (!check.ok) throw new OutboundError(check.reason);
+  const res = await safeFetch(`${check.url}/.well-known/openid-configuration`, { timeoutMs: 7000 }, policy);
+  if (!res.ok) throw new OutboundError(`Découverte OIDC impossible (HTTP ${res.status}) : vérifiez l’URL de l’émetteur.`);
+  const data = (res.json ?? {}) as Partial<OidcDiscovery>;
   if (!data.authorization_endpoint || !data.token_endpoint) {
-    throw new Error('Document OIDC incomplet (authorization_endpoint/token_endpoint requis).');
+    throw new OutboundError('Document OIDC incomplet : adresses d’autorisation et de jeton attendues.');
+  }
+  // Ces adresses viennent du fournisseur : même contrôle que l'émetteur saisi.
+  for (const endpoint of [data.authorization_endpoint, data.token_endpoint, data.userinfo_endpoint, data.jwks_uri]) {
+    if (endpoint === undefined) continue;
+    const verdict = validateOutboundUrl(endpoint, policy);
+    if (!verdict.ok) throw new OutboundError(`Adresse publiée par le fournisseur refusée. ${verdict.reason}`);
   }
   return {
     issuer: data.issuer,
@@ -114,29 +71,26 @@ export async function discoverOidc(issuerUrl: string): Promise<OidcDiscovery> {
   };
 }
 
-export async function testOidcConnection(issuerUrl: string): Promise<{
+export async function testOidcConnection(issuerUrl: string, policy: OutboundPolicy): Promise<{
   ok: boolean;
   message: string;
   discovery?: OidcDiscovery;
 }> {
   try {
-    const disc = await discoverOidc(issuerUrl);
+    const disc = await discoverOidc(issuerUrl, policy);
     if (disc.jwks_uri) {
-      const jwksRes = await fetch(disc.jwks_uri, { signal: AbortSignal.timeout(5000) });
+      const jwksRes = await safeFetch(disc.jwks_uri, { timeoutMs: 5000 }, policy);
       if (!jwksRes.ok) {
-        return { ok: false, message: `Découverte OK mais JWKS inaccessible (HTTP ${jwksRes.status}).` };
+        return { ok: false, message: `Fournisseur joignable, mais ses clés de signature sont inaccessibles (HTTP ${jwksRes.status}).` };
       }
     }
     return {
       ok: true,
-      message: `Fournisseur OIDC joignable (${disc.issuer ?? issuerUrl}) : endpoints d’autorisation, jeton et clés JWKS vérifiés.`,
+      message: `Fournisseur OIDC joignable (${disc.issuer ?? issuerUrl}) : adresses d’autorisation, de jeton et clés de signature vérifiées.`,
       discovery: disc,
     };
   } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : 'Impossible de joindre le serveur OIDC.',
-    };
+    return { ok: false, message: err instanceof OutboundError ? err.message : 'Impossible de joindre le serveur OIDC.' };
   }
 }
 
@@ -149,9 +103,15 @@ export interface VerifiedIdTokenProfile {
 
 export async function verifyOidcIdToken(
   idToken: string,
-  opts: { issuer: string; clientId: string; jwksUri: string; nonce: string },
+  opts: { issuer: string; clientId: string; jwksUri: string; nonce: string; policy: OutboundPolicy },
 ): Promise<VerifiedIdTokenProfile> {
-  const jwks = createRemoteJWKSet(new URL(opts.jwksUri));
+  const jwks = createRemoteJWKSet(new URL(opts.jwksUri), {
+    [customFetch]: async (url) => {
+      const res = await safeFetch(url, { timeoutMs: 5000 }, opts.policy);
+      if (!res.ok) throw new OutboundError(`Clés de signature inaccessibles (HTTP ${res.status}).`);
+      return Response.json(res.json);
+    },
+  });
   const { payload } = await jwtVerify(idToken, jwks, {
     issuer: opts.issuer,
     audience: opts.clientId,

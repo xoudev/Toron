@@ -2,14 +2,16 @@ import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 
 import { normalizeEmail, type MembershipRole } from '@toron/core';
 import { jitProvisionSsoMembership, resolveSsoConfig, schema } from '@toron/db';
+import { decryptIntegrationSecret, safeFetch } from '@toron/integrations';
 import { sql } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 
 import { authDb } from '@/lib/db';
 import { env } from '@/lib/env';
+import { outboundPolicy } from '@/lib/integrations';
 import { logSecurityEvent } from '@/lib/logger';
-import { decryptSsoSecret, discoverOidc, getOidcConfig, verifyOidcIdToken } from '@/lib/oidc';
+import { discoverOidc, getOidcConfig, trustOidcIssuer, verifyOidcIdToken } from '@/lib/oidc';
 import { safeInternalPath } from '@/lib/safe-path';
 
 export const dynamic = 'force-dynamic';
@@ -61,12 +63,13 @@ export async function GET(req: Request) {
   let jitProvisioning = false;
   let defaultRole: MembershipRole = 'lecteur';
   let allowedDomains: string[] = [];
+  let policy = outboundPolicy();
 
   if (saved.source === 'tenant' && saved.tenantSlug) {
     const dbCfg = await resolveSsoConfig(authDb().db, { tenantSlug: saved.tenantSlug });
     if (!dbCfg) return NextResponse.redirect(new URL('/connexion?sso_err=disabled', baseUrl));
     try {
-      clientSecret = decryptSsoSecret(dbCfg.clientSecretEnc, appSecret);
+      clientSecret = decryptIntegrationSecret(dbCfg.clientSecretEnc, appSecret);
     } catch {
       return NextResponse.redirect(new URL('/connexion?sso_err=config', baseUrl));
     }
@@ -83,13 +86,14 @@ export async function GET(req: Request) {
     issuerUrl = envCfg.issuerUrl;
     clientId = envCfg.clientId;
     clientSecret = envCfg.clientSecret;
+    policy = trustOidcIssuer(policy, issuerUrl);
   }
 
   try {
-    const discovery = await discoverOidc(issuerUrl);
+    const discovery = await discoverOidc(issuerUrl, policy);
     const redirectUri = `${baseUrl}/api/auth/sso/callback`;
 
-    const tokenRes = await fetch(discovery.token_endpoint, {
+    const tokenRes = await safeFetch(discovery.token_endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -99,14 +103,13 @@ export async function GET(req: Request) {
         client_id: clientId,
         client_secret: clientSecret,
         code_verifier: saved.verifier,
-      }),
-      signal: AbortSignal.timeout(8000),
-    });
+      }).toString(),
+    }, policy);
     if (!tokenRes.ok) {
       logSecurityEvent('sso.token_exchange_failed', { route: '/api/auth/sso/callback', tenantSlug: tenantSlug ?? undefined, status: tokenRes.status }, 'warn');
       return NextResponse.redirect(new URL('/connexion?sso_err=token', baseUrl));
     }
-    const tokens = (await tokenRes.json()) as { access_token?: string; id_token?: string };
+    const tokens = (tokenRes.json ?? {}) as { access_token?: string; id_token?: string };
 
     let profileEmail: string | undefined;
     let profileVerified: boolean | undefined;
@@ -120,6 +123,7 @@ export async function GET(req: Request) {
           clientId,
           jwksUri: discovery.jwks_uri,
           nonce: saved.nonce,
+          policy,
         });
         profileEmail = verified.email;
         profileVerified = verified.email_verified;
@@ -131,12 +135,12 @@ export async function GET(req: Request) {
 
     // 2. Complément / repli UserInfo si nécessaire
     if ((!profileEmail || !profileName) && tokens.access_token && discovery.userinfo_endpoint) {
-      const userInfoRes = await fetch(discovery.userinfo_endpoint, {
+      const userInfoRes = await safeFetch(discovery.userinfo_endpoint, {
         headers: { Authorization: `Bearer ${tokens.access_token}` },
-        signal: AbortSignal.timeout(6000),
-      });
+        timeoutMs: 6000,
+      }, policy);
       if (userInfoRes.ok) {
-        const info = (await userInfoRes.json()) as { email?: string; email_verified?: boolean; name?: string };
+        const info = (userInfoRes.json ?? {}) as { email?: string; email_verified?: boolean; name?: string };
         profileEmail ??= info.email;
         profileVerified ??= info.email_verified;
         profileName ??= info.name;

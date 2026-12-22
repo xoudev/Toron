@@ -59,6 +59,7 @@ services:
       CLAMAV_URL: ${CLAMAV_URL:-}
       ANTIVIRUS_DESACTIVE: ${ANTIVIRUS_DESACTIVE:-}
       SERVER_ACTION_ALLOWED_ORIGINS: ${SERVER_ACTION_ALLOWED_ORIGINS:-}
+      OUTBOUND_PRIVATE_HOSTS: ${OUTBOUND_PRIVATE_HOSTS:-}
       OIDC_PROVIDER_NAME: ${OIDC_PROVIDER_NAME:-}
       OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
@@ -103,6 +104,10 @@ services:
     environment:
       DATABASE_URL_APP: ${DATABASE_URL_APP:?Definissez DATABASE_URL_APP}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?Definissez PUBLIC_BASE_URL}
+      TORON_ENV: ${TORON_ENV:-production}
+      # Même valeur que le web : déchiffre les jetons des connecteurs et du ticketing.
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Definissez BETTER_AUTH_SECRET}
+      OUTBOUND_PRIVATE_HOSTS: ${OUTBOUND_PRIVATE_HOSTS:-}
     depends_on:
       db:
         condition: service_healthy

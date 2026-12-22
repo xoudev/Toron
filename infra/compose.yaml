@@ -66,6 +66,9 @@ services:
     environment:
       DATABASE_URL_APP: postgres://toron_app_login:toron_app_dev_only@db:5432/toron
       PUBLIC_BASE_URL: http://localhost:3000
+      TORON_ENV: local
+      # Même valeur que le web : déchiffre les jetons des connecteurs.
+      BETTER_AUTH_SECRET: dev_local_secret_32_caracteres_min_x
     depends_on:
       db:
         condition: service_healthy

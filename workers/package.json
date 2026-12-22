@@ -15,6 +15,7 @@
   "dependencies": {
     "@toron/core": "workspace:*",
     "@toron/db": "workspace:*",
+    "@toron/integrations": "workspace:*",
     "@toron/mail": "workspace:*",
     "@toron/typst": "workspace:*",
     "zod": "^4.6.6"

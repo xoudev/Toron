@@ -16,20 +16,22 @@ import {
   withTenant,
   writeAuditEntry,
 } from '@toron/db';
-import { revalidatePath } from 'next/cache';
-import { z } from 'zod';
-
-import { authorizeManager, isActionError, logFailure } from '@/lib/action-guard';
 import {
+  decryptIntegrationSecret,
+  encryptIntegrationSecret,
   normalizeDiscoveryDomain,
   parseIaCContent,
   runAssetDiscovery,
   validateDiscoveryUrl,
   type IaCImportFormat,
-} from '@/lib/asset-discovery';
+} from '@toron/integrations';
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+
+import { authorizeManager, isActionError, logFailure } from '@/lib/action-guard';
 import { appDb } from '@/lib/db';
 import { env } from '@/lib/env';
-import { decryptSsoSecret, encryptSsoSecret } from '@/lib/oidc';
+import { integrationRuntime, outboundPolicy } from '@/lib/integrations';
 
 const KindSchema = z.enum(ASSET_SYNC_KINDS);
 
@@ -104,14 +106,14 @@ export async function createAssetSyncSourceAction(
 
   // Validation prealable anti-SSRF / format selon le type.
   if (data.kind === 'cmdb_rest') {
-    const check = validateDiscoveryUrl(data.target);
+    const check = validateDiscoveryUrl(data.target, outboundPolicy());
     if (!check.ok) return { ok: false, error: check.reason };
   } else if (data.kind === 'gitlab_projects') {
     if (/^https?:\/\//i.test(data.target)) {
-      const check = validateDiscoveryUrl(data.target);
+      const check = validateDiscoveryUrl(data.target, outboundPolicy());
       if (!check.ok) return { ok: false, error: check.reason };
     } else if (data.baseUrl) {
-      const check = validateDiscoveryUrl(data.baseUrl);
+      const check = validateDiscoveryUrl(data.baseUrl, outboundPolicy());
       if (!check.ok) return { ok: false, error: check.reason };
     }
   } else if (data.kind === 'ct_subdomains') {
@@ -131,7 +133,7 @@ export async function createAssetSyncSourceAction(
   if (Object.keys(mapping).length > 0) configJson.mapping = mapping;
 
   const secretPlain = data.secret.trim();
-  const secretEnc = secretPlain ? encryptSsoSecret(secretPlain, env().BETTER_AUTH_SECRET) : null;
+  const secretEnc = secretPlain ? encryptIntegrationSecret(secretPlain, env().BETTER_AUTH_SECRET) : null;
 
   try {
     const id = await withTenant(appDb().db, auth.tenantId, async (tx) => {
@@ -208,7 +210,7 @@ export async function syncAssetSourceNowAction(
     let decryptedSecret: string | null = null;
     if (source.secretEnc) {
       try {
-        decryptedSecret = decryptSsoSecret(source.secretEnc, env().BETTER_AUTH_SECRET);
+        decryptedSecret = decryptIntegrationSecret(source.secretEnc, env().BETTER_AUTH_SECRET);
       } catch {
         return { ok: false, error: 'Impossible de déchiffrer le secret enregistré pour cette source.' };
       }
@@ -220,7 +222,7 @@ export async function syncAssetSourceNowAction(
         : {};
 
     // Execution reseau hors transaction SQL pour ne jamais bloquer Postgres.
-    const outcome = await runAssetDiscovery({
+    const outcome = await runAssetDiscovery(integrationRuntime(), {
       kind: source.kind as AssetSyncKind,
       target: source.target,
       secret: decryptedSecret,
@@ -435,7 +437,7 @@ export async function instantDomainDiscoveryAction(
   if (!norm.ok) return { ok: false, error: norm.reason };
 
   try {
-    const outcome = await runAssetDiscovery({
+    const outcome = await runAssetDiscovery(integrationRuntime(), {
       kind: 'ct_subdomains',
       target: norm.domain,
     });

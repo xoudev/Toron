@@ -1,7 +1,8 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { DEFAULT_DOCUMENT_STYLE } from '@toron/core';
+import { DEFAULT_DOCUMENT_STYLE, STRICT_OUTBOUND_POLICY, type OutboundPolicy } from '@toron/core';
+import { decryptIntegrationSecret, encryptIntegrationSecret } from '@toron/integrations';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it, vi } from 'vitest';
@@ -11,9 +12,7 @@ vi.mock('server-only', () => ({}));
 import { buildRealDocxBuffer, buildRealPdfBuffer, buildStandaloneHtml } from './document-server-export';
 import {
   createPkcePair,
-  decryptSsoSecret,
   discoverOidc,
-  encryptSsoSecret,
   testOidcConnection,
   validateOidcIssuerUrl,
   verifyOidcIdToken,
@@ -92,24 +91,26 @@ describe('Exports documentaires binaires réels (DOCX, PDF, HTML)', () => {
   });
 });
 
+const LOCAL: OutboundPolicy = { allowLocal: true, privateHosts: [] };
+
 describe('SSO OIDC entreprise (chiffrement AES-256-GCM, SSRF, JWKS RS256)', () => {
   it('chiffre et déchiffre un client_secret et détecte toute altération', () => {
     const secret = 'my-super-secret-oidc-key-2026';
     const appSecret = 'unit-test-app-secret-32-chars-minimum!!';
-    const enc = encryptSsoSecret(secret, appSecret);
+    const enc = encryptIntegrationSecret(secret, appSecret);
     expect(enc).toMatch(/^v1:/);
     expect(enc).not.toContain(secret);
-    expect(decryptSsoSecret(enc, appSecret)).toBe(secret);
+    expect(decryptIntegrationSecret(enc, appSecret)).toBe(secret);
 
     // Altération d'un octet -> rejetée par authTag GCM
     const tampered = `${enc.slice(0, -2)}AA`;
-    expect(() => decryptSsoSecret(tampered, appSecret)).toThrow();
+    expect(() => decryptIntegrationSecret(tampered, appSecret)).toThrow();
   });
 
   it('bloque les cibles SSRF (métadonnées cloud, HTTP non local)', () => {
-    expect(validateOidcIssuerUrl('http://169.254.169.254/latest', true).ok).toBe(false);
-    expect(validateOidcIssuerUrl('http://idp.example.com', false).ok).toBe(false);
-    expect(validateOidcIssuerUrl('https://login.microsoftonline.com/tenant/v2.0', false).ok).toBe(true);
+    expect(validateOidcIssuerUrl('http://169.254.169.254/latest', LOCAL).ok).toBe(false);
+    expect(validateOidcIssuerUrl('http://idp.example.com', STRICT_OUTBOUND_POLICY).ok).toBe(false);
+    expect(validateOidcIssuerUrl('https://login.microsoftonline.com/tenant/v2.0', STRICT_OUTBOUND_POLICY).ok).toBe(true);
   });
 
   it('exécute un flux OIDC réel (discovery + JWKS + vérification RS256 & nonce) contre un IdP local', async () => {
@@ -148,10 +149,10 @@ describe('SSO OIDC entreprise (chiffrement AES-256-GCM, SSRF, JWKS RS256)', () =
     issuer = `http://127.0.0.1:${port}`;
 
     try {
-      const conn = await testOidcConnection(issuer);
+      const conn = await testOidcConnection(issuer, LOCAL);
       expect(conn.ok).toBe(true);
 
-      const disc = await discoverOidc(issuer);
+      const disc = await discoverOidc(issuer, LOCAL);
       expect(disc.jwks_uri).toBe(`${issuer}/jwks`);
 
       const pkce = createPkcePair();
@@ -160,6 +161,7 @@ describe('SSO OIDC entreprise (chiffrement AES-256-GCM, SSRF, JWKS RS256)', () =
         email_verified: true,
         name: 'Alice Dupont',
         nonce: pkce.nonce,
+        policy: LOCAL,
       })
         .setProtectedHeader({ alg: 'RS256', kid: 'test-key-1' })
         .setIssuer(issuer)
@@ -174,6 +176,7 @@ describe('SSO OIDC entreprise (chiffrement AES-256-GCM, SSRF, JWKS RS256)', () =
         clientId: 'toron-client-123',
         jwksUri: disc.jwks_uri!,
         nonce: pkce.nonce,
+        policy: LOCAL,
       });
       expect(verified.email).toBe('alice.dupont@meridiane.fr');
       expect(verified.name).toBe('Alice Dupont');
@@ -185,6 +188,7 @@ describe('SSO OIDC entreprise (chiffrement AES-256-GCM, SSRF, JWKS RS256)', () =
           clientId: 'toron-client-123',
           jwksUri: disc.jwks_uri!,
           nonce: 'wrong-nonce',
+          policy: LOCAL,
         }),
       ).rejects.toThrow();
     } finally {

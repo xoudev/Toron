@@ -22,6 +22,8 @@ export type TestLogin = keyof typeof LOGIN_ROLES;
 export interface TestDatabase<L extends TestLogin> {
   /** Superutilisateur du conteneur : préparation et contrôles seulement. */
   adminUri: string;
+  /** Connexion superutilisateur déjà ouverte, fermée par `stop`. */
+  admin: postgres.Sql;
   /** Une URI par login demandé, chacun membre du seul rôle runtime correspondant. */
   uris: Record<L, string>;
   stop: () => Promise<void>;
@@ -34,8 +36,8 @@ export async function startTestDatabase<L extends TestLogin>(options: { logins: 
     const adminUri = container.getConnectionUri();
     await applyMigrations(adminUri);
 
-    const admin = postgres(adminUri, { max: 1, onnotice: () => {} });
     const uris = {} as Record<L, string>;
+    const admin = postgres(adminUri, { max: 1, onnotice: () => {} });
     try {
       for (const login of new Set(options.logins)) {
         if (!Object.hasOwn(LOGIN_ROLES, login)) {
@@ -48,11 +50,12 @@ export async function startTestDatabase<L extends TestLogin>(options: { logins: 
         await admin.unsafe(`GRANT ${LOGIN_ROLES[login]} TO ${name}`);
         uris[login] = `postgres://${name}:${password}@${container.getHost()}:${container.getMappedPort(5432)}/${container.getDatabase()}`;
       }
-    } finally {
+    } catch (e) {
       await admin.end();
+      throw e;
     }
 
-    return { adminUri, uris, stop: async () => { await container.stop(); } };
+    return { adminUri, admin, uris, stop: async () => { await admin.end(); await container.stop(); } };
   } catch (e) {
     await container.stop();
     throw e;

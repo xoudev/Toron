@@ -15,14 +15,14 @@ import {
   withTenant,
   writeAuditEntry,
 } from '@toron/db';
+import { createExternalTicket, fetchExternalTicketStatus } from '@toron/integrations';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 import { authorizeManager, isActionError } from '@/lib/action-guard';
 import { appDb } from '@/lib/db';
-import { env } from '@/lib/env';
 import { refCode } from '@/lib/format';
-import { createExternalTicket, fetchExternalTicketStatus } from '@/lib/ticketing';
+import { integrationRuntime } from '@/lib/integrations';
 
 export async function pushActionToTicketAction(
   slug: string,
@@ -67,12 +67,13 @@ export async function pushActionToTicketAction(
     };
   }
 
-  const baseUrl = env().BETTER_AUTH_URL.replace(/\/$/, '');
-  const toronUrl = `${baseUrl}/t/${slug}/plan-action?ouvrir=${loaded.action.id}`;
+  const rt = integrationRuntime();
+  const toronUrl = `${rt.publicBaseUrl}/t/${slug}/plan-action?ouvrir=${loaded.action.id}`;
   const code = refCode('ACT', loaded.action.id);
   const provider = loaded.integration.provider as TicketProvider;
 
   const res = await createExternalTicket(
+    rt,
     {
       provider,
       baseUrl: loaded.integration.baseUrl,
@@ -171,6 +172,7 @@ export async function syncActionTicketStatusAction(
 
   const provider = loaded.integration.provider as TicketProvider;
   const res = await fetchExternalTicketStatus(
+    integrationRuntime(),
     {
       provider,
       baseUrl: loaded.integration.baseUrl,

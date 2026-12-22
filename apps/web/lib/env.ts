@@ -34,6 +34,9 @@ const EnvSchema = z.object({
   TORON_ENV: z
     .enum(['local', 'staging', 'production'], 'TORON_ENV invalide — attendu local, staging ou production.')
     .default('local'),
+  // Services internes que les organisations peuvent joindre malgré le filtre
+  // des adresses privées, ex. « jira.interne.fr,*.entreprise.lan ».
+  OUTBOUND_PRIVATE_HOSTS: z.string().optional(),
   // Inscription libre (/inscription) : fermée par défaut en auto-hébergement
   // (staging/production) — seuls les comptes invités ou le compte bootstrap CLI peuvent entrer.
   ALLOW_PUBLIC_SIGNUP: z.preprocess(

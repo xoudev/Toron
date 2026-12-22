@@ -30,7 +30,7 @@ const nextConfig: NextConfig = {
     '/**': ['../../packages/frameworks/data/*.json', './assets/fonts/*.ttf'],
   },
   // Les paquets internes sont consommés en source TypeScript
-  transpilePackages: ['@toron/core', '@toron/db', '@toron/ui', '@toron/frameworks', '@toron/mail'],
+  transpilePackages: ['@toron/core', '@toron/db', '@toron/ui', '@toron/frameworks', '@toron/mail', '@toron/integrations'],
   poweredByHeader: false,
   // Les dépôts de fichiers (preuves, versions de documents) passent par des
   // actions serveur : sans ces deux réglages, Next coupe à 1 Mo (actions) et

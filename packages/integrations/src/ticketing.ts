@@ -1,22 +1,17 @@
-import 'server-only';
-
 import {
   mapExternalStatusToActionStatus,
-  validateWebhookUrl,
+  validateOutboundUrl,
   type ActionStatus,
+  type OutboundPolicy,
   type TicketProvider,
 } from '@toron/core';
 
-import { env } from '@/lib/env';
-import { decryptSsoSecret } from '@/lib/oidc';
+import type { IntegrationRuntime } from './runtime.ts';
+import { safeFetch, type SafeFetchInit } from './safe-fetch.ts';
+import { decryptIntegrationSecret } from './secrets.ts';
 
 const REQUEST_TIMEOUT_MS = 10_000;
 const USER_AGENT = 'Toron-GRC-Ticketing/1.0';
-
-const ALWAYS_BLOCKED_HOST_RE =
-  /^(0\.0\.0\.0|169\.254\.|100\.64\.|metadata\.google\.internal$|metadata\.goog$|\[?fd00:ec2::254\]?$|\[?::ffff:169\.254\.)/i;
-const PRIVATE_HOST_RE =
-  /^(localhost$|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|\[::1\]$|\[?f[cd][0-9a-f]{2}:|\[?fe80:|\[?::ffff:|.*\.local$|.*\.internal$)/i;
 
 export interface TicketIntegrationConfig {
   provider: TicketProvider;
@@ -62,10 +57,11 @@ export type ExternalTicketStatusResult =
     }
   | { ok: false; message: string };
 
-/** Validation anti-SSRF stricte pour les endpoints Jira, GitHub et Linear. */
+/** Adresse de l'instance Jira, GitHub ou Linear, contrôlée avant enregistrement et avant chaque appel. */
 export function validateTicketBaseUrl(
   raw: string,
   provider: TicketProvider,
+  policy: OutboundPolicy,
 ): { ok: true; url: string } | { ok: false; reason: string } {
   const defaultUrl =
     provider === 'github_issues'
@@ -77,38 +73,16 @@ export function validateTicketBaseUrl(
   if (!trimmed) {
     return { ok: false, reason: 'URL de l’instance requise (ex. https://votre-entreprise.atlassian.net).' };
   }
-
-  const allowLocal = env().TORON_ENV === 'local';
-  const baseCheck = validateWebhookUrl(trimmed, allowLocal);
-  if (!baseCheck.ok) return baseCheck;
-
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    return { ok: false, reason: 'URL invalide.' };
-  }
-  if (parsed.protocol !== 'https:' && !(allowLocal && parsed.protocol === 'http:')) {
-    return { ok: false, reason: 'Le connecteur ticketing exige HTTPS.' };
-  }
-  const host = parsed.hostname.toLowerCase();
-  if (ALWAYS_BLOCKED_HOST_RE.test(host)) {
-    return { ok: false, reason: 'Adresse de métadonnées cloud bloquée (protection anti-SSRF).' };
-  }
-  if (!allowLocal && PRIVATE_HOST_RE.test(host)) {
-    return { ok: false, reason: 'Adresse locale ou réseau privé bloquée en production (anti-SSRF).' };
-  }
-
-  return { ok: true, url: trimmed };
+  const check = validateOutboundUrl(trimmed, policy);
+  return check.ok ? { ok: true, url: trimmed } : check;
 }
 
-function resolveSecret(config: Pick<TicketIntegrationConfig, 'secret' | 'secretEnc'>): string {
+function resolveSecret(rt: IntegrationRuntime, config: Pick<TicketIntegrationConfig, 'secret' | 'secretEnc'>): string {
   const plain = config.secret?.trim();
   if (plain) return plain;
-  if (config.secretEnc) {
-    return decryptSsoSecret(config.secretEnc, env().BETTER_AUTH_SECRET);
-  }
-  return '';
+  if (!config.secretEnc) return '';
+  if (rt.appSecret === null) throw new Error('BETTER_AUTH_SECRET non fourni à ce processus.');
+  return decryptIntegrationSecret(config.secretEnc, rt.appSecret);
 }
 
 function buildJiraAuthHeader(accountEmail: string | null | undefined, token: string): string {
@@ -182,21 +156,13 @@ function linearAuthHeader(token: string): string {
   return token.startsWith('lin_api_') ? token : `Bearer ${token}`;
 }
 
-async function fetchJsonSafe(url: string, init: RequestInit): Promise<{ ok: boolean; status: number; data: unknown; text: string }> {
-  const res = await fetch(url, {
-    ...init,
-    redirect: 'error',
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    cache: 'no-store',
-  });
-  const text = await res.text();
-  let data: unknown;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    data = null;
-  }
-  return { ok: res.ok, status: res.status, data, text };
+async function fetchJsonSafe(
+  rt: IntegrationRuntime,
+  url: string,
+  init: SafeFetchInit,
+): Promise<{ ok: boolean; status: number; data: unknown; text: string }> {
+  const res = await safeFetch(url, { ...init, timeoutMs: REQUEST_TIMEOUT_MS }, rt.policy);
+  return { ok: res.ok, status: res.status, data: res.json, text: res.text };
 }
 
 function extractErrorDetail(data: unknown, fallback: string): string {
@@ -219,15 +185,15 @@ function extractErrorDetail(data: unknown, fallback: string): string {
 }
 
 /** Teste la connectivite, l'authentification et l'acces projet d'une integration ticketing. */
-export async function testTicketIntegration(config: TicketIntegrationConfig): Promise<TicketTestResult> {
-  const urlCheck = validateTicketBaseUrl(config.baseUrl, config.provider);
+export async function testTicketIntegration(rt: IntegrationRuntime, config: TicketIntegrationConfig): Promise<TicketTestResult> {
+  const urlCheck = validateTicketBaseUrl(config.baseUrl, config.provider, rt.policy);
   if (!urlCheck.ok) {
     return { ok: false, message: urlCheck.reason };
   }
 
   let token: string;
   try {
-    token = resolveSecret(config);
+    token = resolveSecret(rt, config);
   } catch {
     return { ok: false, message: 'Impossible de déchiffrer le jeton API enregistré.' };
   }
@@ -242,10 +208,10 @@ export async function testTicketIntegration(config: TicketIntegrationConfig): Pr
         Authorization: buildJiraAuthHeader(config.accountEmail, token),
         'User-Agent': USER_AGENT,
       };
-      let me = await fetchJsonSafe(`${urlCheck.url}/rest/api/3/myself`, { method: 'GET', headers });
+      let me = await fetchJsonSafe(rt, `${urlCheck.url}/rest/api/3/myself`, { method: 'GET', headers });
       let apiVer = '3';
       if (me.status === 404) {
-        me = await fetchJsonSafe(`${urlCheck.url}/rest/api/2/myself`, { method: 'GET', headers });
+        me = await fetchJsonSafe(rt, `${urlCheck.url}/rest/api/2/myself`, { method: 'GET', headers });
         apiVer = '2';
       }
       if (!me.ok) {
@@ -258,6 +224,7 @@ export async function testTicketIntegration(config: TicketIntegrationConfig): Pr
       const actor = meObj.displayName || meObj.emailAddress || meObj.name || 'Utilisateur Jira';
 
       const projRes = await fetchJsonSafe(
+        rt,
         apiVer === '3'
           ? `${urlCheck.url}/rest/api/3/project/search?maxResults=25`
           : `${urlCheck.url}/rest/api/2/project`,
@@ -301,7 +268,7 @@ export async function testTicketIntegration(config: TicketIntegrationConfig): Pr
         'X-GitHub-Api-Version': '2022-11-28',
         'User-Agent': USER_AGENT,
       };
-      const userRes = await fetchJsonSafe(`${urlCheck.url}/user`, { method: 'GET', headers });
+      const userRes = await fetchJsonSafe(rt, `${urlCheck.url}/user`, { method: 'GET', headers });
       if (!userRes.ok) {
         return {
           ok: false,
@@ -315,7 +282,7 @@ export async function testTicketIntegration(config: TicketIntegrationConfig): Pr
       if (!parsedRepo) {
         return { ok: false, message: 'Format de dépôt attendu : organisation/depot (ex. acme/security-ops).' };
       }
-      const repoRes = await fetchJsonSafe(`${urlCheck.url}/repos/${parsedRepo.owner}/${parsedRepo.repo}`, {
+      const repoRes = await fetchJsonSafe(rt, `${urlCheck.url}/repos/${parsedRepo.owner}/${parsedRepo.repo}`, {
         method: 'GET',
         headers,
       });
@@ -339,7 +306,7 @@ export async function testTicketIntegration(config: TicketIntegrationConfig): Pr
       Authorization: linearAuthHeader(token),
       'User-Agent': USER_AGENT,
     };
-    const res = await fetchJsonSafe(linearEndpoint(urlCheck.url), {
+    const res = await fetchJsonSafe(rt, linearEndpoint(urlCheck.url), {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -380,17 +347,18 @@ export async function testTicketIntegration(config: TicketIntegrationConfig): Pr
 
 /** Cree un ticket dans Jira, GitHub Issues ou Linear a partir d'une action Toron. */
 export async function createExternalTicket(
+  rt: IntegrationRuntime,
   config: TicketIntegrationConfig,
   input: CreateExternalTicketInput,
 ): Promise<ExternalTicketResult> {
-  const urlCheck = validateTicketBaseUrl(config.baseUrl, config.provider);
+  const urlCheck = validateTicketBaseUrl(config.baseUrl, config.provider, rt.policy);
   if (!urlCheck.ok) {
     return { ok: false, message: urlCheck.reason };
   }
 
   let token: string;
   try {
-    token = resolveSecret(config);
+    token = resolveSecret(rt, config);
   } catch {
     return { ok: false, message: 'Impossible de déchiffrer le jeton API ticketing.' };
   }
@@ -424,7 +392,7 @@ export async function createExternalTicket(
         fieldsV3.duedate = input.dueDate;
       }
 
-      let res = await fetchJsonSafe(`${urlCheck.url}/rest/api/3/issue`, {
+      let res = await fetchJsonSafe(rt, `${urlCheck.url}/rest/api/3/issue`, {
         method: 'POST',
         headers,
         body: JSON.stringify({ fields: fieldsV3 }),
@@ -433,7 +401,7 @@ export async function createExternalTicket(
       if (res.status === 404) {
         const plainDesc = input.toronUrl ? `${description}\n\nLien Toron : ${input.toronUrl}`.trim() : description;
         const fieldsV2 = { ...fieldsV3, description: plainDesc };
-        res = await fetchJsonSafe(`${urlCheck.url}/rest/api/2/issue`, {
+        res = await fetchJsonSafe(rt, `${urlCheck.url}/rest/api/2/issue`, {
           method: 'POST',
           headers,
           body: JSON.stringify({ fields: fieldsV2 }),
@@ -472,7 +440,7 @@ export async function createExternalTicket(
         .filter(Boolean)
         .join('\n');
 
-      const res = await fetchJsonSafe(`${urlCheck.url}/repos/${parsedRepo.owner}/${parsedRepo.repo}/issues`, {
+      const res = await fetchJsonSafe(rt, `${urlCheck.url}/repos/${parsedRepo.owner}/${parsedRepo.repo}/issues`, {
         method: 'POST',
         headers: {
           Accept: 'application/vnd.github+json',
@@ -517,7 +485,7 @@ export async function createExternalTicket(
     let teamId = projectKey;
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(teamId);
     if (!isUuid) {
-      const teamRes = await fetchJsonSafe(endpoint, {
+      const teamRes = await fetchJsonSafe(rt, endpoint, {
         method: 'POST',
         headers,
         body: JSON.stringify({ query: 'query { teams(first: 50) { nodes { id key name } } }' }),
@@ -538,7 +506,7 @@ export async function createExternalTicket(
     const linearPriority = input.priority === 'p1' ? 1 : input.priority === 'p2' ? 2 : 3;
     const linearDesc = [description, input.toronUrl ? `Lien Toron : ${input.toronUrl}` : ''].filter(Boolean).join('\n\n');
 
-    const createRes = await fetchJsonSafe(endpoint, {
+    const createRes = await fetchJsonSafe(rt, endpoint, {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -592,17 +560,18 @@ export async function createExternalTicket(
 
 /** Interroge le statut courant d'un ticket Jira, GitHub Issue ou Linear pour synchronisation bidirectionnelle. */
 export async function fetchExternalTicketStatus(
+  rt: IntegrationRuntime,
   config: TicketIntegrationConfig,
   ticketKey: string,
 ): Promise<ExternalTicketStatusResult> {
-  const urlCheck = validateTicketBaseUrl(config.baseUrl, config.provider);
+  const urlCheck = validateTicketBaseUrl(config.baseUrl, config.provider, rt.policy);
   if (!urlCheck.ok) {
     return { ok: false, message: urlCheck.reason };
   }
 
   let token: string;
   try {
-    token = resolveSecret(config);
+    token = resolveSecret(rt, config);
   } catch {
     return { ok: false, message: 'Impossible de déchiffrer le jeton API ticketing.' };
   }
@@ -621,11 +590,13 @@ export async function fetchExternalTicketStatus(
         'User-Agent': USER_AGENT,
       };
       let res = await fetchJsonSafe(
+        rt,
         `${urlCheck.url}/rest/api/3/issue/${encodeURIComponent(key)}?fields=status,updated`,
         { method: 'GET', headers },
       );
       if (res.status === 404) {
         res = await fetchJsonSafe(
+          rt,
           `${urlCheck.url}/rest/api/2/issue/${encodeURIComponent(key)}?fields=status,updated`,
           { method: 'GET', headers },
         );
@@ -657,6 +628,7 @@ export async function fetchExternalTicketStatus(
       const issueNum = key.replace(/^#/, '');
       if (!/^\d+$/.test(issueNum)) return { ok: false, message: `Numéro d’issue GitHub invalide : ${key}.` };
       const res = await fetchJsonSafe(
+        rt,
         `${urlCheck.url}/repos/${parsedRepo.owner}/${parsedRepo.repo}/issues/${issueNum}`,
         {
           method: 'GET',
@@ -687,7 +659,7 @@ export async function fetchExternalTicketStatus(
     }
 
     // Linear GraphQL
-    const res = await fetchJsonSafe(linearEndpoint(urlCheck.url), {
+    const res = await fetchJsonSafe(rt, linearEndpoint(urlCheck.url), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

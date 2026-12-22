@@ -8,30 +8,29 @@ import { processSoaExport } from './soa-export.ts';
 import { processPvExport } from './pv-export.ts';
 import { processEbiosExport } from './ebios-export.ts';
 import { processBoardExport } from './board-export.ts';
-import { runScheduledHousekeeping } from './scheduler.ts';
+import { parseWorkerEnv, type WorkerConfig } from './env.ts';
+import { errorCode } from './mail/log.ts';
+import { runSchedulerPass } from './scheduler.ts';
 
-const DATABASE_URL_APP = process.env['DATABASE_URL_APP'];
-const PUBLIC_BASE_URL = process.env['PUBLIC_BASE_URL'] ?? 'http://localhost:3000';
-const POLL_INTERVAL_MS = Number(process.env['WORKER_POLL_MS'] ?? 2000);
-const SCHEDULER_INTERVAL_MS = Number(process.env['SCHEDULER_INTERVAL_MS'] ?? 6 * 3600 * 1000);
-
-if (!DATABASE_URL_APP) {
-  console.error('DATABASE_URL_APP manquante — chaîne de connexion du rôle applicatif (toron_app).');
+let config: WorkerConfig;
+try {
+  config = parseWorkerEnv(process.env);
+} catch (err) {
+  console.error(err instanceof Error ? err.message : 'Configuration du worker invalide.');
   process.exit(1);
 }
+const PUBLIC_BASE_URL = config.runtime.publicBaseUrl;
+if (!config.runtime.appSecret) {
+  console.warn('[worker] BETTER_AUTH_SECRET absent : les connecteurs et tickets protégés par un jeton seront en erreur. Fournissez la même valeur que l’application.');
+}
 
-const { db, close } = createDb(DATABASE_URL_APP);
+const { db, close } = createDb(config.databaseUrl);
 let running = true;
 
-async function loop(): Promise<void> {
+async function exportLoop(): Promise<void> {
   console.warn(`[worker] démarré · base de vérification ${PUBLIC_BASE_URL}`);
-  let lastHousekeeping = 0;
   while (running) {
     let processedSomething = false;
-    if (Date.now() - lastHousekeeping >= SCHEDULER_INTERVAL_MS) {
-      lastHousekeeping = Date.now();
-      await runScheduledHousekeeping(db).catch(() => {});
-    }
     try {
       const job = await claimNextExport(db);
       if (job) {
@@ -55,7 +54,19 @@ async function loop(): Promise<void> {
       console.error('[worker] boucle', { cause: err instanceof Error ? err.message : String(err) });
     }
     // Enchaîne s'il y avait du travail, sinon attend avant de re-sonder.
-    if (!processedSomething) await sleep(POLL_INTERVAL_MS);
+    if (!processedSomething) await sleep(config.pollMs);
+  }
+}
+
+/** Boucle distincte : un connecteur lent ne retarde pas la génération des PDF. */
+async function schedulerLoop(): Promise<void> {
+  while (running) {
+    try {
+      await runSchedulerPass(db, config.runtime, () => running);
+    } catch (err) {
+      console.error('[planificateur] passage interrompu', { code: errorCode(err) });
+    }
+    await sleep(config.schedulerMs);
   }
 }
 
@@ -73,4 +84,4 @@ async function shutdown(signal: string): Promise<void> {
 process.on('SIGTERM', () => void shutdown('SIGTERM'));
 process.on('SIGINT', () => void shutdown('SIGINT'));
 
-await loop();
+await Promise.all([exportLoop(), schedulerLoop()]);

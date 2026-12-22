@@ -5,6 +5,7 @@ import {
   jsonb,
   numeric,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -139,6 +140,15 @@ export const automationRuns = pgTable('automation_runs', {
   summary: text('summary').notNull().default(''),
   executedAt: timestamp('executed_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const automationDeliveries = pgTable('automation_deliveries', {
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  ruleId: uuid('rule_id').notNull().references(() => automationRules.id, { onDelete: 'cascade' }),
+  stepKey: text('step_key').notNull(),
+  itemId: uuid('item_id').notNull(),
+  actionId: uuid('action_id').references(() => actions.id, { onDelete: 'set null' }),
+  deliveredAt: timestamp('delivered_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.ruleId, t.stepKey, t.itemId] })]);
 
 export const assetSyncSources = pgTable('asset_sync_sources', {
   id: uuid('id').primaryKey().defaultRandom(),

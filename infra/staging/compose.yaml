@@ -6,9 +6,9 @@
 #
 # Réseau : seul Caddy publie des ports (80/443). L'application n'est jamais
 # joignable directement, ce qui garantit que X-Forwarded-For est posé par
-# Caddy et non par le client (rate limiting, journal d'audit). La base et le
-# worker sont sur un réseau interne sans accès Internet ; le service mail
-# n'en sort que par le réseau courriel.
+# Caddy et non par le client (rate limiting, journal d'audit). La base est sur
+# un réseau interne sans accès Internet ; le service mail n'en sort que par le
+# réseau courriel, le worker que par le réseau connecteurs.
 
 name: toron
 
@@ -79,7 +79,10 @@ services:
     environment:
       DATABASE_URL_APP: postgres://toron_app_login:${TORON_APP_DB_PASSWORD:?}@db:5432/toron
       PUBLIC_BASE_URL: https://${STAGING_DOMAIN:?}
-    networks: [backend]
+      TORON_ENV: staging
+      # Même valeur que le web : déchiffre les jetons des connecteurs et du ticketing.
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+    networks: [backend, connecteurs]
     depends_on:
       db:
         condition: service_healthy
@@ -198,6 +201,9 @@ networks:
   antivirus: {}
   # Sortie du service mail vers l'API Scaleway TEM, et rien d'autre ne s'y attache.
   courriel: {}
+  # Sortie du worker : connecteurs, tickets et webhooks planifiés. L'application
+  # refuse les adresses internes (packages/integrations/src/safe-fetch.ts).
+  connecteurs: {}
 
 volumes:
   pgdata: {}

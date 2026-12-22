@@ -88,29 +88,6 @@ export function verifyWebhookSignature(secret: string, headerValue: string, rawB
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-// Bloque les cibles SSRF évidentes (loopback, métadonnées cloud, lien-local).
-const BLOCKED_HOST_RE = /^(localhost|127\.|0\.0\.0\.0|169\.254\.|100\.64\.|::1$|\[::1\]|metadata\.google\.internal)/i;
-
-export function validateWebhookUrl(raw: string, allowHttpLocal = false): { ok: true; url: string } | { ok: false; reason: string } {
-  const trimmed = raw.trim();
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    return { ok: false, reason: 'URL de webhook invalide.' };
-  }
-  if (parsed.protocol !== 'https:' && !(allowHttpLocal && parsed.protocol === 'http:')) {
-    return { ok: false, reason: 'Le webhook doit utiliser HTTPS (https://...).' };
-  }
-  if (parsed.username || parsed.password) {
-    return { ok: false, reason: 'L’URL ne doit pas contenir d’identifiants intégrés.' };
-  }
-  if (!allowHttpLocal && BLOCKED_HOST_RE.test(parsed.hostname)) {
-    return { ok: false, reason: 'Adresse locale ou métadonnées cloud refusée par sécurité (anti-SSRF).' };
-  }
-  return { ok: true, url: parsed.toString() };
-}
-
 export const SSO_PROVIDER_PRESETS = ['entra', 'google', 'okta', 'keycloak', 'authentik', 'oidc'] as const;
 export type SsoProviderPreset = (typeof SSO_PROVIDER_PRESETS)[number];
 

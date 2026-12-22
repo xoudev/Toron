@@ -144,6 +144,7 @@ Commandes d'exploitation intégrées :
 ```bash
 ./install.sh --manual            # Génère les fichiers et DEPLOY_MANUAL.md sans rien lancer
 ./upgrade.sh                     # Mise à jour sans perte (backup DB + git pull + build + migrations)
+./install.sh --init              # Crée ou met à jour le schéma de la base et les référentiels
 ./install.sh --backup            # Sauvegarde PostgreSQL compressée (chmod 600 dans backups/)
 ./install.sh --create-bootstrap  # Crée un compte admin temporaire (mot de passe unique)
 ./install.sh --revoke-bootstrap  # Supprime l'admin temporaire après création d'un Propriétaire
@@ -174,16 +175,10 @@ docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost \
   --profile caddy --profile clamav --profile smtp --profile ai up -d --build
 
 # 1. Initialiser le schéma PostgreSQL et les référentiels intégrés
-set -a; . infra/.env.selfhost; set +a
-docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost run --rm \
-  -e DATABASE_URL_ADMIN="$DATABASE_URL_ADMIN" \
-  worker node packages/db/src/admin-cli.ts init
+./install.sh --init --target docker
 
 # 2. Créer le compte administrateur temporaire (à révoquer après amorce)
-docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost run --rm \
-  -e DATABASE_URL_AUTH="$DATABASE_URL_AUTH" \
-  -e PUBLIC_BASE_URL="$PUBLIC_BASE_URL" \
-  worker node packages/db/src/admin-cli.ts create-bootstrap
+./install.sh --create-bootstrap --target docker
 
 # 3. Télécharger le modèle local pour Tori (si --profile ai est activé)
 docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost \

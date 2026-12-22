@@ -30,6 +30,11 @@ L'assistant vous laisse choisir :
    - **Reverse proxy existant** (Toron écoute sur `127.0.0.1:3000` ; modèles prêts à l'emploi générés pour Nginx et Traefik)
    - **HTTP interne / intranet** (`TORON_ENV=local`) : réservé aux essais, les mots de passe y circulent en clair
 4. **Relais SMTP d'entreprise** (`STARTTLS` / `SMTPS` / relais interne) et **politique d'inscription** (fermée par défaut sur `/inscription`, invitations uniquement).
+5. **Services facultatifs** :
+   - **Antivirus ClamAV** (environ 1,5 Go de RAM). Sans lui, Toron refuse tout dépôt de fichier.
+   - **Assistant IA local Tori** (environ 4 Go de RAM et 2 Go à télécharger), avec Docker ou Podman Compose. Vos données restent sur le serveur.
+
+Si une base Toron existe déjà sur le serveur, l'assistant conserve `infra/.env.selfhost` : ses mots de passe sont les seuls que la base accepte. Pour installer une seconde instance avec Docker ou Podman Compose, travaillez dans un autre dossier, choisissez un autre port et lancez `COMPOSE_PROJECT_NAME=autre-nom ./install.sh`.
 
 ---
 
@@ -73,7 +78,7 @@ Ce raccourci exécute `./install.sh --upgrade` qui détecte automatiquement votr
 1. **Sauvegarde préventive** : dump compressé (`pg_dump | gzip`) dans `backups/toron-<moteur>-YYYYMMDD-HHMMSS.sql.gz` (`chmod 600`), vérifié avec `gzip -t`.
 2. **Mise à jour du code** : `git pull --ff-only` (ignoré proprement si vous passez `--no-pull` ou avez des modifications locales).
 3. **Reconstruction et migrations idempotentes** : reconstruit `web` et `worker`, exécute uniquement les nouvelles migrations SQL (`admin-cli.ts init`) et redémarre les conteneurs applicatifs. Avec Docker ou Podman Compose, le conteneur PostgreSQL n'est recréé que si sa configuration a changé (quelques secondes d'interruption, volume conservé). Avec Kubernetes, les manifestes de `infra/k8s/.local/` sont régénérés ; les précédents restent dans `infra/k8s/.local.precedent/`.
-4. **Contrôle final** : affiche l'état des comptes et organisations (`./install.sh --status`).
+4. **Contrôle final** : avec Docker ou Podman Compose, attend que chaque service activé réponde ; sinon, affiche ses derniers messages et s'arrête en erreur. Affiche ensuite l'état des comptes et organisations (`./install.sh --status`).
 
 Pour déclencher une sauvegarde manuelle à tout moment (ou l'automatiser dans un cron) :
 
@@ -81,7 +86,9 @@ Pour déclencher une sauvegarde manuelle à tout moment (ou l'automatiser dans u
 ./install.sh --backup
 ```
 
-Options utiles : `--target <docker|podman|podman-pod|k8s>`, `--no-pull`, `--no-backup`.
+Conservez aussi une copie de `infra/.env.selfhost` en lieu sûr, hors du serveur : sans ce fichier, une sauvegarde restaurée ne permet plus de lire les secrets chiffrés (connecteurs, courriels en attente).
+
+Pour appliquer un réglage modifié dans `infra/.env.selfhost`, lancez `./upgrade.sh --no-pull`. Options utiles : `--target <docker|podman|podman-pod|k8s>`, `--no-pull`, `--no-backup`.
 
 ---
 
@@ -95,9 +102,10 @@ chmod 600 infra/.env.selfhost
 # Éditez infra/.env.selfhost avec vos mots de passe, secrets (openssl rand -hex 32) et SMTP
 
 # Sans Caddy (reverse proxy Nginx/Traefik existant) :
-docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost up -d --build
+docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost --profile clamav up -d --build
 # Avec Caddy HTTPS automatique :
-docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost --profile caddy up -d --build
+docker compose -f infra/compose.selfhost.yaml --env-file infra/.env.selfhost --profile clamav --profile caddy up -d --build
+# Ajoutez --profile smtp pour l'envoi des courriels, --profile ai pour l'assistant IA local.
 
 # Initialiser la base (migrations + référentiels intégrés, zéro compte par défaut) :
 # « -e NOM » sans valeur : le mot de passe reste hors de la liste des processus.
@@ -151,6 +159,8 @@ Toron écoute par défaut uniquement sur `127.0.0.1:3000`. Des modèles prêts �
 
 ## 5. Options entreprise : SSO OIDC & stockage objet S3 / MinIO
 
+Ces options se règlent dans `infra/.env.selfhost`, quel que soit le moteur installé par `./install.sh`. Mettez entre apostrophes toute valeur qui contient un espace ou un caractère spécial (`$`, `#`, `;`…).
+
 ### SSO d'entreprise (Microsoft Entra ID, Keycloak, Okta, Authentik)
 
 Ajoutez ces variables dans `infra/.env.selfhost` puis relancez `./upgrade.sh --no-pull` :
@@ -198,7 +208,7 @@ authorization:
 
 ### Assistant IA local
 
-L'adresse du serveur Ollama est fixée par l'administrateur du serveur, pas par les organisations. Le profil `ai` du compose la règle seul. Pour un serveur Ollama existant, donnez son adresse exacte :
+L'adresse du serveur Ollama est fixée par l'administrateur du serveur, pas par les organisations. Avec Docker ou Podman Compose, `./install.sh` propose de l'installer ; sur une instance existante, passez `TORON_AI_ENABLED=true` puis relancez `./upgrade.sh --no-pull`. Pour un serveur Ollama existant, donnez son adresse exacte :
 
 ```bash
 TORON_OLLAMA_URL="http://ollama.interne.fr:11434"

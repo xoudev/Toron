@@ -20,7 +20,7 @@ export async function GET(
   }
 
   const today = todayParis();
-  const events = await withTenant(appDb().db, ctx.tenantId, (tx) => listCalendarEvents(tx, slug, today));
+  const events = await withTenant(appDb().db, ctx.tenantId, (tx) => listCalendarEvents(tx, { slug, today, reader: { access: ctx.access, userId: ctx.userId } }));
   const ics = buildIcsCalendar({
     calendarName: `Toron SMSI · ${ctx.tenantName}`,
     events,

@@ -37,6 +37,17 @@ const EnvSchema = z.object({
   // Services internes que les organisations peuvent joindre malgré le filtre
   // des adresses privées, ex. « jira.interne.fr,*.entreprise.lan ».
   OUTBOUND_PRIVATE_HOSTS: z.string().optional(),
+  // Serveur d'IA fourni avec l'installation : seule adresse interne que les
+  // organisations peuvent appeler sans OUTBOUND_PRIVATE_HOSTS, HTTP compris.
+  TORON_OLLAMA_URL: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.url({ protocol: /^https?$/, error: 'TORON_OLLAMA_URL invalide — attendu http://hôte:port (serveur Ollama).' }).optional(),
+  ),
+  // Lecture de /api/metrics. Sans jeton, la page est fermée (sauf sous « next dev »).
+  METRICS_TOKEN: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.string().trim().min(16, 'METRICS_TOKEN trop court — 16 caractères minimum (openssl rand -hex 32).').optional(),
+  ),
   // Inscription libre (/inscription) : fermée par défaut en auto-hébergement
   // (staging/production) — seuls les comptes invités ou le compte bootstrap CLI peuvent entrer.
   ALLOW_PUBLIC_SIGNUP: z.preprocess(

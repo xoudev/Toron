@@ -1,4 +1,4 @@
-import { buildSealedAuditPack, canReadDocument, toCsv, type ZipEntryInput } from '@toron/core';
+import { buildSealedAuditPack, canReadDocument, clientIpFrom, hardenDocumentHtml, toCsv, trimChars, type ZipEntryInput } from '@toron/core';
 import {
   getAuditChainHead,
   getVersionBody,
@@ -27,12 +27,13 @@ export const dynamic = 'force-dynamic';
 const MAX_EVIDENCE_PACK_BYTES = 40 * 1024 * 1024; // 40 Mo max pour les pièces jointes dans le ZIP
 
 function safeName(raw: string): string {
-  return raw
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-zA-Z0-9._-]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .slice(0, 80) || 'fichier';
+  const name = raw.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9._-]+/g, '_');
+  // Ni « _ » en bordure, ni « . » en tête : un nom ne peut pas remonter l'arborescence de l'archive.
+  return trimChars(trimChars(name, '_.').slice(0, 80), '_.') || 'fichier';
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 /**
@@ -41,7 +42,7 @@ function safeName(raw: string): string {
  * un manifeste SHA-256 (00_MANIFESTE_INTEGRITE.json).
  */
 export async function GET(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ slug: string }> },
 ) {
   const { slug } = await context.params;
@@ -161,7 +162,7 @@ export async function GET(
       if (body) {
         files.push({
           path: `06_politiques_publiees/${safeName(doc.type)}_${safeName(doc.title)}_v${safeName(doc.publishedSemver ?? '1.0')}.html`,
-          content: `<!doctype html><html lang="fr"><meta charset="utf-8"><title>${doc.title}</title><body>${body}</body></html>`,
+          content: `<!doctype html><html lang="fr"><meta charset="utf-8"><title>${escapeHtml(doc.title)}</title><body>${hardenDocumentHtml(body)}</body></html>`,
         });
       }
     }
@@ -221,6 +222,8 @@ export async function GET(
       objectType: 'audit_pack',
       objectId: ctx.tenantId,
       after: { fileCount: files.length },
+      ip: clientIpFrom(req.headers),
+      userAgent: req.headers.get('user-agent') || undefined,
     });
   });
 
@@ -237,7 +240,8 @@ export async function GET(
       'Content-Type': 'application/zip',
       'Content-Disposition': `attachment; filename="toron-pack-audit-${slug}-${dateStamp}.zip"`,
       'X-Toron-Manifest-Sha256': manifestSha256,
-      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, no-store',
     },
   });
 }

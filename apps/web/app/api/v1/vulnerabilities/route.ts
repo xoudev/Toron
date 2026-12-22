@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { authenticateApiRequest } from '@/lib/api-v1-auth';
 import { appDb } from '@/lib/db';
 import { todayParis } from '@/lib/format';
+import { readJsonBody } from '@/lib/json-body';
 import { dispatchTenantWebhooks } from '@/lib/webhooks';
 
 export const dynamic = 'force-dynamic';
@@ -40,13 +41,14 @@ export async function POST(req: Request) {
   const auth = await authenticateApiRequest(req, 'write:vulnerabilities');
   if (!auth.ok) return auth.response;
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: 'Corps JSON invalide.' }, { status: 400 });
+  const body = await readJsonBody(req, 256 * 1024);
+  if (!body.ok) {
+    return NextResponse.json(
+      { error: body.reason === 'trop_volumineux' ? 'Corps de requête trop volumineux.' : 'Corps JSON invalide.' },
+      { status: body.reason === 'trop_volumineux' ? 413 : 400, headers: auth.headers },
+    );
   }
-  const parsed = CreateVulnSchema.safeParse(body);
+  const parsed = CreateVulnSchema.safeParse(body.value);
   if (!parsed.success) {
     return NextResponse.json({ error: 'Données invalides.', issues: parsed.error.issues }, { status: 400 });
   }

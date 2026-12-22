@@ -1,20 +1,9 @@
 // Utilitaires legers cote client : impression A4 navigateur et telechargement Markdown (.md).
 // Les exports PDF vectoriels (.pdf) et Word natifs (.docx) sont generes cote serveur.
 
-import { htmlToMarkdown } from '@toron/core';
+import { asciiSlug, htmlToMarkdown } from '@toron/core';
 
 import { sanitizeDocumentHtml } from './sanitize-html';
-
-function slugify(s: string): string {
-  return (
-    s
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-zA-Z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .toLowerCase() || 'document'
-  );
-}
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -107,7 +96,7 @@ export function exportMarkdown(title: string, meta: string, bodyHtml: string): v
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${slugify(title)}.md`;
+  a.download = `${asciiSlug(title) || 'document'}.md`;
   a.click();
   URL.revokeObjectURL(url);
 }

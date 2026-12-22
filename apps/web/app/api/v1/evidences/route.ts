@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
 
 import {
+  EVIDENCE_MAX_BYTES,
   EVIDENCE_RECURRENCES,
   EVIDENCE_TYPES,
+  clientIpFrom,
   evidenceFileError,
   type EvidenceRecurrence,
   type EvidenceType,
@@ -15,10 +17,13 @@ import { scanContent } from '@/lib/antivirus';
 import { authenticateApiRequest } from '@/lib/api-v1-auth';
 import { appDb } from '@/lib/db';
 import { todayParis } from '@/lib/format';
-import { extractClientIp } from '@/lib/rate-limit';
+import { readJsonBody } from '@/lib/json-body';
 import { dispatchTenantWebhooks } from '@/lib/webhooks';
 
 export const dynamic = 'force-dynamic';
+
+// Fichier encodé en base64 (un tiers plus long), plus les autres champs.
+const MAX_BODY_BYTES = Math.ceil(EVIDENCE_MAX_BYTES / 3) * 4 + 64 * 1024;
 
 const CreateEvidenceSchema = z.object({
   title: z.string().trim().min(2).max(200),
@@ -40,13 +45,14 @@ export async function POST(req: Request) {
   const auth = await authenticateApiRequest(req, 'write:evidences');
   if (!auth.ok) return auth.response;
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: 'Corps JSON invalide.' }, { status: 400, headers: auth.headers });
+  const body = await readJsonBody(req, MAX_BODY_BYTES);
+  if (!body.ok) {
+    return NextResponse.json(
+      { error: body.reason === 'trop_volumineux' ? 'Corps de requête trop volumineux.' : 'Corps JSON invalide.' },
+      { status: body.reason === 'trop_volumineux' ? 413 : 400, headers: auth.headers },
+    );
   }
-  const parsed = CreateEvidenceSchema.safeParse(body);
+  const parsed = CreateEvidenceSchema.safeParse(body.value);
   if (!parsed.success) {
     return NextResponse.json(
       { error: 'Données invalides.', issues: parsed.error.issues },
@@ -64,7 +70,7 @@ export async function POST(req: Request) {
   }
 
   const sha256 = createHash('sha256').update(buffer).digest('hex');
-  const ip = extractClientIp(req);
+  const ip = clientIpFrom(req.headers);
   const userAgent = req.headers.get('user-agent')?.slice(0, 200) ?? undefined;
 
   const scan = await scanContent(buffer);

@@ -1,9 +1,8 @@
-import { csvFileName, toCsv } from '@toron/core';
+import { clientIpFrom, csvFileName, toCsv } from '@toron/core';
 import { withTenant, writeAuditEntry } from '@toron/db';
 import { headers } from 'next/headers';
 import { z } from 'zod';
 
-import { normalizeIp } from '@/lib/action-guard';
 import { appDb } from '@/lib/db';
 import { todayParis } from '@/lib/format';
 import { REGISTER_EXPORTS, REGISTER_KEYS } from '@/lib/register-exports';
@@ -24,11 +23,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const def = REGISTER_EXPORTS[parsed.data];
   const h = await headers();
   const rows = await withTenant(appDb().db, ctx.tenantId, async (tx) => {
-    const data = await def.load(tx);
+    const data = await def.load(tx, { access: ctx.access, userId: ctx.userId });
     await writeAuditEntry(tx, {
       tenantId: ctx.tenantId, actorUserId: ctx.userId, action: 'register.export', objectType: 'registre',
       after: { registre: parsed.data, lignes: data.length },
-      ip: normalizeIp(h.get('x-forwarded-for')), userAgent: h.get('user-agent') || undefined,
+      ip: clientIpFrom(h), userAgent: h.get('user-agent') || undefined,
     });
     return data;
   });

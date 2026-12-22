@@ -3,7 +3,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 
 import {
-  normalizeEmail, normalizeIp, PASSWORD_CHANGED_NOTICE_TTL_SECONDS, PASSWORD_RESET_TTL_SECONDS,
+  clientIpFrom, normalizeEmail, PASSWORD_CHANGED_NOTICE_TTL_SECONDS, PASSWORD_RESET_TTL_SECONDS,
   RESET_TOKEN_PATTERN, resetIdentifierStorage,
 } from '@toron/core';
 import {
@@ -98,7 +98,7 @@ export function createPasswordResetHooks(deps: PasswordResetDeps): PasswordReset
     try {
       const organisations = await recordPasswordReset(deps.db, {
         userId: user.id,
-        ip: normalizeIp(request?.headers.get('x-forwarded-for') ?? null),
+        ip: request ? clientIpFrom(request.headers) : undefined,
         userAgent: request?.headers.get('user-agent') || undefined,
       });
       logAccountEmail('modifie_audit_ecrit', { correlationId, organisations });

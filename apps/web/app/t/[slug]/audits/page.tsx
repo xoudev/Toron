@@ -30,7 +30,7 @@ export default async function AuditsPage({ params }: { params: Promise<{ slug: s
     frameworks: await listFrameworks(tx),
     scopes: await listScopes(tx),
     members: await listTenantMembers(tx),
-    pbcRequests: await listPbcRequests(tx),
+    pbcRequests: await listPbcRequests(tx, { access: ctx.access, userId: ctx.userId }),
     evidences: await listEvidences(tx),
     documents: (await listDocuments(tx)).filter((d) => canReadDocument(ctx.access, ctx.userId, d)),
   }));

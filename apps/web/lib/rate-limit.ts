@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { clientIpFrom } from '@toron/core';
+
 /**
  * Lightweight in-memory sliding-window rate limiter & runtime metrics store
  * for Toron REST API v1 and SCIM 2.0 endpoints.
@@ -90,13 +92,9 @@ export function rateLimitHeaders(res: RateLimitResult): Record<string, string> {
   return h;
 }
 
+/** Clé de limitation de débit ; pour le journal d'audit, utiliser clientIpFrom (colonne inet). */
 export function extractClientIp(req: Request): string {
-  const fwd = req.headers.get('x-forwarded-for');
-  if (fwd) {
-    const first = fwd.split(',')[0]?.trim();
-    if (first) return first;
-  }
-  return req.headers.get('x-real-ip')?.trim() || 'unknown';
+  return clientIpFrom(req.headers) ?? 'unknown';
 }
 
 export function resetRateLimiterForTests(): void {

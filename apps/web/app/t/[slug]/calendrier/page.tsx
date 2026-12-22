@@ -19,7 +19,7 @@ export default async function CalendrierPage({ params }: { params: Promise<{ slu
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
 
   const today = todayParis();
-  const events = await withTenant(appDb().db, ctx.tenantId, (tx) => listCalendarEvents(tx, slug, today));
+  const events = await withTenant(appDb().db, ctx.tenantId, (tx) => listCalendarEvents(tx, { slug, today, reader: { access: ctx.access, userId: ctx.userId } }));
   const overdue = events.filter((e) => e.date < today).length;
   const next30 = events.filter((e) => e.date >= today && e.date <= addDaysIso(today, 30)).length;
 

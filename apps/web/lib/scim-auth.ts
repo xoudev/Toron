@@ -4,8 +4,10 @@ import { hashScimToken } from '@toron/core';
 import { resolveScimTokenByHash } from '@toron/db';
 import { NextResponse } from 'next/server';
 
-import { appDb } from './db';
+import { appDb, authDb } from './db';
+import { readJsonBody } from './json-body';
 import { checkRateLimit, extractClientIp, incrementMetric, rateLimitHeaders } from './rate-limit';
+import type { ScimContext } from './scim-users';
 
 export const SCIM_CONTENT_TYPE = 'application/scim+json; charset=utf-8';
 
@@ -25,7 +27,7 @@ export function scimError(status: number, detail: string, scimType?: string, ext
 }
 
 export type ScimAuthResult =
-  | { ok: true; tokenId: string; tenantId: string; tokenName: string; headers: Record<string, string> }
+  | { ok: true; scim: ScimContext; headers: Record<string, string> }
   | { ok: false; response: NextResponse };
 
 export async function authenticateScimRequest(req: Request): Promise<ScimAuthResult> {
@@ -54,5 +56,22 @@ export async function authenticateScimRequest(req: Request): Promise<ScimAuthRes
     return { ok: false, response: scimError(401, 'Invalid or revoked SCIM token.', undefined, rateLimitHeaders(rl)) };
   }
 
-  return { ok: true, ...resolved, headers: rateLimitHeaders(rl) };
+  const { tenantId, tokenName } = resolved;
+  return { ok: true, scim: { app: appDb().db, auth: authDb().db, tenantId, tokenName }, headers: rateLimitHeaders(rl) };
+}
+
+const MAX_SCIM_BODY_BYTES = 256 * 1024;
+
+export async function readScimBody(
+  req: Request,
+  headers: Record<string, string>,
+): Promise<{ ok: true; value: unknown } | { ok: false; response: NextResponse }> {
+  const body = await readJsonBody(req, MAX_SCIM_BODY_BYTES);
+  if (body.ok) return body;
+  return {
+    ok: false,
+    response: body.reason === 'trop_volumineux'
+      ? scimError(413, 'Request body too large (256 KB maximum).', undefined, headers)
+      : scimError(400, 'Invalid JSON body.', 'invalidSyntax', headers),
+  };
 }

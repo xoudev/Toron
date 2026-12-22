@@ -4,6 +4,7 @@ import {
   UAR_DECISIONS,
   UAR_DECISION_LABEL,
   accessLabel,
+  asciiSlug,
   canEditModule,
   computeUarProgress,
   parseAccessReviewCsv,
@@ -44,17 +45,6 @@ function addDaysYmd(ymd: string, days: number): string {
   const [y, m, d] = ymd.split('-').map(Number);
   const dt = new Date(Date.UTC(y!, m! - 1, d! + days));
   return dt.toISOString().slice(0, 10);
-}
-
-function slugifyFilenamePart(raw: string): string {
-  const clean = raw
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 48);
-  return clean || 'systeme';
 }
 
 function memberToUarItem(m: TenantMemberDetail, customRoles: readonly CustomRoleRow[]) {
@@ -573,7 +563,7 @@ export async function sealUarCampaignAction(
     const buf = Buffer.from(reportJson, 'utf8');
     const digest = sha256Hex(buf);
     const validUntil = suggestedValidUntil(today, 'trimestrielle');
-    const fileName = `revue-acces-${slugifyFilenamePart(campaign.targetSystem)}-${today}.json`;
+    const fileName = `revue-acces-${asciiSlug(campaign.targetSystem).slice(0, 48) || 'systeme'}-${today}.json`;
 
     const evidenceId = await createEvidence(tx, {
       tenantId: ctx.tenantId,

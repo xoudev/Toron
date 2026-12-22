@@ -1,6 +1,6 @@
 'use server';
 
-import { canConfigureOrganisation, validateLocalAiEndpoint } from '@toron/core';
+import { appError, canConfigureOrganisation } from '@toron/core';
 import {
   getAiConfig,
   recordAiConfigTest,
@@ -11,9 +11,11 @@ import {
 } from '@toron/db';
 import { revalidatePath } from 'next/cache';
 
+import { logFailure } from '@/lib/action-guard';
 import { appDb } from '@/lib/db';
+import { probeLocalAiServer, validateLocalAiEndpoint } from '@/lib/local-ai';
 import { getTenantContext } from '@/lib/tenant-context-cache';
-import { probeLocalAiServer } from '@/lib/toron-rag';
+
 
 const VALID_PROVIDERS: readonly AiProviderKind[] = ['ollama', 'openai_compat', 'extractive'];
 
@@ -41,14 +43,11 @@ export async function saveAiConfigAction(
   const maxContextChunks = Number.isFinite(rawChunks) ? Math.min(12, Math.max(2, Math.round(rawChunks))) : 6;
   const systemInstructions = String(formData.get('systemInstructions') ?? '').trim().slice(0, 2000);
 
-  let endpointUrl = rawEndpoint || 'http://127.0.0.1:11434';
-  if (provider !== 'extractive' || rawEndpoint.length > 0) {
-    const check = validateLocalAiEndpoint(endpointUrl);
-    if (!check.ok) {
-      return { ok: false, message: check.reason };
-    }
-    endpointUrl = check.url;
-  }
+  let endpointUrl = 'http://127.0.0.1:11434';
+  const check = validateLocalAiEndpoint(rawEndpoint || endpointUrl);
+  if (check.ok) endpointUrl = check.url;
+  // Le mode extractif n'appelle aucun serveur : son adresse ne bloque pas l'enregistrement.
+  else if (provider !== 'extractive') return { ok: false, message: check.reason };
 
   if (provider !== 'extractive' && (model.length < 1 || model.length > 120)) {
     return { ok: false, message: 'Nom du modèle local requis (1 à 120 caractères, ex. qwen2.5:3b).' };
@@ -93,10 +92,8 @@ export async function saveAiConfigAction(
         : 'Configuration enregistrée (assistant Tori désactivé).',
     };
   } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : 'Erreur lors de l’enregistrement de la configuration IA.',
-    };
+    const error = logFailure(err, appError('ERREUR_INTERNE', 'La configuration IA n’a pas été enregistrée. Réessayez ; si l’erreur persiste, transmettez la référence à votre administrateur.'));
+    return { ok: false, message: `${error.message} (réf. ${error.correlationId})` };
   }
 }
 

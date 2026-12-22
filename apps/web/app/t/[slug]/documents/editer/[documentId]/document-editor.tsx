@@ -5,6 +5,7 @@ import {
   TEMPLATE_CATEGORY_LABEL,
   buildDocumentExportFilename,
   htmlToMarkdown,
+  htmlToPlainText,
   type DocCalloutTone,
   type DocumentClassification,
   type DocumentStyleConfig,
@@ -88,20 +89,6 @@ const CELL_BG_COLORS = [
   { label: 'Ambre doux', value: '#FFFBEB' },
   { label: 'Rouge doux', value: '#FEF2F2' },
 ];
-
-function stripHtmlForDiff(html: string): string {
-  return html
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|h1|h2|h3|h4|li|tr|blockquote|div)>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/[ \t]+/g, ' ')
-    .replace(/\n{2,}/g, '\n')
-    .trim();
-}
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -626,8 +613,8 @@ export function DocumentEditor({
       setDiffModal({
         fromSemver: `v${res.data.snapshot.semver}`,
         toLabel: `Éditeur actuel (v${displayedSemver})`,
-        fromText: stripHtmlForDiff(res.data.snapshot.body),
-        toText: stripHtmlForDiff(editor.getHTML()),
+        fromText: htmlToPlainText(res.data.snapshot.body),
+        toText: htmlToPlainText(editor.getHTML()),
       });
     });
   }

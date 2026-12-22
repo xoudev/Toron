@@ -1,5 +1,6 @@
 import {
   DOCUMENT_TYPE_LABEL,
+  asciiSlug,
   hashTrustToken,
   normalizeDocumentStyle,
   type DocumentClassification,
@@ -14,10 +15,6 @@ import { buildRealPdfBuffer } from '@/lib/document-server-export';
 export const dynamic = 'force-dynamic';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function safeSlug(s: string): string {
-  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'document';
-}
 
 /**
  * Serves a published Trust Center document as a branded real PDF.
@@ -67,7 +64,7 @@ export async function GET(
     status: 200,
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="${safeSlug(doc.title)}-v${doc.semver}.pdf"`,
+      'Content-Disposition': `attachment; filename="${asciiSlug(doc.title) || 'document'}-v${doc.semver}.pdf"`,
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
     },

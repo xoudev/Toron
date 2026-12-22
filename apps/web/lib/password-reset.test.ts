@@ -516,8 +516,9 @@ describe('mot de passe oublié — Better Auth branché sur la file scellée', (
 
       expect(res.status).toBe(500);
       expect(await res.json()).toMatchObject({ code: 'ERREUR_INTERNE', correlationId: expect.any(String) });
-      // L'erreur remontée cite l'adresse : c'est elle qui ne doit pas atteindre la console.
-      expect(stringify(raised)).toContain(email);
+      // L'erreur du pilote cite l'adresse : elle est retirée avant de remonter.
+      expect(stringify(raised)).toContain('Failed query');
+      expect(stringify(raised)).not.toContain(email);
       const written = logs.slice(logged).join(' | ');
       expect(written).toContain('[auth] erreur interne');
       expect(written).not.toContain('@');

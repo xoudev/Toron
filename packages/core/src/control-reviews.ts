@@ -5,7 +5,7 @@
  * des exigences ne prouve rien tant qu'on ne vérifie pas qu'il fonctionne.
  */
 
-import { canManageControls, type MembershipRole } from './authz.ts';
+import { canEditModule, modulePermission, type AccessSubject } from './authz.ts';
 import { addMonthsIso } from './dates.ts';
 import { daysUntil } from './work.ts';
 
@@ -88,8 +88,8 @@ export function controlReviewState(s: ControlReviewSchedule, today: string): Con
  * Consigner une revue : les rôles qui gèrent les contrôles, et l'auditeur,
  * dont c'est le métier de tester sans modifier ce qu'il audite.
  */
-export function canRecordControlReview(role: MembershipRole): boolean {
-  return canManageControls(role) || role === 'auditeur';
+export function canRecordControlReview(subject: AccessSubject): boolean {
+  return canEditModule(subject, 'referentiels') || modulePermission(subject, 'audits') === 'constat';
 }
 
 /** Un résultat autre qu'« efficace » appelle des observations et une action corrective. */

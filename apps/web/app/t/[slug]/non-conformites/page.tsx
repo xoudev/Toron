@@ -1,4 +1,4 @@
-import { PROCESS_FAMILY_LABEL, canManageControls } from '@toron/core';
+import { PROCESS_FAMILY_LABEL, canEditModule } from '@toron/core';
 import { listNc, listProcesses, withTenant } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
@@ -28,8 +28,8 @@ export default async function NonConformitesPage({
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
   const overview = await getOrganisationOverview(ctx.tenantId);
-  if (!overview.enabled('non_conformites')) return <ModuleDisabled slug={slug} module="non_conformites" role={ctx.role} />;
-  const canManage = canManageControls(ctx.role);
+  if (!overview.enabled('non_conformites')) return <ModuleDisabled slug={slug} module="non_conformites" access={ctx.access} />;
+  const canManage = canEditModule(ctx.access, 'qualite');
 
   const { ncs, processes } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
     ncs: await listNc(tx),

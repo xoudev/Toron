@@ -23,8 +23,8 @@ export default async function RevueDirectionPage({ params }: { params: Promise<{
   const { slug } = await params;
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
-  if (!(await getOrganisationOverview(ctx.tenantId)).enabled('revue_direction')) return <ModuleDisabled slug={slug} module="revue_direction" role={ctx.role} />;
-  const canManage = canEditModule(ctx.role, 'revue_direction');
+  if (!(await getOrganisationOverview(ctx.tenantId)).enabled('revue_direction')) return <ModuleDisabled slug={slug} module="revue_direction" access={ctx.access} />;
+  const canManage = canEditModule(ctx.access, 'revue_direction');
 
   const organisation = await getOrganisationOverview(ctx.tenantId);
   const { reviews, metrics, counts, members, controls, training, continuity, satisfaction } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({

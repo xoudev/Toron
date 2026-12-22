@@ -19,6 +19,8 @@ import { SECTIONS, type Section } from './sections';
 export interface Viewer {
   userId: string;
   role: MembershipRole;
+  /** Session SSO : elle ne gère pas la sécurité du compte. */
+  viaSso: boolean;
   twoFactorEnabled: boolean;
   canConfigure: boolean;
   canManageMembers: boolean;
@@ -86,7 +88,7 @@ export function ParametresClient(props: {
           <SectionMembres slug={slug} viewer={props.viewer} members={props.members} invitations={props.invitations} customRoles={props.customRoles} />
         ) : null}
         {section === 'securite' ? (
-          <SectionSecurite slug={slug} viewer={props.viewer} members={props.members} profile={props.profile} infra={props.infra} />
+          <SectionSecurite slug={slug} viewer={props.viewer} members={props.members} customRoles={props.customRoles} profile={props.profile} infra={props.infra} />
         ) : null}
         {section === 'integrations' ? (
           <SectionIntegrations slug={slug} viewer={props.viewer} apiKeys={props.apiKeys} scimTokens={props.scimTokens} webhooks={props.webhooks} ticketIntegrations={props.ticketIntegrations} ssoConfig={props.ssoConfig} infra={props.infra} />

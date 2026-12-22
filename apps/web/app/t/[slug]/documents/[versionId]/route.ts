@@ -1,4 +1,4 @@
-import { attachmentDisposition, canManageControls, canReadDocument } from '@toron/core';
+import { attachmentDisposition, canEditModule, canReadDocument } from '@toron/core';
 import { getDocumentAccessByVersion, getVersionContent, withTenant } from '@toron/db';
 import { z } from 'zod';
 
@@ -24,8 +24,8 @@ export async function GET(
   const result = await withTenant(appDb().db, ctx.tenantId, async (tx) => {
     const meta = await getDocumentAccessByVersion(tx, versionId);
     if (!meta) return { status: 404 as const };
-    if (!canReadDocument(ctx.role, ctx.userId, meta)) return { status: 403 as const };
-    const found = await getVersionContent(tx, versionId, { publishedOnly: !canManageControls(ctx.role) });
+    if (!canReadDocument(ctx.access, ctx.userId, meta)) return { status: 403 as const };
+    const found = await getVersionContent(tx, versionId, { publishedOnly: !canEditModule(ctx.access, 'documents') });
     if (!found) return { status: 404 as const };
     return { status: 200 as const, found };
   });

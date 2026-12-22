@@ -5,7 +5,7 @@
  * les garde-fous essentiels (migration 0032).
  */
 
-import { canManageControls, type MembershipRole } from './authz.ts';
+import { canEditModule, type AccessSubject, type MembershipRole } from './authz.ts';
 import { addDaysIso, addMonthsIso } from './dates.ts';
 import { daysUntil } from './work.ts';
 
@@ -99,23 +99,23 @@ export function exceptionIsLapsed(state: ExceptionState): boolean {
 
 // ── Droits ──────────────────────────────────────────────────────────────
 
-/** Rôles qui statuent sur une dérogation — jamais sur celle qu'ils ont demandée ou dont ils répondent. */
+/** Rôles système qui statuent sur une dérogation — jamais sur celle qu'ils ont demandée ou dont ils répondent. */
 export const EXCEPTION_DECIDER_ROLES: readonly MembershipRole[] = ['owner', 'direction', 'rssi', 'resp_qualite'];
-const DECIDER_ROLES: ReadonlySet<MembershipRole> = new Set(EXCEPTION_DECIDER_ROLES);
 
-export function canDecideExceptions(role: MembershipRole): boolean {
-  return DECIDER_ROLES.has(role);
+/** Statuer engage l'organisation : même droit que sa configuration, pour un rôle système comme personnalisé. */
+export function canDecideExceptions(subject: AccessSubject): boolean {
+  return canEditModule(subject, 'organisation');
 }
 
 /** Demander une dérogation : les rôles qui gèrent les contrôles (pas le lecteur ni l'auditeur). */
-export function canRequestException(role: MembershipRole): boolean {
-  return canManageControls(role);
+export function canRequestException(subject: AccessSubject): boolean {
+  return canEditModule(subject, 'referentiels');
 }
 
 export type ExceptionVerdict = { ok: true } | { ok: false; reason: string };
 
 export interface ExceptionActor {
-  role: MembershipRole;
+  access: AccessSubject;
   actorUserId: string;
 }
 
@@ -128,7 +128,7 @@ export interface ExceptionParties {
 /** Statuer (approuver ou refuser) : un décideur, qui n'est ni le demandeur ni le responsable. */
 export function exceptionDecisionVerdict(actor: ExceptionActor, e: ExceptionParties): ExceptionVerdict {
   if (e.status !== 'demandee') return { ok: false, reason: 'Cette dérogation a déjà été tranchée.' };
-  if (!canDecideExceptions(actor.role)) {
+  if (!canDecideExceptions(actor.access)) {
     return { ok: false, reason: 'Seuls le propriétaire, la direction, le RSSI et le responsable qualité statuent sur une dérogation.' };
   }
   if (actor.actorUserId === e.requestedBy) {
@@ -141,7 +141,7 @@ export function exceptionDecisionVerdict(actor: ExceptionActor, e: ExceptionPart
 }
 
 function isParty(actor: ExceptionActor, e: ExceptionParties): boolean {
-  return actor.actorUserId === e.requestedBy || actor.actorUserId === e.ownerUserId || canDecideExceptions(actor.role);
+  return actor.actorUserId === e.requestedBy || actor.actorUserId === e.ownerUserId || canDecideExceptions(actor.access);
 }
 
 /** Modifier une demande : tant qu'elle n'est pas tranchée, par le demandeur, le responsable ou un décideur. */
@@ -149,7 +149,7 @@ export function exceptionEditVerdict(actor: ExceptionActor, e: ExceptionParties)
   if (e.status !== 'demandee') {
     return { ok: false, reason: 'Une dérogation tranchée ne se modifie plus : renouvelez-la pour en changer le contenu.' };
   }
-  if (!canRequestException(actor.role) || !isParty(actor, e)) {
+  if (!canRequestException(actor.access) || !isParty(actor, e)) {
     return { ok: false, reason: 'Seuls le demandeur, le responsable ou un décideur modifient cette demande.' };
   }
   return { ok: true };
@@ -159,7 +159,7 @@ export function exceptionEditVerdict(actor: ExceptionActor, e: ExceptionParties)
 export function exceptionCloseVerdict(actor: ExceptionActor, e: ExceptionParties): ExceptionVerdict {
   if (e.status === 'refusee') return { ok: false, reason: 'Une dérogation refusée est déjà close.' };
   if (e.status === 'cloturee') return { ok: false, reason: 'Cette dérogation est déjà clôturée.' };
-  if (!canRequestException(actor.role) || !isParty(actor, e)) {
+  if (!canRequestException(actor.access) || !isParty(actor, e)) {
     return { ok: false, reason: 'Seuls le demandeur, le responsable ou un décideur clôturent cette dérogation.' };
   }
   return { ok: true };
@@ -170,7 +170,7 @@ export function exceptionRenewalVerdict(actor: ExceptionActor, e: ExceptionParti
   if (e.status !== 'approuvee') return { ok: false, reason: 'Seule une dérogation accordée se renouvelle.' };
   if (e.renewal === 'demande') return { ok: false, reason: 'Un renouvellement est déjà en attente de décision.' };
   if (e.renewal === 'accorde') return { ok: false, reason: 'Cette dérogation a déjà été renouvelée.' };
-  if (!canRequestException(actor.role) || !isParty(actor, e)) {
+  if (!canRequestException(actor.access) || !isParty(actor, e)) {
     return { ok: false, reason: 'Seuls le demandeur, le responsable ou un décideur renouvellent cette dérogation.' };
   }
   return { ok: true };

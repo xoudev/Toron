@@ -22,7 +22,7 @@ export async function saveAiConfigAction(
   formData: FormData,
 ): Promise<{ ok: true; message: string } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.access)) {
     return { ok: false, message: 'Droits insuffisants pour configurer l’assistant IA local.' };
   }
 
@@ -108,7 +108,7 @@ export async function testAiConnectionAction(
   | { ok: false; reachable: false; models: string[]; message: string }
 > {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.access)) {
     return { ok: false, reachable: false, models: [], message: 'Droits insuffisants.' };
   }
 

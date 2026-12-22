@@ -6,10 +6,18 @@
  * travaille que sur des lignes déjà tabulées.
  */
 
+import type { PermissionModule } from './authz.ts';
 import { defaultRiskScale } from './risks.ts';
 
 export const IMPORT_TARGETS = ['risk', 'action', 'asset'] as const;
 export type ImportTarget = (typeof IMPORT_TARGETS)[number];
+
+/** Droit exigé pour importer : celui du registre rempli. */
+export const IMPORT_TARGET_MODULE: Record<ImportTarget, PermissionModule> = {
+  risk: 'risques',
+  action: 'plan_action',
+  asset: 'actifs',
+};
 
 export interface ParsedTable {
   headers: string[];

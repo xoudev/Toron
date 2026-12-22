@@ -1,4 +1,4 @@
-import { canManageControls, defaultRiskScale } from '@toron/core';
+import { canEditModule, defaultRiskScale } from '@toron/core';
 import { getActiveScale, listAssets, listScopes, listStudies, withTenant } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
@@ -20,8 +20,8 @@ export default async function EbiosPage({ params }: { params: Promise<{ slug: st
   const { slug } = await params;
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
-  if (!(await getOrganisationOverview(ctx.tenantId)).enabled('ebios')) return <ModuleDisabled slug={slug} module="ebios" role={ctx.role} />;
-  const canManage = canManageControls(ctx.role);
+  if (!(await getOrganisationOverview(ctx.tenantId)).enabled('ebios')) return <ModuleDisabled slug={slug} module="ebios" access={ctx.access} />;
+  const canManage = canEditModule(ctx.access, 'risques');
 
   const { studies, scopes, assets, scale } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
     studies: await listStudies(tx),

@@ -2,7 +2,7 @@
 
 import {
   CONNECTOR_KINDS,
-  canManageControls,
+  canEditModule,
   type ConnectorCheckItem,
   type ConnectorKind,
 } from '@toron/core';
@@ -28,7 +28,7 @@ export async function createConnectorAction(
   formData: FormData,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'automatisations')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
 
@@ -84,7 +84,7 @@ export async function runConnectorNowAction(
   | { ok: false; message: string }
 > {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'automatisations')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
 
@@ -111,7 +111,7 @@ export async function loadConnectorRunsAction(slug: string, connectorId: string)
 
 export async function deleteConnectorAction(slug: string, connectorId: string) {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) return { ok: false as const, message: 'Droits insuffisants.' };
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'automatisations')) return { ok: false as const, message: 'Droits insuffisants.' };
   await withTenant(appDb().db, ctx.tenantId, async (tx) => {
     await deleteConnector(tx, connectorId);
     await writeAuditEntry(tx, {

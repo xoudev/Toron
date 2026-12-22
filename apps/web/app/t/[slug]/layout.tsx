@@ -1,4 +1,4 @@
-import { MEMBERSHIP_ROLE_LABEL, urgentWorkCount, workKindEnabled } from '@toron/core';
+import { accessLabel, urgentWorkCount, workKindEnabled } from '@toron/core';
 import { countUnreadNotifications, getBootstrapAdminStatus, listMyWork, withTenant } from '@toron/db';
 import { AppShell, BrandMark, NotificationsProvider } from '@toron/ui';
 import { cookies } from 'next/headers';
@@ -45,17 +45,34 @@ export default async function TenantLayout({
           <span className="org-brand"><BrandMark size={22} /><b>toron</b></span>
           <h1>{ctx.tenantName}</h1>
           <p>
-            Votre rôle exige la double authentification. Le propriétaire, la direction et le RSSI
-            détiennent des droits étendus : un mot de passe seul ne suffit pas. L’activation prend
-            deux minutes avec une application d’authentification.
+            Votre rôle exige la double authentification. Il donne des droits étendus : un mot de
+            passe seul ne suffit pas. L’activation prend deux minutes avec une application
+            d’authentification.
           </p>
-          <a className="btn btn-primary" href={`/securite/2fa?suite=${encodeURIComponent(`/t/${slug}`)}`}>
-            Activer la double authentification
-          </a>
-          <div className="auth-actions">
-            <a className="btn btn-ghost btn-sm" href="/organisations?choisir=1">Changer d’organisation</a>
-            <SignOutButton className="btn btn-ghost btn-sm" />
-          </div>
+          {ctx.viaSso ? (
+            <>
+              <p>
+                Vous êtes connecté par le SSO de votre organisation, qui ne gère pas la sécurité de
+                votre compte Toron. Reconnectez-vous une fois par e-mail pour l’activer (« Mot de
+                passe oublié » si vous n’en avez pas), puis revenez par le SSO.
+              </p>
+              <SignOutButton
+                className="btn btn-primary"
+                label="Se reconnecter par e-mail"
+                redirectTo={`/connexion?suite=${encodeURIComponent(`/securite/2fa?suite=${encodeURIComponent(`/t/${slug}`)}`)}`}
+              />
+            </>
+          ) : (
+            <>
+              <a className="btn btn-primary" href={`/securite/2fa?suite=${encodeURIComponent(`/t/${slug}`)}`}>
+                Activer la double authentification
+              </a>
+              <div className="auth-actions">
+                <a className="btn btn-ghost btn-sm" href="/organisations?choisir=1">Changer d’organisation</a>
+                <SignOutButton className="btn btn-ghost btn-sm" />
+              </div>
+            </>
+          )}
         </div>
       </main>
     );
@@ -72,8 +89,8 @@ export default async function TenantLayout({
     getBootstrapAdminStatus(authDb().db),
   ]);
   const showBootstrapBanner =
-    bootstrapStatus.active &&
-    (ctx.role === 'owner' || bootstrapStatus.bootstrapUsers.some((u) => u.id === ctx.userId));
+    bootstrapStatus.active && !ctx.viaSso &&
+    (ctx.access.role === 'owner' || bootstrapStatus.bootstrapUsers.some((u) => u.id === ctx.userId));
 
   // Chaque page fournit sa propre topbar (fil d'Ariane contextuel).
   return (
@@ -87,7 +104,7 @@ export default async function TenantLayout({
             tenantLogoUrl={overview.profile.logoDataUrl}
             tenantBrandColor={overview.profile.brandColor}
             userName={ctx.userName}
-            userRole={MEMBERSHIP_ROLE_LABEL[ctx.role]}
+            userRole={accessLabel(ctx.access)}
             urgentWork={urgentWorkCount(myWork.filter((i) => workKindEnabled(i.kind, overview.disabledModules)), todayParis())}
             disabledModules={overview.disabledModules}
             locale={locale}
@@ -95,8 +112,12 @@ export default async function TenantLayout({
               <>
                 <LocaleToggle current={locale} />
                 <OnboardingTourTrigger />
-                <a className="sidebar-link" href={`/securite?retour=${encodeURIComponent(`/t/${slug}`)}`}>{tNav(locale, 'account_security')}</a>
-                <a className="sidebar-link" href="/organisations?choisir=1">{tNav(locale, 'switch_org')}</a>
+                {ctx.viaSso ? null : (
+                  <>
+                    <a className="sidebar-link" href={`/securite?retour=${encodeURIComponent(`/t/${slug}`)}`}>{tNav(locale, 'account_security')}</a>
+                    <a className="sidebar-link" href="/organisations?choisir=1">{tNav(locale, 'switch_org')}</a>
+                  </>
+                )}
                 <SignOutButton />
               </>
             }

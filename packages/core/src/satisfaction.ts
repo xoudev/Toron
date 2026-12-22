@@ -4,7 +4,7 @@
  * valide, tendance mensuelle des réclamations.
  */
 
-import { canManageControls, type MembershipRole } from './authz.ts';
+import { canEditModule, type AccessSubject } from './authz.ts';
 import { addMonthsIso } from './dates.ts';
 
 export const SURVEY_METHODS = ['nps', 'csat'] as const;
@@ -20,8 +20,8 @@ export const SATISFACTION_WINDOW_MONTHS = 12;
 /** Écart, en points, en deçà duquel deux mesures sont jugées stables. */
 export const SURVEY_TREND_THRESHOLD = 3;
 
-export function canManageSatisfaction(role: MembershipRole): boolean {
-  return canManageControls(role);
+export function canManageSatisfaction(subject: AccessSubject): boolean {
+  return canEditModule(subject, 'qualite');
 }
 
 export interface SurveyResults {

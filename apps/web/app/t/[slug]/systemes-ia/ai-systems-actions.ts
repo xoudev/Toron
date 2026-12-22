@@ -3,7 +3,7 @@
 import {
   AI_RISK_LEVEL_LABEL,
   AI_RISK_LEVELS,
-  canManageControls,
+  canEditModule,
   classifyEuAiActRisk,
   euAiActObligations,
   normalizeIp,
@@ -144,7 +144,7 @@ async function requireAiManager(slug: string): Promise<ManagerAuth | { error: st
   if (ctx.verdict !== 'autorise') {
     return { error: 'Accès refusé : reconnectez-vous puis réessayez depuis votre organisation.' };
   }
-  if (!canManageControls(ctx.role)) {
+  if (!canEditModule(ctx.access, 'systemes_ia')) {
     return { error: 'Droits insuffisants : votre rôle ne permet pas de modifier le registre IA.' };
   }
   const h = await headers();

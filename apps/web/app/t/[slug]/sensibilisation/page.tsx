@@ -22,7 +22,7 @@ export default async function SensibilisationPage({ params }: { params: Promise<
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
   const overview = await getOrganisationOverview(ctx.tenantId);
-  if (!overview.enabled('sensibilisation')) return <ModuleDisabled slug={slug} module="sensibilisation" role={ctx.role} />;
+  if (!overview.enabled('sensibilisation')) return <ModuleDisabled slug={slug} module="sensibilisation" access={ctx.access} />;
 
   const today = todayParis();
   const { sessions, leaders, members, evidences } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
@@ -103,7 +103,7 @@ export default async function SensibilisationPage({ params }: { params: Promise<
           slug={slug}
           today={today}
           userId={ctx.userId}
-          canManage={canManageTraining(ctx.role)}
+          canManage={canManageTraining(ctx.access)}
           sessions={sessions}
           leaders={leaders}
           members={members}

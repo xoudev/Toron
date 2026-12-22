@@ -28,23 +28,23 @@ describe('totpRequiredForRole', () => {
 
 describe('tenantAccessVerdict', () => {
   it('refuse sans membership — le serveur décide, pas l’UI (S5)', () => {
-    expect(tenantAccessVerdict({ membershipRole: null, twoFactorEnabled: true })).toBe('refuse');
+    expect(tenantAccessVerdict({ access: null, twoFactorEnabled: true })).toBe('refuse');
   });
 
   it('bloque un RSSI sans double authentification', () => {
-    expect(tenantAccessVerdict({ membershipRole: 'rssi', twoFactorEnabled: false })).toBe(
+    expect(tenantAccessVerdict({ access: { role: 'rssi', custom: null }, twoFactorEnabled: false })).toBe(
       'totp_requis',
     );
   });
 
   it('autorise un RSSI avec TOTP actif', () => {
-    expect(tenantAccessVerdict({ membershipRole: 'rssi', twoFactorEnabled: true })).toBe(
+    expect(tenantAccessVerdict({ access: { role: 'rssi', custom: null }, twoFactorEnabled: true })).toBe(
       'autorise',
     );
   });
 
   it('autorise un lecteur sans TOTP (non requis pour ce rôle)', () => {
-    expect(tenantAccessVerdict({ membershipRole: 'lecteur', twoFactorEnabled: false })).toBe(
+    expect(tenantAccessVerdict({ access: { role: 'lecteur', custom: null }, twoFactorEnabled: false })).toBe(
       'autorise',
     );
   });
@@ -121,10 +121,10 @@ describe('PERMISSION_MODULES (granularité complète de la matrice)', () => {
     'automatisations',
   ] as const;
 
-  it('expose les 11 modules historiques et les 6 modules modernes sans doublon', () => {
+  it('expose chaque module du produit sans doublon', () => {
     const keys = PERMISSION_MODULES.map((m) => m.key);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(keys).toHaveLength(17);
+    expect(keys).toHaveLength(21);
     for (const k of MODERN_KEYS) {
       expect(keys).toContain(k);
     }

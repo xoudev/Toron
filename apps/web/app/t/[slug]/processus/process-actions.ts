@@ -18,7 +18,7 @@ import {
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
-import { authorizeManager, isActionError, logFailure, type ActionResult } from '@/lib/action-guard';
+import { authorizeModule, isActionError, logFailure, type ActionResult } from '@/lib/action-guard';
 import { appDb } from '@/lib/db';
 
 export type { ActionResult };
@@ -27,7 +27,7 @@ const Family = z.enum(['management', 'realisation', 'support']);
 const Workflow = z.enum(['brouillon', 'relecture', 'approuve', 'publie']);
 
 export async function createProcessAction(slug: string, input: unknown): Promise<ActionResult<{ id: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'qualite');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z
     .object({
@@ -53,7 +53,7 @@ export async function createProcessAction(slug: string, input: unknown): Promise
 }
 
 export async function setProcessWorkflowAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'qualite');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ processId: z.uuid(), workflow: Workflow }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Statut invalide.') };
@@ -81,7 +81,7 @@ const UpdateSchema = z.object({
 });
 
 export async function updateProcessAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'qualite');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = UpdateSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Fiche invalide : vérifiez les champs.') };
@@ -96,7 +96,7 @@ export async function updateProcessAction(slug: string, input: unknown): Promise
 }
 
 export async function addProcessRiskAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'qualite');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ processId: z.uuid(), riskId: z.uuid() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Rattachement invalide.') };
@@ -110,7 +110,7 @@ export async function addProcessRiskAction(slug: string, input: unknown): Promis
 }
 
 export async function removeProcessRiskAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'qualite');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ processId: z.uuid(), riskId: z.uuid() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Rattachement invalide.') };
@@ -124,7 +124,7 @@ export async function removeProcessRiskAction(slug: string, input: unknown): Pro
 }
 
 export async function getProcessAction(slug: string, processId: string): Promise<ActionResult<ProcessDetail>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'qualite');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.uuid().safeParse(processId);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };
@@ -143,7 +143,7 @@ export async function getProcessAction(slug: string, processId: string): Promise
  * et renvoie son identifiant pour ouverture immédiate dans le Studio documentaire.
  */
 export async function generateProcessDocumentAction(slug: string, processId: string): Promise<ActionResult<{ documentId: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'qualite');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.uuid().safeParse(processId);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Processus invalide.') };

@@ -3,6 +3,7 @@
  * modèles riches ISO 27001 / ISO 9001 / NIS 2 / RGPD. Pures et testées.
  */
 
+import { canEditModule, modulePermission, type AccessSubject } from './authz.ts';
 import type { ProcessFamily, ProcessInteraction, ProcessKpi, ProcessRequirement, Sipoc } from './processes.ts';
 import { PROCESS_FAMILY_LABEL, WORKFLOW_LABEL, type ProcessWorkflow } from './processes.ts';
 
@@ -50,8 +51,8 @@ export function canSubmitForReview(status: DocumentVersionStatus): boolean {
   return status === 'brouillon';
 }
 
-export function canApproveVersionRole(role: string): boolean {
-  return role === 'owner' || role === 'direction' || role === 'rssi' || role === 'resp_qualite';
+export function canApproveVersion(subject: AccessSubject): boolean {
+  return canEditModule(subject, 'documents') && canEditModule(subject, 'organisation');
 }
 
 /**
@@ -582,8 +583,16 @@ export const DOCUMENT_CLASSIFICATION_HINT: Record<DocumentClassification, string
   restreint: 'Accès strict : Propriétaire, Direction, RSSI, propriétaire du document et liste nominative uniquement.',
 };
 
-const CONFIDENTIAL_ROLES = new Set<string>(['owner', 'direction', 'rssi', 'resp_qualite', 'auditeur']);
-const RESTRICTED_ROLES = new Set<string>(['owner', 'direction', 'rssi']);
+/** Responsables de l'organisation et auditeurs, rôles personnalisés équivalents compris. */
+function readsConfidential(subject: AccessSubject): boolean {
+  return canEditModule(subject, 'organisation') || modulePermission(subject, 'audits') === 'constat';
+}
+
+/** Rôles système seulement : un rôle personnalisé passe par la liste nominative. */
+function readsRestricted(subject: AccessSubject): boolean {
+  const role = typeof subject === 'string' ? subject : subject.role;
+  return role === 'owner' || role === 'direction' || role === 'rssi';
+}
 
 /**
  * Contrôle d'accès réel par classification documentaire (C2/C3/C4).
@@ -591,7 +600,7 @@ const RESTRICTED_ROLES = new Set<string>(['owner', 'direction', 'rssi']);
  * téléchargement, Studio, recherche globale et Pack d'audit.
  */
 export function canReadDocument(
-  role: string,
+  subject: AccessSubject,
   userId: string,
   doc: { classification?: string | null; ownerUserId?: string | null; allowedUserIds?: readonly string[] | null },
 ): boolean {
@@ -599,8 +608,8 @@ export function canReadDocument(
   if (level === 'public' || level === 'interne') return true;
   if (doc.ownerUserId && doc.ownerUserId === userId) return true;
   if (doc.allowedUserIds && doc.allowedUserIds.includes(userId)) return true;
-  if (level === 'confidentiel') return CONFIDENTIAL_ROLES.has(role);
-  if (level === 'restreint') return RESTRICTED_ROLES.has(role);
+  if (level === 'confidentiel') return readsConfidential(subject);
+  if (level === 'restreint') return readsRestricted(subject);
   return false;
 }
 

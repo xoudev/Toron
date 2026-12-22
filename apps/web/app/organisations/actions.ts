@@ -2,12 +2,11 @@
 
 import { SCOPE_KINDS, slugifyTenantName } from '@toron/core';
 import { acceptInvitation, createTenantWithOwner } from '@toron/db';
-import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 
-import { auth } from '@/lib/auth';
 import { authDb } from '@/lib/db';
+import { getAccountSession } from '@/lib/session';
 
 const CreateTenantSchema = z.object({
   name: z
@@ -32,7 +31,7 @@ export async function createTenantAction(
   _prev: CreateTenantState,
   formData: FormData,
 ): Promise<CreateTenantState> {
-  const session = await auth().api.getSession({ headers: await headers() });
+  const session = await getAccountSession();
   if (!session) redirect('/connexion');
 
   const parsed = CreateTenantSchema.safeParse({
@@ -73,7 +72,7 @@ export async function acceptInvitationAction(
   _prev: AcceptInvitationState,
   formData: FormData,
 ): Promise<AcceptInvitationState> {
-  const session = await auth().api.getSession({ headers: await headers() });
+  const session = await getAccountSession();
   if (!session) redirect('/connexion');
   const invitationId = z.uuid().safeParse(formData.get('invitationId'));
   if (!invitationId.success) return { erreur: 'Invitation invalide : rechargez la page.' };

@@ -1,4 +1,4 @@
-import { canManageControls } from '@toron/core';
+import { canEditModule } from '@toron/core';
 import { listAssets, listAssetSyncSources, listRisks, listScopes, withTenant } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
@@ -21,8 +21,8 @@ export default async function ActifsPage({ params }: { params: Promise<{ slug: s
   const { slug } = await params;
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
-  if (!(await getOrganisationOverview(ctx.tenantId)).enabled('actifs')) return <ModuleDisabled slug={slug} module="actifs" role={ctx.role} />;
-  const canManage = canManageControls(ctx.role);
+  if (!(await getOrganisationOverview(ctx.tenantId)).enabled('actifs')) return <ModuleDisabled slug={slug} module="actifs" access={ctx.access} />;
+  const canManage = canEditModule(ctx.access, 'actifs');
 
   const { assets, scopes, risks, syncSources } = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
     assets: await listAssets(tx),

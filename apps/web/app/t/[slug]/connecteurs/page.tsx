@@ -1,4 +1,4 @@
-import { canManageControls } from '@toron/core';
+import { canEditModule } from '@toron/core';
 import { listConnectors, listControls, withTenant } from '@toron/db';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
@@ -70,7 +70,7 @@ export default async function ConnectorsPage({ params }: { params: Promise<{ slu
         </div>
         <ConnectorsBoard
           slug={slug}
-          canEdit={canManageControls(ctx.role)}
+          canEdit={canEditModule(ctx.access, 'automatisations')}
           connectors={connectors}
           controls={controls.map((c) => ({ id: c.id, title: c.title }))}
         />

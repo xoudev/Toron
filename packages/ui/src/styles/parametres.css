@@ -359,9 +359,22 @@
   background: var(--surface-2);
   color: var(--text-2);
 }
-.perm--aucun {
-  color: var(--text-3);
-  border-color: var(--border);
+.perm-cell--draft {
+  border: 1px dashed currentColor;
+}
+.perm-draft-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 12.5px;
+}
+.perm-draft-bar > span {
+  flex: 1 1 260px;
 }
 .perm-legend {
   display: flex;

@@ -28,7 +28,7 @@ import {
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
-import { authorizeManager, isActionError, logFailure } from '@/lib/action-guard';
+import { authorizeModule, isActionError, logFailure } from '@/lib/action-guard';
 import { appDb } from '@/lib/db';
 import { env } from '@/lib/env';
 import { integrationRuntime, outboundPolicy } from '@/lib/integrations';
@@ -71,7 +71,7 @@ export async function createAssetSyncSourceAction(
   slug: string,
   formData: FormData | Record<string, unknown>,
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'actifs');
   if (isActionError(auth)) return { ok: false, error: auth.message };
 
   const parsed = CreateSourceSchema.safeParse({
@@ -193,7 +193,7 @@ export async function syncAssetSourceNowAction(
     }
   | { ok: false; error: string }
 > {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'actifs');
   if (isActionError(auth)) return { ok: false, error: auth.message };
 
   const idCheck = z.uuid().safeParse(sourceId);
@@ -304,7 +304,7 @@ export async function deleteAssetSyncSourceAction(
   slug: string,
   sourceId: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'actifs');
   if (isActionError(auth)) return { ok: false, error: auth.message };
 
   const idCheck = z.uuid().safeParse(sourceId);
@@ -353,7 +353,7 @@ export async function instantIaCImportAction(
     }
   | { ok: false; error: string }
 > {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'actifs');
   if (isActionError(auth)) return { ok: false, error: auth.message };
 
   const fmtCheck = IaCFormatSchema.safeParse(format);
@@ -430,7 +430,7 @@ export async function instantDomainDiscoveryAction(
     }
   | { ok: false; error: string }
 > {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'actifs');
   if (isActionError(auth)) return { ok: false, error: auth.message };
 
   const norm = normalizeDiscoveryDomain(domain);

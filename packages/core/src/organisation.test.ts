@@ -74,7 +74,7 @@ describe('matrice de permissions', () => {
   it('couvre chaque module pour chaque rôle sans trou', () => {
     for (const role of MEMBERSHIP_ROLES) {
       for (const m of PERMISSION_MODULES) {
-        expect(['gestion', 'constat', 'lecture', 'aucun']).toContain(modulePermission(role, m.key));
+        expect(['gestion', 'constat', 'lecture']).toContain(modulePermission(role, m.key));
       }
     }
     expect(modulePermission('lecteur', 'plan_action')).toBe('lecture');

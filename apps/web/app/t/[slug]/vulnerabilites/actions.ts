@@ -4,7 +4,7 @@ import {
   VULNERABILITY_SEVERITIES,
   VULNERABILITY_SOURCES,
   VULNERABILITY_STATUSES,
-  canManageControls,
+  canEditModule,
   severityFromCvss,
   suggestedVulnerabilityDueDate,
   type VulnerabilitySeverity,
@@ -33,7 +33,7 @@ export async function createVulnerabilityAction(
   formData: FormData,
 ): Promise<VulnActionResult> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'vulnerabilites')) {
     return { ok: false, message: 'Droits insuffisants pour enregistrer une vulnérabilité.' };
   }
 
@@ -116,7 +116,7 @@ export async function updateVulnerabilityStatusAction(
   input: { id: string; status: VulnerabilityStatus; remediationNotes?: string },
 ): Promise<VulnActionResult> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'vulnerabilites')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
   if (!(VULNERABILITY_STATUSES as readonly string[]).includes(input.status)) {
@@ -155,7 +155,7 @@ export async function createActionFromVulnerability(
   input: { vulnerabilityId: string; title: string; severity: VulnerabilitySeverity; dueDate: string | null; ownerUserId: string | null },
 ): Promise<VulnActionResult> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'vulnerabilites')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
 
@@ -194,7 +194,7 @@ export async function createActionFromVulnerability(
 
 export async function deleteVulnerabilityAction(slug: string, id: string): Promise<VulnActionResult> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'vulnerabilites')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
   await withTenant(appDb().db, ctx.tenantId, async (tx) => {

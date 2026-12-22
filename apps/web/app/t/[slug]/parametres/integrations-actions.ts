@@ -6,6 +6,7 @@ import {
   SSO_PROVIDER_PRESETS,
   WEBHOOK_EVENTS,
   canConfigureOrganisation,
+  canManageMembers,
   generateApiKey,
   generateScimToken,
   generateWebhookSecret,
@@ -26,6 +27,7 @@ import {
   recordTenantSsoTest,
   revokeApiKeyRecord,
   revokeScimTokenRecord,
+  revokeSsoSessions,
   setWebhookActive,
   upsertTenantSsoConfig,
   withTenant,
@@ -34,7 +36,7 @@ import {
 import { encryptIntegrationSecret } from '@toron/integrations';
 import { revalidatePath } from 'next/cache';
 
-import { appDb } from '@/lib/db';
+import { appDb, authDb } from '@/lib/db';
 import { env } from '@/lib/env';
 import { outboundPolicy } from '@/lib/integrations';
 import { testOidcConnection, validateOidcIssuerUrl } from '@/lib/oidc';
@@ -46,7 +48,7 @@ export async function createApiKeyAction(
   formData: FormData,
 ): Promise<{ ok: true; plaintext: string; name: string } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.access)) {
     return { ok: false, message: 'Droits insuffisants pour créer une clé API.' };
   }
   const name = String(formData.get('name') ?? '').trim();
@@ -88,7 +90,7 @@ export async function revokeApiKeyAction(
   id: string,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.access)) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
   await withTenant(appDb().db, ctx.tenantId, async (tx) => {
@@ -110,8 +112,8 @@ export async function createScimTokenAction(
   formData: FormData,
 ): Promise<{ ok: true; plaintext: string; name: string } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) {
-    return { ok: false, message: 'Droits insuffisants pour créer un jeton SCIM.' };
+  if (ctx.verdict !== 'autorise' || !canManageMembers(ctx.access.role)) {
+    return { ok: false, message: 'Les accès (SSO, SCIM, membres) sont réservés au propriétaire et à la direction.' };
   }
   const name = String(formData.get('name') ?? '').trim();
   if (name.length < 2 || name.length > 120) {
@@ -144,7 +146,7 @@ export async function revokeScimTokenAction(
   id: string,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canManageMembers(ctx.access.role)) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
   await withTenant(appDb().db, ctx.tenantId, async (tx) => {
@@ -166,7 +168,7 @@ export async function createWebhookAction(
   formData: FormData,
 ): Promise<{ ok: true; secret: string } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.access)) {
     return { ok: false, message: 'Droits insuffisants pour créer un webhook.' };
   }
   const name = String(formData.get('name') ?? '').trim();
@@ -209,7 +211,7 @@ export async function createWebhookAction(
 
 export async function toggleWebhookAction(slug: string, id: string, active: boolean) {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) return { ok: false as const, message: 'Droits insuffisants.' };
+  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.access)) return { ok: false as const, message: 'Droits insuffisants.' };
   await withTenant(appDb().db, ctx.tenantId, async (tx) => {
     await setWebhookActive(tx, id, active);
   });
@@ -219,7 +221,7 @@ export async function toggleWebhookAction(slug: string, id: string, active: bool
 
 export async function deleteWebhookAction(slug: string, id: string) {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) return { ok: false as const, message: 'Droits insuffisants.' };
+  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.access)) return { ok: false as const, message: 'Droits insuffisants.' };
   await withTenant(appDb().db, ctx.tenantId, async (tx) => {
     await deleteWebhookRecord(tx, id);
     await writeAuditEntry(tx, {
@@ -236,7 +238,7 @@ export async function deleteWebhookAction(slug: string, id: string) {
 
 export async function testWebhookAction(slug: string, id: string) {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) return { ok: false as const, message: 'Droits insuffisants.' };
+  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.access)) return { ok: false as const, message: 'Droits insuffisants.' };
   const hooks = await withTenant(appDb().db, ctx.tenantId, (tx) => listWebhooks(tx));
   const hook = hooks.find((h) => h.id === id);
   if (!hook) return { ok: false as const, message: 'Webhook introuvable.' };
@@ -252,8 +254,8 @@ export async function saveTenantSsoAction(
   formData: FormData,
 ): Promise<{ ok: true; message: string } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) {
-    return { ok: false, message: 'Droits insuffisants pour configurer le SSO.' };
+  if (ctx.verdict !== 'autorise' || !canManageMembers(ctx.access.role)) {
+    return { ok: false, message: 'Les accès (SSO, SCIM, membres) sont réservés au propriétaire et à la direction.' };
   }
 
   const enabled = formData.get('enabled') === 'on';
@@ -295,7 +297,8 @@ export async function saveTenantSsoAction(
 
   try {
     const secretEnc = rawSecret ? encryptIntegrationSecret(rawSecret, env().BETTER_AUTH_SECRET) : null;
-    await withTenant(appDb().db, ctx.tenantId, async (tx) => {
+    const previous = await withTenant(appDb().db, ctx.tenantId, async (tx) => {
+      const before = await getTenantSsoConfig(tx);
       await upsertTenantSsoConfig(tx, {
         tenantId: ctx.tenantId,
         enabled,
@@ -318,7 +321,12 @@ export async function saveTenantSsoAction(
         objectId: ctx.tenantId,
         after: { enabled, providerPreset, providerName, issuerUrl: issuerCheck.url, emailDomains, jitProvisioning, defaultRole },
       });
+      return before;
     });
+    // SSO coupé ou confié à un autre fournisseur : ses sessions ne valent plus.
+    if (!enabled || (previous && (previous.issuerUrl !== issuerCheck.url || previous.clientId !== clientId))) {
+      await revokeSsoSessions(authDb().db, ctx.tenantId);
+    }
     revalidatePath(`/t/${slug}/parametres`);
     return { ok: true, message: enabled ? 'Configuration SSO OIDC enregistrée et activée.' : 'Configuration SSO enregistrée (inactive).' };
   } catch (err) {
@@ -331,7 +339,7 @@ export async function testTenantSsoAction(
   issuerOverride?: string,
 ): Promise<{ ok: true; message: string } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canManageMembers(ctx.access.role)) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
   const saved = await withTenant(appDb().db, ctx.tenantId, (tx) => getTenantSsoConfig(tx));
@@ -347,7 +355,7 @@ export async function testTenantSsoAction(
 
 export async function deleteTenantSsoAction(slug: string): Promise<{ ok: true } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canManageMembers(ctx.access.role)) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
   await withTenant(appDb().db, ctx.tenantId, async (tx) => {
@@ -360,6 +368,7 @@ export async function deleteTenantSsoAction(slug: string): Promise<{ ok: true } 
       objectId: ctx.tenantId,
     });
   });
+  await revokeSsoSessions(authDb().db, ctx.tenantId);
   revalidatePath(`/t/${slug}/parametres`);
   return { ok: true };
 }

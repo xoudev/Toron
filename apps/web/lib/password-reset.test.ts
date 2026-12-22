@@ -440,7 +440,7 @@ describe('mot de passe oublié — Better Auth branché sur la file scellée', (
       db: authHandle.db, baseURL: ORIGIN, secret: 'x'.repeat(32),
       passwordReset: { enqueuePasswordReset: async () => {}, afterPasswordReset: async () => {} },
     });
-    expect(options).not.toHaveProperty('session');
+    expect(options.session).not.toHaveProperty('cookieCache');
     const context = await auth.$context;
     const effective: BetterAuthOptions = context.options;
     expect(effective.session?.cookieCache?.enabled ?? false).toBe(false);

@@ -27,7 +27,7 @@ import {
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
-import { authorizeManager, authorizeRole, isActionError, logFailure, type ActionResult } from '@/lib/action-guard';
+import { authorizeModule, authorizeRole, isActionError, logFailure, type ActionResult } from '@/lib/action-guard';
 import { appDb } from '@/lib/db';
 import { todayParis } from '@/lib/format';
 
@@ -85,7 +85,7 @@ export async function updateEntityNis2Action(slug: string, input: unknown): Prom
 }
 
 export async function addSuggestedObligationsAction(slug: string, entityId: string): Promise<ActionResult<{ added: number }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'obligations');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.uuid().safeParse(entityId);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };
@@ -125,7 +125,7 @@ function checkJustification(d: z.infer<typeof ObligationSchema>) {
 }
 
 export async function createObligationAction(slug: string, input: unknown): Promise<ActionResult<{ id: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'obligations');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = ObligationSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Obligation invalide : un intitulé et un régime sont requis.') };
@@ -146,7 +146,7 @@ export async function createObligationAction(slug: string, input: unknown): Prom
 }
 
 export async function updateObligationAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'obligations');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = ObligationSchema.extend({ obligationId: z.uuid() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Modifications invalides : un intitulé et un régime sont requis.') };
@@ -170,7 +170,7 @@ export async function updateObligationAction(slug: string, input: unknown): Prom
 }
 
 export async function deleteObligationAction(slug: string, obligationId: string): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'obligations');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.uuid().safeParse(obligationId);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildIcsCalendar,
   buildSealedAuditPack,
-  canApproveVersionRole,
+  canApproveVersion,
   canEditVersion,
   canSubmitForReview,
   dpiaNeedsCnilConsultation,
@@ -73,9 +73,9 @@ describe('document approval workflow', () => {
     expect(canEditVersion('publie')).toBe(false);
     expect(canSubmitForReview('brouillon')).toBe(true);
     expect(canSubmitForReview('en_revue')).toBe(false);
-    expect(canApproveVersionRole('rssi')).toBe(true);
-    expect(canApproveVersionRole('direction')).toBe(true);
-    expect(canApproveVersionRole('contributeur')).toBe(false);
+    expect(canApproveVersion('rssi')).toBe(true);
+    expect(canApproveVersion('direction')).toBe(true);
+    expect(canApproveVersion('contributeur')).toBe(false);
   });
 });
 

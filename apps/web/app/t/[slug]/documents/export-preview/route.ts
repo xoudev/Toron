@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import {
   DOCUMENT_CLASSIFICATIONS,
   buildDocumentExportFilename,
-  canManageControls,
+  canEditModule,
   canReadDocument,
   hardenDocumentHtml,
   normalizeDocumentStyle,
@@ -42,7 +42,7 @@ export async function POST(
 ): Promise<Response> {
   const { slug } = await params;
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'documents')) {
     return new Response('Accès refusé', { status: 403 });
   }
 
@@ -60,7 +60,7 @@ export async function POST(
 
   const tenantData = await withTenant(appDb().db, ctx.tenantId, async (tx) => {
     const ref = await getDocumentRef(tx, d.documentId);
-    if (!ref || !canReadDocument(ctx.role, ctx.userId, ref)) return null;
+    if (!ref || !canReadDocument(ctx.access, ctx.userId, ref)) return null;
     return getOrganisationProfile(tx);
   });
   if (!tenantData) {

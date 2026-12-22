@@ -1,4 +1,4 @@
-import { canManageControls, onboardingProgress, onboardingSteps, type OptionalModule } from '@toron/core';
+import { canEditModule, onboardingProgress, onboardingSteps, type OptionalModule } from '@toron/core';
 import {
   getContinuityOverview, getDashboardExtras, getDashboardMetrics, getFrameworkCoverage, getSatisfactionOverview, getTrainingOverview, listControlLibrary,
   listExceptions, listProcesses, withTenant,
@@ -217,7 +217,7 @@ export default async function TenantAccueilPage({
           </div>
         </header>
 
-        {!progress.complete && canManageControls(ctx.role) ? (
+        {!progress.complete && canEditModule(ctx.access, 'referentiels') ? (
           <section className="cockpit-panel onboarding" aria-labelledby="onboarding-title">
             <div className="onboarding-head">
               <div>

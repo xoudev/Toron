@@ -6,7 +6,7 @@ import {
   DSAR_RIGHT_TYPES,
   DSAR_STATUSES,
   addDaysIso,
-  canManageControls,
+  canEditModule,
   dsarDefaultDueDate,
   type DpiaRiskLevel,
   type DpiaStatus,
@@ -34,7 +34,7 @@ export type RgpdOpsResult = { ok: true; id?: string } | { ok: false; message: st
 
 export async function createDpiaAction(slug: string, formData: FormData): Promise<RgpdOpsResult> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'traitements')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
   const title = String(formData.get('title') ?? '').trim();
@@ -83,7 +83,7 @@ export async function updateDpiaStatusAction(
   input: { id: string; status: DpiaStatus; dpoOpinion?: string },
 ): Promise<RgpdOpsResult> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'traitements')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
   if (!(DPIA_STATUSES as readonly string[]).includes(input.status)) {
@@ -112,7 +112,7 @@ export async function updateDpiaStatusAction(
 
 export async function deleteDpiaAction(slug: string, id: string): Promise<RgpdOpsResult> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'traitements')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
   await withTenant(appDb().db, ctx.tenantId, async (tx) => {
@@ -158,7 +158,7 @@ const CreateDsarSchema = z.object({
 
 export async function createDsarAction(slug: string, formData: FormData): Promise<RgpdOpsResult> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'traitements')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
   const parsed = CreateDsarSchema.safeParse({
@@ -222,7 +222,7 @@ export async function updateDsarAction(
   input: { id: string; status?: DsarStatus; identityVerified?: boolean; extendTwoMonthsFrom?: string; responseSummary?: string },
 ): Promise<RgpdOpsResult> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'traitements')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
   if (input.status && !(DSAR_STATUSES as readonly string[]).includes(input.status)) {

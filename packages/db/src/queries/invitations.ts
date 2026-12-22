@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 import {
-  invitationAcceptanceVerdict, invitationExpiry, invitationState, maskEmail, normalizeEmail,
-  type InvitationState, type MembershipRole,
+  invitationAcceptanceVerdict, invitationExpiry, invitationState, maskEmail, normalizeEmail, parseCustomPermissions,
+  type CustomRoleAccess, type InvitationState, type MembershipRole,
 } from '@toron/core';
 import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 
@@ -15,7 +15,8 @@ import { withTenant, type TenantTx } from '../tenant.ts';
 // Le jeton circule dans le lien ; la base ne conserve que son empreinte.
 
 export interface InvitationRow {
-  id: string; email: string; role: MembershipRole; invitedByName: string | null;
+  id: string; email: string; role: MembershipRole; customRoleName: string | null; customRoleId: string | null;
+  invitedByName: string | null;
   expiresAt: Date; acceptedAt: Date | null; revokedAt: Date | null; createdAt: Date;
 }
 
@@ -31,11 +32,13 @@ export function generateInvitationToken(): string {
 export async function listInvitations(tx: TenantTx): Promise<InvitationRow[]> {
   const rows = await tx.select({
     id: schema.invitations.id, email: schema.invitations.email, role: schema.invitations.role,
+    customRoleName: schema.customRoles.name, customRoleId: schema.invitations.customRoleId,
     invitedByName: schema.users.name, expiresAt: schema.invitations.expiresAt,
     acceptedAt: schema.invitations.acceptedAt, revokedAt: schema.invitations.revokedAt,
     createdAt: schema.invitations.createdAt,
   }).from(schema.invitations)
     .leftJoin(schema.users, eq(schema.users.id, schema.invitations.invitedBy))
+    .leftJoin(schema.customRoles, eq(schema.customRoles.id, schema.invitations.customRoleId))
     .orderBy(desc(schema.invitations.createdAt));
   return rows.map((r) => ({ ...r, role: r.role as MembershipRole }));
 }
@@ -45,7 +48,7 @@ export async function listInvitations(tx: TenantTx): Promise<InvitationRow[]> {
  * fois. Une invitation en attente pour la même adresse est remplacée.
  */
 export async function createInvitation(tx: TenantTx, input: {
-  tenantId: string; email: string; role: MembershipRole; invitedBy: string; now?: Date;
+  tenantId: string; email: string; role: MembershipRole; customRoleId?: string | null; invitedBy: string; now?: Date;
 }): Promise<{ id: string; token: string; expiresAt: Date }> {
   const now = input.now ?? new Date();
   const email = normalizeEmail(input.email);
@@ -54,7 +57,7 @@ export async function createInvitation(tx: TenantTx, input: {
   const token = generateInvitationToken();
   const expiresAt = invitationExpiry(now);
   const [row] = await tx.insert(schema.invitations).values({
-    tenantId: input.tenantId, email, role: input.role, tokenHash: hashInvitationToken(token),
+    tenantId: input.tenantId, email, role: input.role, customRoleId: input.customRoleId ?? null, tokenHash: hashInvitationToken(token),
     invitedBy: input.invitedBy, expiresAt,
   }).returning({ id: schema.invitations.id });
   return { id: row!.id, token, expiresAt };
@@ -79,7 +82,7 @@ export async function isEmailMember(tx: TenantTx, email: string): Promise<boolea
 // ── Côté identité (rôle toron_auth, hors contexte tenant) ───────────────
 
 export interface PendingInvitation {
-  id: string; tenantId: string; tenantName: string; tenantSlug: string; role: MembershipRole;
+  id: string; tenantId: string; tenantName: string; tenantSlug: string; role: MembershipRole; customRoleName: string | null;
   email: string; expiresAt: Date;
 }
 
@@ -87,10 +90,11 @@ export interface PendingInvitation {
 export async function listPendingInvitationsForEmail(db: Db, email: string, now = new Date()): Promise<PendingInvitation[]> {
   const rows = await db.select({
     id: schema.invitations.id, tenantId: schema.invitations.tenantId, tenantName: schema.tenants.name,
-    tenantSlug: schema.tenants.slug, role: schema.invitations.role, email: schema.invitations.email,
-    expiresAt: schema.invitations.expiresAt,
+    tenantSlug: schema.tenants.slug, role: schema.invitations.role, customRoleName: schema.customRoles.name,
+    email: schema.invitations.email, expiresAt: schema.invitations.expiresAt,
   }).from(schema.invitations)
     .innerJoin(schema.tenants, eq(schema.tenants.id, schema.invitations.tenantId))
+    .leftJoin(schema.customRoles, eq(schema.customRoles.id, schema.invitations.customRoleId))
     .where(and(
       eq(schema.invitations.email, normalizeEmail(email)),
       isNull(schema.invitations.acceptedAt), isNull(schema.invitations.revokedAt),
@@ -101,7 +105,7 @@ export async function listPendingInvitationsForEmail(db: Db, email: string, now 
 }
 
 export interface InvitationPreview {
-  tenantName: string; role: MembershipRole; maskedEmail: string; state: InvitationState;
+  tenantName: string; role: MembershipRole; customRole: CustomRoleAccess | null; maskedEmail: string; state: InvitationState;
 }
 
 /**
@@ -112,13 +116,18 @@ export interface InvitationPreview {
 export async function previewInvitation(db: Db, token: string, now = new Date()): Promise<InvitationPreview | null> {
   const [row] = await db.select({
     tenantName: schema.tenants.name, role: schema.invitations.role, email: schema.invitations.email,
+    customId: schema.customRoles.id, customName: schema.customRoles.name, customPermissions: schema.customRoles.permissions,
     expiresAt: schema.invitations.expiresAt, acceptedAt: schema.invitations.acceptedAt, revokedAt: schema.invitations.revokedAt,
   }).from(schema.invitations)
     .innerJoin(schema.tenants, eq(schema.tenants.id, schema.invitations.tenantId))
+    .leftJoin(schema.customRoles, eq(schema.customRoles.id, schema.invitations.customRoleId))
     .where(eq(schema.invitations.tokenHash, hashInvitationToken(token)));
   if (!row) return null;
   return {
-    tenantName: row.tenantName, role: row.role as MembershipRole, maskedEmail: maskEmail(row.email),
+    tenantName: row.tenantName, role: row.role as MembershipRole,
+    customRole: row.customId && row.customName
+      ? { id: row.customId, name: row.customName, permissions: parseCustomPermissions(row.customPermissions) } : null,
+    maskedEmail: maskEmail(row.email),
     state: invitationState(row, now),
   };
 }
@@ -143,7 +152,7 @@ export async function acceptInvitation(db: Db, input: {
 
   const [inv] = await db.select({
     id: schema.invitations.id, tenantId: schema.invitations.tenantId, email: schema.invitations.email,
-    role: schema.invitations.role, expiresAt: schema.invitations.expiresAt,
+    role: schema.invitations.role, customRoleId: schema.invitations.customRoleId, expiresAt: schema.invitations.expiresAt,
     acceptedAt: schema.invitations.acceptedAt, revokedAt: schema.invitations.revokedAt,
     tenantName: schema.tenants.name, tenantSlug: schema.tenants.slug,
   }).from(schema.invitations)
@@ -162,13 +171,13 @@ export async function acceptInvitation(db: Db, input: {
       .where(and(eq(schema.memberships.tenantId, inv.tenantId), eq(schema.memberships.userId, input.userId)));
     const alreadyMember = existing.length > 0;
     if (!alreadyMember) {
-      await tx.insert(schema.memberships).values({ tenantId: inv.tenantId, userId: input.userId, role });
+      await tx.insert(schema.memberships).values({ tenantId: inv.tenantId, userId: input.userId, role, customRoleId: inv.customRoleId });
     }
     await tx.update(schema.invitations).set({ acceptedAt: now, acceptedBy: input.userId })
       .where(eq(schema.invitations.id, inv.id));
     await writeAuditEntry(tx, {
       tenantId: inv.tenantId, actorUserId: input.userId, action: 'membership.accept_invitation',
-      objectType: 'membership', objectId: input.userId, after: { role, invitationId: inv.id, alreadyMember },
+      objectType: 'membership', objectId: input.userId, after: { role, customRoleId: inv.customRoleId, invitationId: inv.id, alreadyMember },
     });
     return { ok: true, tenantSlug: inv.tenantSlug, tenantName: inv.tenantName, role, alreadyMember };
   });

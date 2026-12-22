@@ -44,10 +44,10 @@ function RejectedList({ rows }: { rows: readonly Pick<RejectedRow, 'line' | 'cau
 }
 
 /** Devine la cible dont la détection couvre le mieux les champs requis. */
-function guessTarget(headers: string[]): ImportTarget {
-  let best: ImportTarget = 'risk';
+function guessTarget(headers: string[], targets: ImportTarget[]): ImportTarget {
+  let best: ImportTarget = targets[0] ?? 'risk';
   let bestScore = -1;
-  for (const t of Object.keys(TARGET_SPECS) as ImportTarget[]) {
+  for (const t of targets) {
     const map = detectMapping(headers, t);
     const req = TARGET_SPECS[t].fields.filter((f) => f.required).map((f) => f.field);
     const reqHit = map.filter((m) => req.includes(m.field) && m.columnIndex !== null).length;
@@ -57,13 +57,14 @@ function guessTarget(headers: string[]): ImportTarget {
   return best;
 }
 
-export function ImportWizard({ slug, riskScaleSize }: { slug: string; riskScaleSize: number }) {
+/** `targets` : registres que les droits du membre permettent de remplir (au moins un). */
+export function ImportWizard({ slug, targets, riskScaleSize }: { slug: string; targets: ImportTarget[]; riskScaleSize: number }) {
   const [step, setStep] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [table, setTable] = useState<ParsedTable | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
-  const [target, setTarget] = useState<ImportTarget>('risk');
+  const [target, setTarget] = useState<ImportTarget>(targets[0] ?? 'risk');
   const [mapping, setMapping] = useState<ColumnMapping[]>([]);
   const [result, setResult] = useState<{ imported: number; rejected: { line: number; cause: string; suggestion: string }[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -92,7 +93,7 @@ export function ImportWizard({ slug, riskScaleSize }: { slug: string; riskScaleS
         setParseError('Fichier illisible ou vide. Attendu : un CSV/TSV (export Excel « Enregistrer sous → CSV ») avec une ligne d’en-tête.');
         return;
       }
-      const t = guessTarget(parsed.headers);
+      const t = guessTarget(parsed.headers, targets);
       setTable(parsed);
       setFileName(file.name);
       setTarget(t);
@@ -184,7 +185,7 @@ export function ImportWizard({ slug, riskScaleSize }: { slug: string; riskScaleS
             <span className="file-chip">📄 {fileName} · {table.rows.length} ligne{table.rows.length > 1 ? 's' : ''}</span>
             <label className="field" style={{ margin: 0, minWidth: 160 }}>Type d’objet
               <select value={target} onChange={(e) => changeTarget(e.target.value as ImportTarget)}>
-                {(Object.keys(TARGET_LABEL) as ImportTarget[]).map((t) => <option key={t} value={t}>{TARGET_LABEL[t]}</option>)}
+                {targets.map((t) => <option key={t} value={t}>{TARGET_LABEL[t]}</option>)}
               </select>
             </label>
           </div>

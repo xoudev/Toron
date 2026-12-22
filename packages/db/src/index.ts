@@ -125,7 +125,7 @@ export {
   type RiskRef,
 } from './queries/risks.ts';
 export {
-  listTenantMembers, listTenantMemberDetails, isTenantMember, getMembership, countOwners, updateMemberRole, removeMember,
+  listTenantMembers, listTenantMemberDetails, isTenantMember, getMembership, resolveMemberAccess, countOwners, updateMemberRole, removeMember,
   type TenantMember, type TenantMemberDetail,
 } from './queries/members.ts';
 export {
@@ -502,6 +502,7 @@ export {
   type UpsertTenantSsoInput,
   type PublicSsoProvider,
   type ResolvedSsoConfig,
+  revokeSsoSessions,
 } from './queries/sso.ts';
 export {
   getTrustCenterConfig,
@@ -560,6 +561,7 @@ export {
   type ObjectCommentRow,
   type ComplianceSnapshotRow,
   type CustomRoleRow,
+  type DeleteCustomRoleResult,
   type QuestionnaireTemplateQuestion,
   type QuestionnaireTemplateRow,
 } from './queries/enterprise-suite.ts';

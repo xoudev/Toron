@@ -12,7 +12,7 @@ export async function createPbcRequestAction(
   formData: FormData,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || (!canEditModule(ctx.role, 'audits') && !canRecordAuditFindings(ctx.role))) {
+  if (ctx.verdict !== 'autorise' || (!canEditModule(ctx.access, 'audits') && !canRecordAuditFindings(ctx.access))) {
     return { ok: false, message: 'Droits insuffisants pour créer une demande PBC.' };
   }
   const code = String(formData.get('code') ?? '').trim() || `PBC-${String(Date.now()).slice(-3)}`;
@@ -54,7 +54,7 @@ export async function submitPbcResponseAction(
   input: { id: string; evidenceId: string | null; documentId: string | null; responseNote: string },
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.role, 'audits')) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'audits')) {
     return { ok: false, message: 'Droits insuffisants pour soumettre une réponse PBC.' };
   }
 
@@ -85,7 +85,7 @@ export async function decidePbcAction(
   input: { id: string; status: Extract<PbcStatus, 'validee' | 'rejetee'>; auditorComment: string },
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || (!canRecordAuditFindings(ctx.role) && !canEditModule(ctx.role, 'audits'))) {
+  if (ctx.verdict !== 'autorise' || (!canRecordAuditFindings(ctx.access) && !canEditModule(ctx.access, 'audits'))) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
 
@@ -111,7 +111,7 @@ export async function decidePbcAction(
 
 export async function deletePbcRequestAction(slug: string, id: string) {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.role, 'audits')) return { ok: false as const, message: 'Droits insuffisants.' };
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'audits')) return { ok: false as const, message: 'Droits insuffisants.' };
   await withTenant(appDb().db, ctx.tenantId, (tx) => deletePbcRequest(tx, id));
   revalidatePath(`/t/${slug}/audits`);
   return { ok: true as const };

@@ -14,7 +14,7 @@ import {
   maxExceptionExpiry,
   renewalWindow,
   type ExceptionState,
-  type MembershipRole,
+  type Access,
 } from '@toron/core';
 import type { ExceptionRow, TenantMember } from '@toron/db';
 import { Drawer } from '@toron/ui';
@@ -67,15 +67,15 @@ const VIEWS: { key: View; label: string; match: (s: ExceptionState) => boolean }
   { key: 'closes', label: 'Closes', match: (s) => s === 'refusee' || s === 'cloturee' || s === 'renouvelee' },
 ];
 
-export function ExceptionBoard({ slug, today, role, userId, exceptions, members, controls, assets }: {
-  slug: string; today: string; role: MembershipRole; userId: string; exceptions: ExceptionRow[];
+export function ExceptionBoard({ slug, today, access, userId, exceptions, members, controls, assets }: {
+  slug: string; today: string; access: Access; userId: string; exceptions: ExceptionRow[];
   members: TenantMember[]; controls: Lite[]; assets: Lite[];
 }) {
   const [view, setView] = useState<View>('toutes');
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useOpenItem(exceptions.map((e) => e.id));
   const open = exceptions.find((e) => e.id === openId) ?? null;
-  const canRequest = canRequestException(role);
+  const canRequest = canRequestException(access);
 
   const sorted = [...exceptions].sort((a, b) => STATE_RANK[a.state] - STATE_RANK[b.state] || a.expiresOn.localeCompare(b.expiresOn));
   const current = VIEWS.find((v) => v.key === view)!;
@@ -147,7 +147,7 @@ export function ExceptionBoard({ slug, today, role, userId, exceptions, members,
       ) : null}
       {open ? (
         <ExceptionDrawer
-          key={open.id} slug={slug} today={today} role={role} userId={userId} exception={open} all={exceptions}
+          key={open.id} slug={slug} today={today} access={access} userId={userId} exception={open} all={exceptions}
           members={members} controls={controls} assets={assets} onOpen={setOpenId} onClose={() => setOpenId(null)}
         />
       ) : null}
@@ -156,12 +156,12 @@ export function ExceptionBoard({ slug, today, role, userId, exceptions, members,
 }
 
 // ── Tiroir d'une dérogation ─────────────────────────────────────────────
-function ExceptionDrawer({ slug, today, role, userId, exception: e, all, members, controls, assets, onOpen, onClose }: {
-  slug: string; today: string; role: MembershipRole; userId: string; exception: ExceptionRow; all: ExceptionRow[];
+function ExceptionDrawer({ slug, today, access, userId, exception: e, all, members, controls, assets, onOpen, onClose }: {
+  slug: string; today: string; access: Access; userId: string; exception: ExceptionRow; all: ExceptionRow[];
   members: TenantMember[]; controls: Lite[]; assets: Lite[]; onOpen: (id: string) => void; onClose: () => void;
 }) {
   const [mode, setMode] = useState<'view' | 'edit' | 'renew'>('view');
-  const actor = { role, actorUserId: userId };
+  const actor = { access, actorUserId: userId };
   const decision = exceptionDecisionVerdict(actor, e);
   const canEdit = exceptionEditVerdict(actor, e).ok;
   const canClose = exceptionCloseVerdict(actor, e).ok;
@@ -235,7 +235,7 @@ function ExceptionDrawer({ slug, today, role, userId, exception: e, all, members
       {e.status === 'demandee' ? (
         decision.ok ? (
           <DecisionPanel slug={slug} exceptionId={e.id} />
-        ) : canDecideExceptions(role) ? (
+        ) : canDecideExceptions(access) ? (
           <p className="drg-hint">{decision.reason}</p>
         ) : (
           <p className="drg-hint">En attente de la décision de la direction, du RSSI ou du responsable qualité.</p>

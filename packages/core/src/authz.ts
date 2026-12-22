@@ -55,6 +55,11 @@ export function totpRequiredForRole(role: MembershipRole): boolean {
   return TOTP_REQUIRED_ROLES.has(role);
 }
 
+/** Même exigence pour un rôle personnalisé qui configure l'organisation. */
+export function totpRequired(access: Access): boolean {
+  return access.custom ? canEditModule(access, 'organisation') : totpRequiredForRole(access.role);
+}
+
 /**
  * Rôles autorisés à gérer les contrôles et le cross-mapping (module 5.2) :
  * créer/mapper/démapper/supprimer un contrôle, créer un référentiel custom.
@@ -153,11 +158,10 @@ export function memberRemovalVerdict(input: {
 }
 
 /**
- * Matrice de permissions par module (écran 14). Elle reflète les règles
- * ci-dessus et celles des modules ; elle sert à l'affichage et aux tests,
- * le serveur reste seul décideur à chaque action.
+ * Droits par module (écran 14). C'est la règle appliquée par le serveur à
+ * chaque action ; l'interface ne fait que la refléter.
  */
-export type ModulePermission = 'gestion' | 'constat' | 'lecture' | 'aucun';
+export type ModulePermission = 'gestion' | 'constat' | 'lecture';
 
 export const PERMISSION_MODULES = [
   { key: 'referentiels', label: 'Référentiels, contrôles & évaluations' },
@@ -167,25 +171,78 @@ export const PERMISSION_MODULES = [
   { key: 'incidents', label: 'Incidents' },
   { key: 'actifs', label: 'Actifs & CMDB' },
   { key: 'vulnerabilites', label: 'Vulnérabilités' },
-  { key: 'fournisseurs', label: 'Fournisseurs & Trust Center' },
+  { key: 'fournisseurs', label: 'Fournisseurs & questionnaires' },
   { key: 'revues_acces', label: 'Revues d’accès (UAR)' },
   { key: 'systemes_ia', label: 'Systèmes IA (EU AI Act)' },
   { key: 'automatisations', label: 'Connecteurs & Automatisations' },
+  { key: 'obligations', label: 'Obligations légales' },
+  { key: 'traitements', label: 'Traitements & RGPD' },
+  { key: 'continuite', label: 'Continuité d’activité' },
+  { key: 'sensibilisation', label: 'Sensibilisation & formations' },
   { key: 'audits', label: 'Audits internes' },
   { key: 'revue_direction', label: 'Revue de direction' },
-  { key: 'qualite', label: 'Processus & non-conformités' },
-  { key: 'organisation', label: 'Organisation & périmètres' },
-  { key: 'membres', label: 'Membres & rôles' },
+  { key: 'qualite', label: 'Processus, non-conformités & satisfaction' },
+  { key: 'organisation', label: 'Organisation, périmètres & Trust Center' },
+  { key: 'membres', label: 'Membres, rôles & SSO' },
   { key: 'journal', label: 'Journal d’audit' },
 ] as const;
 
 export type PermissionModule = (typeof PERMISSION_MODULES)[number]['key'];
 
-export function modulePermission(role: MembershipRole, module: PermissionModule): ModulePermission {
+/** Jamais délégués à un rôle personnalisé : la gestion des accès (qui permettrait de s'octroyer le reste) et le journal, en lecture pour tous. */
+const FIXED_MODULES: ReadonlySet<PermissionModule> = new Set(['membres', 'journal']);
+
+/** Niveaux qu'un rôle personnalisé peut recevoir sur un module, du plus faible au plus fort. */
+export function grantableLevels(module: PermissionModule): readonly ModulePermission[] {
+  if (FIXED_MODULES.has(module)) return ['lecture'];
+  return module === 'audits' ? ['lecture', 'constat', 'gestion'] : ['lecture', 'gestion'];
+}
+
+export type CustomPermissions = Record<PermissionModule, ModulePermission>;
+
+/**
+ * Droits d'un rôle personnalisé, tels qu'ils s'appliquent. Tout ce qui est
+ * absent, inconnu ou non délégable vaut lecture : un droit n'existe que s'il
+ * a été accordé explicitement.
+ */
+export function parseCustomPermissions(raw: unknown): CustomPermissions {
+  const source = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  return Object.fromEntries(PERMISSION_MODULES.map(({ key }) => {
+    const wanted = Object.hasOwn(source, key) ? source[key] : undefined;
+    return [key, grantableLevels(key).find((l) => l === wanted) ?? 'lecture'];
+  })) as CustomPermissions;
+}
+
+/** Rôle personnalisé attribué à un membre. */
+export interface CustomRoleAccess {
+  id: string;
+  name: string;
+  permissions: CustomPermissions;
+}
+
+/**
+ * Droits effectifs d'un membre. Avec un rôle personnalisé, `role` vaut
+ * toujours « lecteur » (contrainte en base) : une vérification qui ne
+ * regarderait que le rôle refuse, elle n'accorde jamais trop.
+ */
+export interface Access {
+  role: MembershipRole;
+  custom: CustomRoleAccess | null;
+}
+
+/** Un rôle système seul, ou les droits effectifs d'un membre. */
+export type AccessSubject = MembershipRole | Access;
+
+export function accessLabel(access: Access): string {
+  return access.custom?.name ?? MEMBERSHIP_ROLE_LABEL[access.role];
+}
+
+function systemPermission(role: MembershipRole, module: PermissionModule): ModulePermission {
   switch (module) {
     case 'membres':
       return canManageMembers(role) ? 'gestion' : 'lecture';
     case 'organisation':
+    case 'revue_direction':
       return ['owner', 'direction', 'rssi', 'resp_qualite'].includes(role) ? 'gestion' : 'lecture';
     case 'journal':
       return 'lecture';
@@ -194,25 +251,27 @@ export function modulePermission(role: MembershipRole, module: PermissionModule)
       // modifie jamais les contrôles, risques ou documents qu'il audite.
       if (role === 'auditeur') return 'constat';
       return canManageControls(role) ? 'gestion' : 'lecture';
-    case 'revue_direction':
-      return ['owner', 'direction', 'rssi', 'resp_qualite'].includes(role) ? 'gestion' : 'lecture';
     default:
       return canManageControls(role) ? 'gestion' : 'lecture';
   }
 }
 
+export function modulePermission(subject: AccessSubject, module: PermissionModule): ModulePermission {
+  if (typeof subject === 'string') return systemPermission(subject, module);
+  return subject.custom ? subject.custom.permissions[module] : systemPermission(subject.role, module);
+}
+
 /** Écriture complète sur un module : création, modification, suppression. */
-export function canEditModule(role: MembershipRole, module: PermissionModule): boolean {
-  return modulePermission(role, module) === 'gestion';
+export function canEditModule(subject: AccessSubject, module: PermissionModule): boolean {
+  return modulePermission(subject, module) === 'gestion';
 }
 
 /**
  * Rédaction de constats d'audit : les gestionnaires du module et l'auditeur,
  * qui constate sans pouvoir modifier l'objet audité.
  */
-export function canRecordAuditFindings(role: MembershipRole): boolean {
-  const p = modulePermission(role, 'audits');
-  return p === 'gestion' || p === 'constat';
+export function canRecordAuditFindings(subject: AccessSubject): boolean {
+  return modulePermission(subject, 'audits') !== 'lecture';
 }
 
 /**
@@ -223,11 +282,11 @@ export function canRecordAuditFindings(role: MembershipRole): boolean {
 export type TenantAccessVerdict = 'autorise' | 'totp_requis' | 'refuse';
 
 export function tenantAccessVerdict(input: {
-  membershipRole: MembershipRole | null;
+  access: Access | null;
   twoFactorEnabled: boolean;
 }): TenantAccessVerdict {
-  if (input.membershipRole === null) return 'refuse';
-  if (totpRequiredForRole(input.membershipRole) && !input.twoFactorEnabled) {
+  if (input.access === null) return 'refuse';
+  if (totpRequired(input.access) && !input.twoFactorEnabled) {
     return 'totp_requis';
   }
   return 'autorise';

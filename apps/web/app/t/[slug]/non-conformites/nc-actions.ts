@@ -17,7 +17,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 import {
-  authorizeManager,
+  authorizeModule,
   isActionError,
   logFailure,
   type ActionResult,
@@ -30,7 +30,7 @@ const Source = z.enum(['interne', 'fournisseur', 'reclamation_client']);
 const Gravity = z.enum(['mineure', 'majeure', 'critique']);
 
 export async function createNcAction(slug: string, input: unknown): Promise<ActionResult<{ id: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'qualite');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({
     title: z.string().trim().min(2).max(200),
@@ -56,7 +56,7 @@ export async function createNcAction(slug: string, input: unknown): Promise<Acti
 }
 
 export async function updateNcAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'qualite');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({
     ncId: z.uuid(),
@@ -88,7 +88,7 @@ export async function updateNcAction(slug: string, input: unknown): Promise<Acti
 }
 
 export async function createCorrectiveActionAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'qualite');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ ncId: z.uuid(), title: z.string().trim().min(2).max(200) }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Action corrective invalide.') };
@@ -109,7 +109,7 @@ export async function createCorrectiveActionAction(slug: string, input: unknown)
 const TransitionSchema = z.object({ ncId: z.uuid(), transition: z.enum(['close', 'confirm', 'reopen']) });
 
 export async function transitionNcAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'qualite');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = TransitionSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Transition invalide.') };
@@ -129,7 +129,7 @@ export async function transitionNcAction(slug: string, input: unknown): Promise<
 }
 
 export async function getNcAction(slug: string, ncId: string): Promise<ActionResult<NcDetail>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'qualite');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.uuid().safeParse(ncId);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };

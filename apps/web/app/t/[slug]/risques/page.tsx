@@ -1,4 +1,4 @@
-import { canManageControls } from '@toron/core';
+import { canEditModule } from '@toron/core';
 import {
   ensureDefaultScale,
   getActiveScale,
@@ -29,8 +29,8 @@ export default async function RisquesPage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
-  if (!(await getOrganisationOverview(ctx.tenantId)).enabled('risques')) return <ModuleDisabled slug={slug} module="risques" role={ctx.role} />;
-  const canManage = canManageControls(ctx.role);
+  if (!(await getOrganisationOverview(ctx.tenantId)).enabled('risques')) return <ModuleDisabled slug={slug} module="risques" access={ctx.access} />;
+  const canManage = canEditModule(ctx.access, 'risques');
 
   const { risks, scale, scopes, controls, members } = await withTenant(
     appDb().db,

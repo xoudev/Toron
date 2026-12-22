@@ -1,4 +1,4 @@
-import { canManageControls } from '@toron/core';
+import { canEditModule } from '@toron/core';
 import {
   listAiSystems,
   listProcessing,
@@ -55,7 +55,7 @@ export default async function SystemesIaPage({
         <AiSystemsBoard
           slug={slug}
           today={today}
-          canManage={canManageControls(ctx.role)}
+          canManage={canEditModule(ctx.access, 'systemes_ia')}
           systems={systems}
           members={members.map((m) => ({ id: m.userId, name: m.name }))}
           suppliers={suppliers.map((s) => ({ id: s.id, name: s.name }))}

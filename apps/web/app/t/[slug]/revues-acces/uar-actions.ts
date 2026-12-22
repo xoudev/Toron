@@ -1,15 +1,15 @@
 'use server';
 
 import {
-  MEMBERSHIP_ROLE_LABEL,
   UAR_DECISIONS,
   UAR_DECISION_LABEL,
-  canManageControls,
+  accessLabel,
+  canEditModule,
   computeUarProgress,
   parseAccessReviewCsv,
   sha256Hex,
   suggestedValidUntil,
-  type MembershipRole,
+  totpRequired,
   type UarDecision,
 } from '@toron/core';
 import {
@@ -23,22 +23,20 @@ import {
   linkAccessReviewItemAction,
   listAccessReviewCampaigns,
   listAccessReviewItems,
+  listCustomRoles,
   listTenantMemberDetails,
   sealAccessReviewCampaign,
   withTenant,
   writeAuditEntry,
+  type CustomRoleRow,
+  type TenantMemberDetail,
 } from '@toron/db';
 import { revalidatePath } from 'next/cache';
 
 import { appDb } from '@/lib/db';
 import { todayParis } from '@/lib/format';
+import { memberAccess } from '@/lib/member-access';
 import { getTenantContext } from '@/lib/tenant-context-cache';
-
-const PRIVILEGED_ROLES: ReadonlySet<MembershipRole> = new Set([
-  'owner',
-  'direction',
-  'rssi',
-]);
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -59,19 +57,14 @@ function slugifyFilenamePart(raw: string): string {
   return clean || 'systeme';
 }
 
-function memberToUarItem(m: {
-  name: string;
-  email: string;
-  role: MembershipRole;
-  twoFactorEnabled: boolean;
-  memberSince: Date;
-}) {
+function memberToUarItem(m: TenantMemberDetail, customRoles: readonly CustomRoleRow[]) {
+  const access = memberAccess(m, customRoles);
   const since = m.memberSince.toISOString().slice(0, 10);
   return {
     accountName: m.name.trim().slice(0, 160) || m.email.slice(0, 160),
     accountEmail: m.email.trim().slice(0, 254) || null,
-    privilegeLevel: MEMBERSHIP_ROLE_LABEL[m.role] ?? m.role,
-    isPrivileged: PRIVILEGED_ROLES.has(m.role),
+    privilegeLevel: accessLabel(access),
+    isPrivileged: totpRequired(access),
     lastLoginAt: `${m.twoFactorEnabled ? '2FA active' : 'Sans 2FA'} (${since})`.slice(0, 60),
   };
 }
@@ -90,7 +83,7 @@ export async function createUarCampaignAction(
   | { ok: false; message: string }
 > {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'revues_acces')) {
     return { ok: false, message: 'Droits insuffisants pour créer une campagne de revue.' };
   }
 
@@ -132,11 +125,12 @@ export async function createUarCampaignAction(
     let importedCount = 0;
     if (importToronMembers) {
       const details = await listTenantMemberDetails(tx);
+      const customRoles = await listCustomRoles(tx);
       if (details.length > 0) {
         importedCount = await addAccessReviewItems(tx, {
           tenantId: ctx.tenantId,
           campaignId,
-          items: details.map(memberToUarItem),
+          items: details.map((m) => memberToUarItem(m, customRoles)),
         });
       }
     }
@@ -171,7 +165,7 @@ export async function importToronMembersToUarAction(
   | { ok: false; message: string }
 > {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'revues_acces')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
 
@@ -183,14 +177,15 @@ export async function importToronMembersToUarAction(
       return { ok: false as const, message: 'Campagne déjà clôturée et scellée.' };
     }
 
-    const [existing, details] = await Promise.all([
+    const [existing, details, customRoles] = await Promise.all([
       listAccessReviewItems(tx, campaignId),
       listTenantMemberDetails(tx),
+      listCustomRoles(tx),
     ]);
 
     const seen = new Set(existing.map((i) => dedupeKey(i.accountName, i.accountEmail)));
     const toInsert = details
-      .map(memberToUarItem)
+      .map((m) => memberToUarItem(m, customRoles))
       .filter((it) => {
         const key = dedupeKey(it.accountName, it.accountEmail);
         if (seen.has(key)) return false;
@@ -232,7 +227,7 @@ export async function importCsvToUarAction(
   | { ok: false; message: string }
 > {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'revues_acces')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
 
@@ -293,7 +288,7 @@ export async function addManualUarAccountAction(
   formData: FormData,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'revues_acces')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
 
@@ -358,7 +353,7 @@ export async function decideUarItemAction(
   justification?: string | null,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'revues_acces')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
   if (!(UAR_DECISIONS as readonly string[]).includes(decision)) {
@@ -415,7 +410,7 @@ export async function createActionFromUarItemAction(
   itemId: string,
 ): Promise<{ ok: true; actionId: string } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'revues_acces')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
 
@@ -496,7 +491,7 @@ export async function sealUarCampaignAction(
   | { ok: false; message: string }
 > {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'revues_acces')) {
     return { ok: false, message: 'Droits insuffisants pour clôturer et sceller la campagne.' };
   }
 
@@ -625,7 +620,7 @@ export async function deleteUarCampaignAction(
   campaignId: string,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'revues_acces')) {
     return { ok: false, message: 'Droits insuffisants pour supprimer une campagne.' };
   }
 

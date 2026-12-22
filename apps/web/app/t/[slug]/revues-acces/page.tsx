@@ -1,4 +1,4 @@
-import { canManageControls } from '@toron/core';
+import { canEditModule } from '@toron/core';
 import {
   listAccessReviewCampaigns,
   listAccessReviewItems,
@@ -49,7 +49,7 @@ export default async function RevuesAccesPage({
         <UarBoard
           slug={slug}
           today={todayParis()}
-          canEdit={canManageControls(ctx.role)}
+          canEdit={canEditModule(ctx.access, 'revues_acces')}
           currentUserId={ctx.userId}
           campaigns={campaigns}
           items={items}

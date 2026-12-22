@@ -16,7 +16,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 import {
-  authorizeManager,
+  authorizeModule,
   isActionError,
   logFailure,
   type ActionResult,
@@ -29,7 +29,7 @@ const Severity = z.enum(['mineur', 'majeur', 'critique']);
 const NotifKind = z.enum(['alerte_24h', 'notification_72h', 'rapport_30j', 'cnil_72h']);
 
 export async function createIncidentAction(slug: string, input: unknown): Promise<ActionResult<{ id: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'incidents');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ title: z.string().trim().min(2).max(200), description: z.string().trim().max(4000).optional().nullable(), severity: Severity }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Incident invalide : un intitulé (2 caractères min) et une sévérité sont requis.') };
@@ -48,7 +48,7 @@ export async function createIncidentAction(slug: string, input: unknown): Promis
 }
 
 export async function qualifyIncidentAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'incidents');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({
     incidentId: z.uuid(),
@@ -71,7 +71,7 @@ export async function qualifyIncidentAction(slug: string, input: unknown): Promi
 }
 
 export async function addEventAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'incidents');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ incidentId: z.uuid(), kind: z.string().trim().min(1).max(40), description: z.string().trim().min(1).max(2000) }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Événement invalide.') };
@@ -86,7 +86,7 @@ export async function addEventAction(slug: string, input: unknown): Promise<Acti
 }
 
 export async function markNotifSentAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'incidents');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ incidentId: z.uuid(), kind: NotifKind }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };
@@ -104,7 +104,7 @@ export async function markNotifSentAction(slug: string, input: unknown): Promise
 }
 
 export async function closeIncidentAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'incidents');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ incidentId: z.uuid(), rex: z.string().trim().max(4000).optional().nullable() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Clôture invalide.') };
@@ -127,7 +127,7 @@ export async function closeIncidentAction(slug: string, input: unknown): Promise
 }
 
 export async function getIncidentAction(slug: string, incidentId: string): Promise<ActionResult<IncidentDetail>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'incidents');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.uuid().safeParse(incidentId);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };

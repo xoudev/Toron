@@ -8,7 +8,7 @@ import {
 import { listPendingInvitationsForEmail, schema, type Db } from '@toron/db';
 import { APIError, BASE_ERROR_CODES, type BetterAuthOptions } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { createAuthMiddleware } from 'better-auth/api';
+import { createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { twoFactor } from 'better-auth/plugins';
 
 import type { PasswordResetHooks } from './password-reset.ts';
@@ -39,6 +39,18 @@ export interface AuthOptionsDeps {
    */
   backgroundTask?: (promise: Promise<unknown>) => void;
 }
+
+/**
+ * Une session ouverte par le SSO d'une organisation ne gère pas le compte :
+ * ni double authentification, ni mot de passe, ni autres sessions. Restent
+ * ouverts la lecture de la session, la déconnexion et les parcours qui
+ * n'utilisent pas la session courante. Un chemin finissant par « / » vaut préfixe.
+ */
+const SSO_SESSION_PATHS = [
+  '/get-session', '/sign-out', '/sign-in/', '/sign-up/', '/request-password-reset', '/reset-password', '/ok', '/error',
+] as const;
+const SSO_SESSION_REFUSAL =
+  'Connexion ouverte par le SSO de votre organisation : reconnectez-vous avec votre mot de passe pour gérer votre compte.';
 
 const LOG_MESSAGE_MAX_LENGTH = 300;
 
@@ -103,6 +115,12 @@ export function buildAuthOptions(deps: AuthOptionsDeps) {
       // (le réglage « hashed » de la bibliothèque le perdrait).
       storeIdentifier: { default: 'plain', overrides: { 'reset-password:': { hash: resetIdentifierStorage } } },
     },
+    session: {
+      additionalFields: {
+        // Posé par le retour SSO seulement ; jamais accepté d'un client.
+        ssoTenantId: { type: 'string', required: false, input: false },
+      },
+    },
     user: {
       additionalFields: {
         locale: { type: 'string', defaultValue: 'fr', input: false },
@@ -113,6 +131,10 @@ export function buildAuthOptions(deps: AuthOptionsDeps) {
         // Le GET à jeton valide le lien sans le consommer puis redirige
         // avec ?token= : fermé, comme dans proxy.ts.
         if (ctx.path === '/reset-password/:token') throw new APIError('NOT_FOUND');
+        if (!SSO_SESSION_PATHS.some((p) => ctx.path === p || (p.endsWith('/') && ctx.path.startsWith(p)))) {
+          const current = await getSessionFromCtx(ctx);
+          if (current?.session.ssoTenantId) throw new APIError('FORBIDDEN', { message: SSO_SESSION_REFUSAL });
+        }
         // En auto-hébergement (ALLOW_PUBLIC_SIGNUP=false), l'inscription libre
         // est fermée côté API : seules les adresses ayant une invitation en attente
         // peuvent créer un compte.

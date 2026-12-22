@@ -1,12 +1,13 @@
 'use server';
 
 import {
-  MEMBERSHIP_ROLES, SCOPE_KINDS, appError, assignableRoles, auditChainVerdict, canConfigureOrganisation, canManageMembers,
-  memberRemovalVerdict, memberRoleChangeVerdict, normalizeDocumentStyle, normalizeEmail, OPTIONAL_MODULES, type AuditChainVerdict,
+  MEMBERSHIP_ROLES, MEMBERSHIP_ROLE_LABEL, PERMISSION_MODULES, SCOPE_KINDS, appError, assignableRoles, auditChainVerdict, canConfigureOrganisation, canManageMembers,
+  memberRemovalVerdict, memberRoleChangeVerdict, normalizeDocumentStyle, normalizeEmail, OPTIONAL_MODULES, parseCustomPermissions, type AuditChainVerdict,
+  type Access, type MembershipRole,
 } from '@toron/core';
 import {
   applyOrgStyleToAllDocuments, countOwners, createInvitation, deleteCustomRole, deleteLegalEntity, deleteOrganisationScope, deleteSite, getMembership,
-  getOrganisationProfile, isEmailMember, removeMember, revokeInvitation, saveLegalEntity, saveOrganisationScope,
+  getOrganisationProfile, isEmailMember, listCustomRoles, removeMember, revokeInvitation, saveLegalEntity, saveOrganisationScope,
   saveSite, setDisabledModules, setMemberExpiration, updateMemberRole, updateOrganisationBranding, updateOrganisationProfile, upsertCustomRole, verifyAuditChain, withTenant, writeAuditEntry,
 } from '@toron/db';
 import { revalidatePath } from 'next/cache';
@@ -20,6 +21,9 @@ export type { ActionResult };
 
 const CONFIG_REFUSAL = 'La configuration de l’organisation est réservée au propriétaire, à la direction, au RSSI et au responsable qualité.';
 const MEMBER_REFUSAL = 'La gestion des membres est réservée au propriétaire et à la direction.';
+
+/** Un rôle personnalisé repose sur « lecteur » : il ne gère jamais les accès. */
+const managesMembers = (access: Access) => canManageMembers(access.role);
 
 const Uuid = z.uuid();
 const Name = z.string().trim().min(2, 'Nom trop court : 2 caractères minimum.').max(160, 'Nom trop long : 160 caractères maximum.');
@@ -293,31 +297,39 @@ export async function deleteScopeAction(slug: string, input: unknown): Promise<A
 
 // ── Membres & invitations ───────────────────────────────────────────────
 
+/** Rôle choisi à l'écran : un rôle système, ou « custom:<id> ». Un rôle personnalisé repose sur « lecteur ». */
+const AssignedRole = z.union([z.enum(MEMBERSHIP_ROLES), z.templateLiteral(['custom:', z.uuid()])], { error: 'Choisissez un rôle.' })
+  .transform((v): { role: MembershipRole; customRoleId: string | null } =>
+    v.startsWith('custom:') ? { role: 'lecteur', customRoleId: v.slice('custom:'.length) } : { role: v as MembershipRole, customRoleId: null });
+
+const ROLE_GONE = 'Ce rôle personnalisé n’existe plus : rechargez la page.';
+
 const InviteSchema = z.object({
   email: z.email('Adresse e-mail invalide : vérifiez la saisie.').max(254),
-  role: z.enum(MEMBERSHIP_ROLES, { error: 'Choisissez un rôle.' }),
+  role: AssignedRole,
 });
 
 export async function inviteMemberAction(slug: string, input: unknown): Promise<ActionResult<{ link: string; expiresAt: string; email: string }>> {
-  const auth = await authorizeRole(slug, canManageMembers, MEMBER_REFUSAL);
+  const auth = await authorizeRole(slug, managesMembers, MEMBER_REFUSAL);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = InviteSchema.safeParse(input);
   if (!parsed.success) return invalid(firstIssue(parsed.error, 'Invitation invalide.'));
-  const d = parsed.data;
-  if (d.role === 'owner') return invalid('Le rôle de propriétaire s’attribue à un membre existant, jamais par invitation.');
-  if (!assignableRoles(auth.role).includes(d.role)) return { ok: false, error: appError('ROLE_INSUFFISANT', 'Ce rôle dépasse vos droits d’attribution.') };
-  const email = normalizeEmail(d.email);
+  const { role, customRoleId } = parsed.data.role;
+  if (role === 'owner') return invalid('Le rôle de propriétaire s’attribue à un membre existant, jamais par invitation.');
+  if (!assignableRoles(auth.access.role).includes(role)) return { ok: false, error: appError('ROLE_INSUFFISANT', 'Ce rôle dépasse vos droits d’attribution.') };
+  const email = normalizeEmail(parsed.data.email);
   try {
     const created = await withTenant(appDb().db, auth.tenantId, async (tx) => {
-      if (await isEmailMember(tx, email)) return null;
-      const inv = await createInvitation(tx, { tenantId: auth.tenantId, email, role: d.role, invitedBy: auth.userId });
+      if (await isEmailMember(tx, email)) return { refused: appError('DEJA_MEMBRE', 'Cette adresse appartient déjà à un membre de l’organisation : modifiez son rôle dans la liste.') };
+      if (customRoleId && !(await listCustomRoles(tx)).some((r) => r.id === customRoleId)) return { refused: appError('INTROUVABLE', ROLE_GONE) };
+      const inv = await createInvitation(tx, { tenantId: auth.tenantId, email, role, customRoleId, invitedBy: auth.userId });
       await writeAuditEntry(tx, {
         tenantId: auth.tenantId, actorUserId: auth.userId, action: 'invitation.create', objectType: 'invitation',
-        objectId: inv.id, after: { role: d.role, expiresAt: inv.expiresAt }, ip: auth.ip, userAgent: auth.userAgent,
+        objectId: inv.id, after: { role, customRoleId, expiresAt: inv.expiresAt }, ip: auth.ip, userAgent: auth.userAgent,
       });
-      return inv;
+      return { refused: null, ...inv };
     });
-    if (!created) return { ok: false, error: appError('DEJA_MEMBRE', 'Cette adresse appartient déjà à un membre de l’organisation : modifiez son rôle dans la liste.') };
+    if (created.refused) return { ok: false, error: created.refused };
     revalidatePath(`/t/${slug}/parametres`);
     const base = env().BETTER_AUTH_URL.replace(/\/$/, '');
     return { ok: true, data: { link: `${base}/invitations/${created.token}`, expiresAt: created.expiresAt.toISOString(), email } };
@@ -327,7 +339,7 @@ export async function inviteMemberAction(slug: string, input: unknown): Promise<
 }
 
 export async function revokeInvitationAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeRole(slug, canManageMembers, MEMBER_REFUSAL);
+  const auth = await authorizeRole(slug, managesMembers, MEMBER_REFUSAL);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ id: Uuid }).safeParse(input);
   if (!parsed.success) return invalid('Invitation invalide : rechargez la page.');
@@ -346,25 +358,26 @@ export async function revokeInvitationAction(slug: string, input: unknown): Prom
 }
 
 export async function changeMemberRoleAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeRole(slug, canManageMembers, MEMBER_REFUSAL);
+  const auth = await authorizeRole(slug, managesMembers, MEMBER_REFUSAL);
   if (isActionError(auth)) return { ok: false, error: auth };
-  const parsed = z.object({ userId: Uuid, role: z.enum(MEMBERSHIP_ROLES) }).safeParse(input);
+  const parsed = z.object({ userId: Uuid, role: AssignedRole }).safeParse(input);
   if (!parsed.success) return invalid('Changement de rôle invalide : rechargez la page.');
-  const d = parsed.data;
+  const { userId, role: { role, customRoleId } } = parsed.data;
   try {
     const outcome = await withTenant(appDb().db, auth.tenantId, async (tx) => {
-      const target = await getMembership(tx, d.userId);
+      const target = await getMembership(tx, userId);
       if (!target) return { ok: false as const, reason: 'Ce membre ne fait plus partie de l’organisation : rechargez la page.' };
+      if (customRoleId && !(await listCustomRoles(tx)).some((r) => r.id === customRoleId)) return { ok: false as const, reason: ROLE_GONE };
       const verdict = memberRoleChangeVerdict({
-        actorRole: auth.role, actorUserId: auth.userId, targetUserId: d.userId, targetRole: target.role,
-        newRole: d.role, ownerCount: await countOwners(tx),
+        actorRole: auth.access.role, actorUserId: auth.userId, targetUserId: userId, targetRole: target.role,
+        newRole: role, ownerCount: await countOwners(tx),
       });
       if (!verdict.ok) return verdict;
-      if (target.role !== d.role) {
-        await updateMemberRole(tx, { tenantId: auth.tenantId, userId: d.userId, role: d.role });
+      if (target.role !== role || target.customRoleId !== customRoleId) {
+        await updateMemberRole(tx, { tenantId: auth.tenantId, userId, role, customRoleId });
         await writeAuditEntry(tx, {
           tenantId: auth.tenantId, actorUserId: auth.userId, action: 'membership.change_role', objectType: 'membership',
-          objectId: d.userId, before: { role: target.role }, after: { role: d.role }, ip: auth.ip, userAgent: auth.userAgent,
+          objectId: userId, before: { role: target.role, customRoleId: target.customRoleId }, after: { role, customRoleId }, ip: auth.ip, userAgent: auth.userAgent,
         });
       }
       return { ok: true as const };
@@ -381,7 +394,7 @@ export async function setMemberExpirationAction(
   slug: string,
   input: unknown,
 ): Promise<ActionResult> {
-  const auth = await authorizeRole(slug, canManageMembers, MEMBER_REFUSAL);
+  const auth = await authorizeRole(slug, managesMembers, MEMBER_REFUSAL);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ userId: Uuid, expiresOn: z.string().trim().regex(/^(\d{4}-\d{2}-\d{2})?$/, 'Date d’expiration invalide.') }).safeParse(input);
   if (!parsed.success) return invalid('Date d’expiration invalide.');
@@ -415,7 +428,7 @@ export async function setMemberExpirationAction(
 }
 
 export async function removeMemberAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeRole(slug, canManageMembers, MEMBER_REFUSAL);
+  const auth = await authorizeRole(slug, managesMembers, MEMBER_REFUSAL);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ userId: Uuid }).safeParse(input);
   if (!parsed.success) return invalid('Membre invalide : rechargez la page.');
@@ -425,7 +438,7 @@ export async function removeMemberAction(slug: string, input: unknown): Promise<
       const target = await getMembership(tx, d.userId);
       if (!target) return { ok: false as const, reason: 'Ce membre ne fait plus partie de l’organisation : rechargez la page.' };
       const verdict = memberRemovalVerdict({
-        actorRole: auth.role, actorUserId: auth.userId, targetUserId: d.userId, targetRole: target.role, ownerCount: await countOwners(tx),
+        actorRole: auth.access.role, actorUserId: auth.userId, targetUserId: d.userId, targetRole: target.role, ownerCount: await countOwners(tx),
       });
       if (!verdict.ok) return verdict;
       await removeMember(tx, { tenantId: auth.tenantId, userId: d.userId });
@@ -445,23 +458,34 @@ export async function removeMemberAction(slug: string, input: unknown): Promise<
 
 // ── Rôles personnalisés modulaires ──────────────────────────────────────
 
-const PermValue = z.enum(['gestion', 'constat', 'lecture', 'aucun']);
-
 const CustomRoleSchema = z.object({
   id: Uuid.optional(),
   name: z.string().trim().min(2, 'Nom de rôle requis (2 caractères min).').max(80),
   description: z.string().trim().max(400).optional().nullable(),
-  permissions: z.record(z.string(), PermValue),
+  permissions: z.partialRecord(
+    z.enum(PERMISSION_MODULES.map((m) => m.key)),
+    z.enum(['gestion', 'constat', 'lecture']),
+  ).transform(parseCustomPermissions),
 });
 
+const roleNameKey = (name: string) => name.trim().toLocaleLowerCase('fr');
+const SYSTEM_ROLE_NAMES = new Set(Object.values(MEMBERSHIP_ROLE_LABEL).map(roleNameKey));
+
 export async function saveCustomRoleAction(slug: string, input: unknown): Promise<ActionResult<{ id: string }>> {
-  const auth = await authorizeRole(slug, canManageMembers, MEMBER_REFUSAL);
+  const auth = await authorizeRole(slug, managesMembers, MEMBER_REFUSAL);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = CustomRoleSchema.safeParse(input);
   if (!parsed.success) return invalid(firstIssue(parsed.error, 'Rôle personnalisé invalide.'));
   const d = parsed.data;
   try {
-    const id = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+    const saved = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const existing = await listCustomRoles(tx);
+      const before = d.id ? existing.find((r) => r.id === d.id) : undefined;
+      if (d.id && !before) return { ok: false as const, error: appError('INTROUVABLE', ROLE_GONE) };
+      // Deux rôles de même nom seraient indiscernables au moment de les attribuer.
+      if (SYSTEM_ROLE_NAMES.has(roleNameKey(d.name)) || existing.some((r) => r.id !== d.id && roleNameKey(r.name) === roleNameKey(d.name))) {
+        return { ok: false as const, error: appError('NOM_PRIS', `Un rôle s’appelle déjà « ${d.name} » : choisissez un autre nom.`) };
+      }
       const roleId = await upsertCustomRole(tx, {
         tenantId: auth.tenantId,
         id: d.id,
@@ -475,36 +499,49 @@ export async function saveCustomRoleAction(slug: string, input: unknown): Promis
         action: d.id ? 'custom_role.update' : 'custom_role.create',
         objectType: 'custom_role',
         objectId: roleId,
+        before: before ? { name: before.name, permissions: before.permissions } : undefined,
         after: { name: d.name, permissions: d.permissions },
         ip: auth.ip,
         userAgent: auth.userAgent,
       });
-      return roleId;
+      return { ok: true as const, id: roleId };
     });
-    revalidatePath(`/t/${slug}/parametres`);
-    return { ok: true, data: { id } };
+    if (!saved.ok) return saved;
+    revalidateTenant(slug);
+    return { ok: true, data: { id: saved.id } };
   } catch (err) {
     return { ok: false, error: logFailure(err, appError('ECHEC_ROLE', 'Impossible d’enregistrer ce rôle personnalisé.')) };
   }
 }
 
 export async function deleteCustomRoleAction(slug: string, id: string): Promise<ActionResult> {
-  const auth = await authorizeRole(slug, canManageMembers, MEMBER_REFUSAL);
+  const auth = await authorizeRole(slug, managesMembers, MEMBER_REFUSAL);
   if (isActionError(auth)) return { ok: false, error: auth };
   if (!Uuid.safeParse(id).success) return invalid('Rôle invalide.');
   try {
-    await withTenant(appDb().db, auth.tenantId, async (tx) => {
-      await deleteCustomRole(tx, id);
+    const deleted = await withTenant(appDb().db, auth.tenantId, async (tx) => {
+      const res = await deleteCustomRole(tx, id);
+      if (!res.ok) return res;
       await writeAuditEntry(tx, {
         tenantId: auth.tenantId,
         actorUserId: auth.userId,
         action: 'custom_role.delete',
         objectType: 'custom_role',
         objectId: id,
+        before: { name: res.name },
         ip: auth.ip,
         userAgent: auth.userAgent,
       });
+      return res;
     });
+    if (!deleted.ok) {
+      return {
+        ok: false,
+        error: deleted.reason === 'attribue'
+          ? appError('ROLE_ATTRIBUE', `Ce rôle est attribué à ${deleted.memberCount} membre${deleted.memberCount > 1 ? 's' : ''} : donnez-leur un autre rôle avant de le supprimer.`)
+          : appError('INTROUVABLE', ROLE_GONE),
+      };
+    }
     revalidatePath(`/t/${slug}/parametres`);
     return { ok: true, data: undefined };
   } catch (err) {

@@ -42,7 +42,7 @@ export async function saveTicketIntegrationAction(
   formData: FormData,
 ): Promise<{ ok: true; id: string; message: string } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.access)) {
     return { ok: false, message: 'Droits insuffisants pour configurer le ticketing.' };
   }
 
@@ -143,7 +143,7 @@ export async function testTicketIntegrationAction(
   projects: { key: string; name: string }[];
 }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.access)) {
     return { ok: false, message: 'Droits insuffisants.', projects: [] };
   }
 
@@ -181,7 +181,7 @@ export async function deleteTicketIntegrationAction(
   id: string,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canConfigureOrganisation(ctx.access)) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
 

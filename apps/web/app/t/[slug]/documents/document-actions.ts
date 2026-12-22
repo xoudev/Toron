@@ -4,7 +4,8 @@ import { createHash } from 'node:crypto';
 
 import {
   appError,
-  canManageControls,
+  canEditModule,
+  canApproveVersion,
   canReadDocument,
   DOCUMENT_CLASSIFICATIONS,
   hardenDocumentHtml,
@@ -45,7 +46,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 import {
-  authorizeManager,
+  authorizeModule,
   authorizeRole,
   isActionError,
   logFailure,
@@ -86,7 +87,7 @@ export async function createDocumentAction(
   slug: string,
   input: unknown,
 ): Promise<ActionResult<{ documentId: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'documents');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = CreateSchema.safeParse(input);
   if (!parsed.success) {
@@ -126,7 +127,7 @@ export async function createDocumentAction(
 }
 
 export async function addVersionAction(slug: string, formData: FormData): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'documents');
   if (isActionError(auth)) return { ok: false, error: auth };
 
   const documentId = String(formData.get('documentId') ?? '');
@@ -157,7 +158,7 @@ export async function addVersionAction(slug: string, formData: FormData): Promis
     if (!scan.ok) return { ok: false, error: scan.error };
     const verdict = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ref = await getDocumentRef(tx, documentId);
-      if (!ref || !canReadDocument(auth.role, auth.userId, ref)) return 'refuse' as const;
+      if (!ref || !canReadDocument(auth.access, auth.userId, ref)) return 'refuse' as const;
       const versionId = await addVersion(tx, {
         tenantId: auth.tenantId,
         documentId,
@@ -188,7 +189,7 @@ export async function addVersionAction(slug: string, formData: FormData): Promis
 }
 
 export async function writeVersionAction(slug: string, input: unknown): Promise<ActionResult<{ versionId: string }>> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'documents');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z
     .object({
@@ -205,7 +206,7 @@ export async function writeVersionAction(slug: string, input: unknown): Promise<
   try {
     const out = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ref = await getDocumentRef(tx, d.documentId);
-      if (!ref || !canReadDocument(auth.role, auth.userId, ref)) return { denied: true as const };
+      if (!ref || !canReadDocument(auth.access, auth.userId, ref)) return { denied: true as const };
       const profile = await getOrganisationProfile(tx);
       const style = d.styleConfig ? normalizeDocumentStyle(d.styleConfig, profile.brandColor) : undefined;
       if (style) {
@@ -243,14 +244,14 @@ export async function writeVersionAction(slug: string, input: unknown): Promise<
 }
 
 export async function updateDocumentStyleAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'documents');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ documentId: z.uuid(), styleConfig: z.record(z.string(), z.unknown()) }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Configuration de style invalide.') };
   try {
     const ok = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ref = await getDocumentRef(tx, parsed.data.documentId);
-      if (!ref || !canReadDocument(auth.role, auth.userId, ref)) return false;
+      if (!ref || !canReadDocument(auth.access, auth.userId, ref)) return false;
       const prof = await getOrganisationProfile(tx);
       const style = normalizeDocumentStyle(parsed.data.styleConfig, prof.brandColor);
       await updateDocumentStyle(tx, parsed.data.documentId, style);
@@ -265,7 +266,7 @@ export async function updateDocumentStyleAction(slug: string, input: unknown): P
 }
 
 export async function setDocumentProcessAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'documents');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ documentId: z.uuid(), processId: z.uuid().nullable() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Rattachement invalide.') };
@@ -288,7 +289,7 @@ const UpdateSchema = z.object({
 });
 
 export async function updateDocumentAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'documents');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = UpdateSchema.safeParse(input);
   if (!parsed.success) {
@@ -299,7 +300,7 @@ export async function updateDocumentAction(slug: string, input: unknown): Promis
     const res = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ref = await getDocumentRef(tx, d.documentId);
       if (!ref) return 'introuvable' as const;
-      if (!canReadDocument(auth.role, auth.userId, ref)) return 'refuse' as const;
+      if (!canReadDocument(auth.access, auth.userId, ref)) return 'refuse' as const;
       if (d.ownerUserId && d.ownerUserId !== ref.ownerUserId && !(await isTenantMember(tx, d.ownerUserId))) return 'proprietaire' as const;
       const n = await updateDocument(tx, {
         documentId: d.documentId,
@@ -329,14 +330,14 @@ export async function updateDocumentAction(slug: string, input: unknown): Promis
 }
 
 export async function archiveDocumentAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'documents');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ documentId: z.uuid(), archived: z.boolean() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };
   try {
     const ok = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ref = await getDocumentRef(tx, parsed.data.documentId);
-      if (!ref || !canReadDocument(auth.role, auth.userId, ref)) return false;
+      if (!ref || !canReadDocument(auth.access, auth.userId, ref)) return false;
       await setDocumentArchived(tx, parsed.data.documentId, parsed.data.archived);
       await writeAuditEntry(tx, {
         tenantId: auth.tenantId,
@@ -359,14 +360,14 @@ export async function archiveDocumentAction(slug: string, input: unknown): Promi
 }
 
 export async function deleteDocumentAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'documents');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ documentId: z.uuid() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence invalide.') };
   try {
     const ok = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ref = await getDocumentRef(tx, parsed.data.documentId);
-      if (!ref || !canReadDocument(auth.role, auth.userId, ref)) return false;
+      if (!ref || !canReadDocument(auth.access, auth.userId, ref)) return false;
       const n = await deleteDocument(tx, parsed.data.documentId);
       if (n === 0) return false;
       await writeAuditEntry(tx, {
@@ -397,8 +398,8 @@ export async function getVersionBodyAction(slug: string, input: unknown): Promis
   try {
     const out = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const meta = await getDocumentAccessByVersion(tx, parsed.data.versionId);
-      if (!meta || !canReadDocument(auth.role, auth.userId, meta)) return { denied: true as const };
-      const body = await getVersionBody(tx, parsed.data.versionId, { publishedOnly: !canManageControls(auth.role) });
+      if (!meta || !canReadDocument(auth.access, auth.userId, meta)) return { denied: true as const };
+      const body = await getVersionBody(tx, parsed.data.versionId, { publishedOnly: !canEditModule(auth.access, 'documents') });
       return { denied: false as const, body };
     });
     if (out.denied) return { ok: false, error: appError('ACCES_REFUSE', 'Ce document est classifié : accès refusé.') };
@@ -419,9 +420,9 @@ export async function getVersionSnapshotAction(
   try {
     const out = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const meta = await getDocumentAccessByVersion(tx, parsed.data.versionId);
-      if (!meta || !canReadDocument(auth.role, auth.userId, meta)) return { denied: true as const };
+      if (!meta || !canReadDocument(auth.access, auth.userId, meta)) return { denied: true as const };
       const profile = await getOrganisationProfile(tx);
-      const snapshot = await getVersionSnapshot(tx, parsed.data.versionId, { publishedOnly: !canManageControls(auth.role) }, profile.brandColor);
+      const snapshot = await getVersionSnapshot(tx, parsed.data.versionId, { publishedOnly: !canEditModule(auth.access, 'documents') }, profile.brandColor);
       return { denied: false as const, snapshot };
     });
     if (out.denied) return { ok: false, error: appError('ACCES_REFUSE', 'Ce document est classifié : accès refusé.') };
@@ -432,14 +433,14 @@ export async function getVersionSnapshotAction(
 }
 
 export async function submitVersionForReviewAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'documents');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ versionId: z.uuid() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence de version invalide.') };
   try {
     const n = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const meta = await getDocumentAccessByVersion(tx, parsed.data.versionId);
-      if (!meta || !canReadDocument(auth.role, auth.userId, meta)) return -1;
+      if (!meta || !canReadDocument(auth.access, auth.userId, meta)) return -1;
       const affected = await submitVersionForReview(tx, parsed.data.versionId, auth.userId);
       if (affected > 0) {
         await writeAuditEntry(tx, {
@@ -464,14 +465,14 @@ export async function submitVersionForReviewAction(slug: string, input: unknown)
 }
 
 export async function returnVersionToDraftAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'documents');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ versionId: z.uuid(), comment: z.string().trim().max(2000).optional() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence de version invalide.') };
   try {
     const n = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const meta = await getDocumentAccessByVersion(tx, parsed.data.versionId);
-      if (!meta || !canReadDocument(auth.role, auth.userId, meta)) return -1;
+      if (!meta || !canReadDocument(auth.access, auth.userId, meta)) return -1;
       const affected = await returnVersionToDraft(tx, parsed.data.versionId, parsed.data.comment ?? null);
       if (affected > 0) {
         await writeAuditEntry(tx, {
@@ -497,14 +498,18 @@ export async function returnVersionToDraftAction(slug: string, input: unknown): 
 }
 
 export async function publishVersionAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeRole(
+    slug,
+    canApproveVersion,
+    'Publier vaut approbation : soumettez cette version, un propriétaire, la direction, le RSSI ou le responsable qualité l’approuvera.',
+  );
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ versionId: z.uuid(), comment: z.string().trim().max(2000).optional() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence de version invalide.') };
   try {
     const n = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const meta = await getDocumentAccessByVersion(tx, parsed.data.versionId);
-      if (!meta || !canReadDocument(auth.role, auth.userId, meta)) return -1;
+      if (!meta || !canReadDocument(auth.access, auth.userId, meta)) return -1;
       const affected = await publishVersion(tx, parsed.data.versionId, {
         approvedBy: auth.userId,
         comment: parsed.data.comment ?? null,
@@ -548,8 +553,8 @@ export async function getVersionsAction(
   try {
     const out = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ref = await getDocumentRef(tx, parsed.data.documentId);
-      if (!ref || !canReadDocument(auth.role, auth.userId, ref)) return { denied: true as const };
-      const list = await listVersions(tx, parsed.data.documentId, { publishedOnly: !canManageControls(auth.role) });
+      if (!ref || !canReadDocument(auth.access, auth.userId, ref)) return { denied: true as const };
+      const list = await listVersions(tx, parsed.data.documentId, { publishedOnly: !canEditModule(auth.access, 'documents') });
       const latest = await latestSemver(tx, parsed.data.documentId);
       return { denied: false as const, versions: list, next: nextSemver(latest) };
     });
@@ -577,7 +582,7 @@ export async function getAcknowledgementsAction(slug: string, input: unknown): P
   try {
     const status = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ref = await getDocumentRef(tx, parsed.data.documentId);
-      if (!ref || !canReadDocument(auth.role, auth.userId, ref)) return 'refuse' as const;
+      if (!ref || !canReadDocument(auth.access, auth.userId, ref)) return 'refuse' as const;
       return getAcknowledgementStatus(tx, parsed.data.documentId);
     });
     if (status === 'refuse') return { ok: false, error: appError('ACCES_REFUSE', 'Accès refusé sur ce document.') };
@@ -591,7 +596,7 @@ export async function getAcknowledgementsAction(slug: string, input: unknown): P
         acknowledgedByMe: mine?.acknowledgedAt ?? null,
         acknowledged: status.version ? status.members.filter((m) => m.acknowledgedAt).length : 0,
         total: status.members.length,
-        members: canManageControls(auth.role) ? status.members.map((m) => ({ name: m.name, acknowledgedAt: m.acknowledgedAt })) : null,
+        members: canEditModule(auth.access, 'documents') ? status.members.map((m) => ({ name: m.name, acknowledgedAt: m.acknowledgedAt })) : null,
       },
     };
   } catch (err) {
@@ -600,7 +605,7 @@ export async function getAcknowledgementsAction(slug: string, input: unknown): P
 }
 
 export async function setAcknowledgementRequiredAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'documents');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ documentId: z.uuid(), required: z.boolean() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Demande invalide : rechargez la page.') };
@@ -631,7 +636,7 @@ export async function acknowledgeDocumentAction(slug: string, input: unknown): P
   try {
     const result = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ref = await getDocumentRef(tx, parsed.data.documentId);
-      if (!ref || !canReadDocument(auth.role, auth.userId, ref)) return { outcome: 'refuse' as const };
+      if (!ref || !canReadDocument(auth.access, auth.userId, ref)) return { outcome: 'refuse' as const };
       const r = await acknowledgeDocument(tx, { tenantId: auth.tenantId, documentId: parsed.data.documentId, userId: auth.userId });
       if (r.outcome === 'accepte') {
         await writeAuditEntry(tx, {
@@ -663,7 +668,7 @@ export async function getDocumentRequirementsAction(
   try {
     const out = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ref = await getDocumentRef(tx, parsed.data.documentId);
-      if (!ref || !canReadDocument(auth.role, auth.userId, ref)) return { denied: true as const };
+      if (!ref || !canReadDocument(auth.access, auth.userId, ref)) return { denied: true as const };
       return { denied: false as const, ids: await listDocumentRequirementIds(tx, parsed.data.documentId) };
     });
     if (out.denied) return { ok: false, error: appError('ACCES_REFUSE', 'Accès refusé sur ce document.') };
@@ -674,7 +679,7 @@ export async function getDocumentRequirementsAction(
 }
 
 export async function toggleDocumentRequirementAction(slug: string, input: unknown): Promise<ActionResult> {
-  const auth = await authorizeManager(slug);
+  const auth = await authorizeModule(slug, 'documents');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ documentId: z.uuid(), requirementId: z.uuid(), linked: z.boolean() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: appError('SAISIE_INVALIDE', 'Référence d’exigence invalide.') };

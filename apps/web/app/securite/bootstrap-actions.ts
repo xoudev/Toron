@@ -4,18 +4,17 @@ import { appError } from '@toron/core';
 import { getBootstrapAdminStatus, revokeBootstrapAdmins, schema } from '@toron/db';
 import { and, eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { headers } from 'next/headers';
 
 import { logFailure, type ActionResult } from '@/lib/action-guard';
-import { auth } from '@/lib/auth';
 import { authDb } from '@/lib/db';
+import { getAccountSession } from '@/lib/session';
 
 export async function revokeBootstrapAdminAction(): Promise<
   ActionResult<{ revokedCount: number; selfRevoked: boolean }>
 > {
-  const session = await auth().api.getSession({ headers: await headers() });
+  const session = await getAccountSession();
   if (!session) {
-    return { ok: false, error: appError('NON_CONNECTE', 'Connectez-vous pour effectuer cette action.') };
+    return { ok: false, error: appError('NON_CONNECTE', 'Connectez-vous par e-mail et mot de passe pour effectuer cette action.') };
   }
 
   try {

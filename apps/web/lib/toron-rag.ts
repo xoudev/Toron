@@ -21,7 +21,7 @@ import {
   stripHtmlToPlainText,
   validateLocalAiEndpoint,
   type LiveTenantSnapshot,
-  type MembershipRole,
+  type Access,
   type RagChunk,
   type RagCitation,
   type RagHit,
@@ -144,14 +144,14 @@ export async function probeLocalAiServer(endpointUrl: string): Promise<LocalAiPr
 
 /**
  * Construit le corpus RAG et l'instantané KPI temps réel du tenant dans la transaction RLS.
- * Contrôle strict RBAC sur chaque document via canReadDocument(role, userId, doc) AVANT indexation.
+ * Contrôle strict RBAC sur chaque document via canReadDocument(access, userId, doc) AVANT indexation.
  */
 export async function collectTenantRagContext(
   tx: TenantTx,
   input: {
     slug: string;
     tenantName: string;
-    role: MembershipRole;
+    access: Access;
     userId: string;
   },
 ): Promise<TenantRagContext> {
@@ -200,8 +200,8 @@ export async function collectTenantRagContext(
   });
 
   // 2. Documents autorisés UNIQUEMENT (zéro fuite Confidentiel / Restreint)
-  const authorizedDocs = allDocs.filter((doc) => canReadDocument(input.role, input.userId, doc));
-  const canReadDrafts = canEditModule(input.role, 'documents');
+  const authorizedDocs = allDocs.filter((doc) => canReadDocument(input.access, input.userId, doc));
+  const canReadDrafts = canEditModule(input.access, 'documents');
 
   const prioritizedDocs = [...authorizedDocs]
     .sort((a, b) => {

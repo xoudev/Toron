@@ -1,7 +1,7 @@
 import {
   DOCUMENT_TYPE_LABEL,
   buildDocumentExportFilename,
-  canManageControls,
+  canEditModule,
   canReadDocument,
 } from '@toron/core';
 import {
@@ -47,12 +47,12 @@ export async function GET(
   const res = await withTenant(appDb().db, ctx.tenantId, async (tx) => {
     const meta = await getDocumentAccessByVersion(tx, versionId);
     if (!meta) return { status: 404 as const };
-    if (!canReadDocument(ctx.role, ctx.userId, meta)) return { status: 403 as const };
+    if (!canReadDocument(ctx.access, ctx.userId, meta)) return { status: 403 as const };
     const profile = await getOrganisationProfile(tx);
     const snapshot = await getVersionSnapshot(
       tx,
       versionId,
-      { publishedOnly: !canManageControls(ctx.role) },
+      { publishedOnly: !canEditModule(ctx.access, 'documents') },
       profile.brandColor,
       profile.docStyleConfig,
     );

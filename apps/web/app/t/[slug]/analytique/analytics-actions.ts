@@ -1,6 +1,6 @@
 'use server';
 
-import { canManageControls } from '@toron/core';
+import { canEditModule } from '@toron/core';
 import {
   captureComplianceSnapshot,
   getDashboardMetrics,
@@ -19,7 +19,7 @@ export async function captureSnapshotAction(
   slug: string,
 ): Promise<{ ok: true; date: string } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'referentiels')) {
     return { ok: false, message: 'Droits insuffisants pour capturer un instantané.' };
   }
 

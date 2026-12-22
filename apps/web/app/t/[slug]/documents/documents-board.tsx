@@ -73,6 +73,7 @@ function onEnter(e: KeyboardEvent<HTMLTableRowElement>, open: () => void) {
 export function DocumentsBoard({
   slug,
   canManage,
+  canApprove,
   currentUserId,
   documents,
   scopes,
@@ -82,6 +83,7 @@ export function DocumentsBoard({
 }: {
   slug: string;
   canManage: boolean;
+  canApprove: boolean;
   currentUserId: string;
   documents: DocumentSummary[];
   scopes: ScopeSummary[];
@@ -287,6 +289,7 @@ export function DocumentsBoard({
           slug={slug}
           doc={open}
           canManage={canManage}
+          canApprove={canApprove}
           members={members}
           processes={processes}
           requirements={requirements}
@@ -574,6 +577,7 @@ function VersionsDrawer({
   slug,
   doc,
   canManage,
+  canApprove,
   members,
   processes,
   requirements,
@@ -582,6 +586,7 @@ function VersionsDrawer({
   slug: string;
   doc: DocumentSummary;
   canManage: boolean;
+  canApprove: boolean;
   members: TenantMember[];
   processes: ProcessOption[];
   requirements: RequirementOption[];
@@ -798,13 +803,13 @@ function VersionsDrawer({
                   {canManage && v.status === 'brouillon' ? (
                     <>
                       <button className="btn btn-ghost btn-sm" disabled={pending} onClick={() => submitReview(v.id)}>Soumettre</button>
-                      <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => publish(v.id)}>Publier</button>
+                      {canApprove ? <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => publish(v.id)}>Publier</button> : null}
                     </>
                   ) : null}
                   {canManage && v.status === 'en_revue' ? (
                     <>
                       <button className="btn btn-ghost btn-sm" disabled={pending} onClick={() => returnDraft(v.id)}>Renvoyer</button>
-                      <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => publish(v.id)}>Approuver &amp; publier</button>
+                      {canApprove ? <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => publish(v.id)}>Approuver &amp; publier</button> : null}
                     </>
                   ) : null}
                 </div>

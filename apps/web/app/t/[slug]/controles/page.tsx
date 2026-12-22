@@ -1,4 +1,4 @@
-import { canManageControls, canRecordControlReview } from '@toron/core';
+import { canEditModule, canRecordControlReview } from '@toron/core';
 import { activeFrameworkCoverage, listAdoptedTemplateKeys, listControlLibrary, listTenantMembers, withTenant } from '@toron/db';
 import { CONTROL_TEMPLATE_DOMAINS, controlTemplates } from '@toron/frameworks';
 import { ThemeToggle, Topbar } from '@toron/ui';
@@ -64,8 +64,8 @@ export default async function ControlesPage({ params }: { params: Promise<{ slug
         <ControlLibrary
           slug={slug}
           today={today}
-          canManage={canManageControls(ctx.role)}
-          canReview={canRecordControlReview(ctx.role)}
+          canManage={canEditModule(ctx.access, 'referentiels')}
+          canReview={canRecordControlReview(ctx.access)}
           exceptionsEnabled={overview.enabled('derogations')}
           controls={controls}
           members={members}

@@ -1,9 +1,11 @@
-import type {
-  ConnectorCheckItem,
-  ConnectorKind,
-  PbcStatus,
-  TrustCertification,
-  TrustFaqItem,
+import {
+  parseCustomPermissions,
+  type ConnectorCheckItem,
+  type ConnectorKind,
+  type CustomPermissions,
+  type PbcStatus,
+  type TrustCertification,
+  type TrustFaqItem,
 } from '@toron/core';
 import { and, desc, eq, sql } from 'drizzle-orm';
 
@@ -737,7 +739,8 @@ export interface CustomRoleRow {
   id: string;
   name: string;
   description: string | null;
-  permissions: Record<string, 'gestion' | 'constat' | 'lecture' | 'aucun'>;
+  permissions: CustomPermissions;
+  memberCount: number;
   createdAt: Date;
 }
 
@@ -749,19 +752,11 @@ export async function listCustomRoles(tx: TenantTx): Promise<CustomRoleRow[]> {
       description: schema.customRoles.description,
       permissions: schema.customRoles.permissions,
       createdAt: schema.customRoles.createdAt,
+      memberCount: sql<number>`(SELECT count(*)::integer FROM memberships m WHERE m.custom_role_id = custom_roles.id)`,
     })
     .from(schema.customRoles)
     .orderBy(schema.customRoles.createdAt);
-  return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    description: r.description,
-    permissions:
-      r.permissions && typeof r.permissions === 'object'
-        ? (r.permissions as Record<string, 'gestion' | 'constat' | 'lecture' | 'aucun'>)
-        : {},
-    createdAt: r.createdAt,
-  }));
+  return rows.map((r) => ({ ...r, permissions: parseCustomPermissions(r.permissions) }));
 }
 
 export async function upsertCustomRole(
@@ -771,7 +766,7 @@ export async function upsertCustomRole(
     id?: string;
     name: string;
     description?: string | null;
-    permissions: Record<string, 'gestion' | 'constat' | 'lecture' | 'aucun'>;
+    permissions: CustomPermissions;
   },
 ): Promise<string> {
   if (input.id) {
@@ -799,8 +794,15 @@ export async function upsertCustomRole(
   return inserted!.id;
 }
 
-export async function deleteCustomRole(tx: TenantTx, id: string): Promise<void> {
+export type DeleteCustomRoleResult = { ok: true; name: string } | { ok: false; reason: 'introuvable' } | { ok: false; reason: 'attribue'; memberCount: number };
+
+/** Un rôle encore attribué ne se supprime pas : ses membres perdraient leurs droits sans prévenir. */
+export async function deleteCustomRole(tx: TenantTx, id: string): Promise<DeleteCustomRoleResult> {
+  const role = (await listCustomRoles(tx)).find((r) => r.id === id);
+  if (!role) return { ok: false, reason: 'introuvable' };
+  if (role.memberCount > 0) return { ok: false, reason: 'attribue', memberCount: role.memberCount };
   await tx.delete(schema.customRoles).where(eq(schema.customRoles.id, id));
+  return { ok: true, name: role.name };
 }
 
 // ── 9. MODÈLES DE QUESTIONNAIRES CRÉABLES PAR L'ENTREPRISE ──────────────

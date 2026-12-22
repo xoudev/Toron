@@ -73,7 +73,7 @@ export async function requestExceptionAction(slug: string, input: unknown): Prom
       if (d.renewedFromId) {
         const origin = await getExceptionRef(tx, d.renewedFromId);
         if (!origin) return { kind: 'introuvable' as const };
-        const verdict = exceptionRenewalVerdict({ role: auth.role, actorUserId: auth.userId }, origin);
+        const verdict = exceptionRenewalVerdict({ access: auth.access, actorUserId: auth.userId }, origin);
         if (!verdict.ok) return { kind: 'refus' as const, reason: verdict.reason };
       }
       if (!(await isTenantMember(tx, ownerUserId))) return { kind: 'responsable' as const };
@@ -129,7 +129,7 @@ export async function updateExceptionAction(slug: string, input: unknown): Promi
     const res = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ref = await getExceptionRef(tx, d.exceptionId);
       if (!ref) return { kind: 'introuvable' as const };
-      const verdict = exceptionEditVerdict({ role: auth.role, actorUserId: auth.userId }, ref);
+      const verdict = exceptionEditVerdict({ access: auth.access, actorUserId: auth.userId }, ref);
       if (!verdict.ok) return { kind: 'refus' as const, reason: verdict.reason };
       const ownerUserId = d.ownerUserId ?? ref.ownerUserId;
       if (!(await isTenantMember(tx, ownerUserId))) return { kind: 'responsable' as const };
@@ -185,7 +185,7 @@ export async function decideExceptionAction(slug: string, input: unknown): Promi
     const res = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ref = await getExceptionRef(tx, d.exceptionId);
       if (!ref) return { kind: 'introuvable' as const };
-      const verdict = exceptionDecisionVerdict({ role: auth.role, actorUserId: auth.userId }, ref);
+      const verdict = exceptionDecisionVerdict({ access: auth.access, actorUserId: auth.userId }, ref);
       if (!verdict.ok) return { kind: 'refus' as const, reason: verdict.reason };
       const n = await decideException(tx, { exceptionId: d.exceptionId, decidedBy: auth.userId, approve: d.approve, note: d.note });
       if (n === 0) return { kind: 'tranchee' as const };
@@ -228,7 +228,7 @@ export async function closeExceptionAction(slug: string, input: unknown): Promis
     const res = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const ref = await getExceptionRef(tx, d.exceptionId);
       if (!ref) return { kind: 'introuvable' as const };
-      const verdict = exceptionCloseVerdict({ role: auth.role, actorUserId: auth.userId }, ref);
+      const verdict = exceptionCloseVerdict({ access: auth.access, actorUserId: auth.userId }, ref);
       if (!verdict.ok) return { kind: 'refus' as const, reason: verdict.reason };
       const n = await closeException(tx, { exceptionId: d.exceptionId, closedBy: auth.userId, note: d.note });
       if (n === 0) return { kind: 'close' as const };

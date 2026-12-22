@@ -9,7 +9,7 @@ import {
   WORKFLOW_OPERATORS,
   WORKFLOW_STEP_KINDS,
   WORKFLOW_TRIGGERS,
-  canManageControls,
+  canEditModule,
   evaluateWorkflowConditions,
   normalizeIp,
   normalizeWorkflowDefinition,
@@ -124,7 +124,7 @@ export async function saveWorkflowRuleAction(
   input: SaveWorkflowRuleInput,
 ): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'automatisations')) {
     return { ok: false, message: 'Droits insuffisants pour enregistrer un workflow.' };
   }
 
@@ -226,7 +226,7 @@ export async function installBlueprintAction(
   blueprintKey: string,
 ): Promise<{ ok: true; id: string; name: string } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'automatisations')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
 
@@ -276,7 +276,7 @@ export async function simulateWorkflowAction(
   workflowDefinition: WorkflowDefinition,
 ): Promise<WorkflowSimulationResult | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'automatisations')) {
     return { ok: false, message: 'Droits insuffisants pour simuler un workflow.' };
   }
 
@@ -349,7 +349,7 @@ export async function installStarterAutomationsAction(
   slug: string,
 ): Promise<{ ok: true; createdCount: number; skippedCount: number } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'automatisations')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
 
@@ -403,7 +403,7 @@ export async function toggleAutomationRuleAction(
   enabled: boolean,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'automatisations')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
   const idCheck = RuleIdSchema.safeParse(ruleId);
@@ -436,7 +436,7 @@ export async function deleteAutomationRuleAction(
   ruleId: string,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'automatisations')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
   const idCheck = RuleIdSchema.safeParse(ruleId);
@@ -468,7 +468,7 @@ export async function runAutomationRuleNowAction(
   ruleId: string,
 ): Promise<({ ok: true } & AutomationRunResult) | { ok: false; message: string }> {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'automatisations')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
   const idCheck = RuleIdSchema.safeParse(ruleId);
@@ -498,7 +498,7 @@ export async function runAllActiveAutomationsAction(
   | { ok: false; message: string }
 > {
   const ctx = await getTenantContext(slug);
-  if (ctx.verdict !== 'autorise' || !canManageControls(ctx.role)) {
+  if (ctx.verdict !== 'autorise' || !canEditModule(ctx.access, 'automatisations')) {
     return { ok: false, message: 'Droits insuffisants.' };
   }
 

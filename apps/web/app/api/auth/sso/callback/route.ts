@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 
 import { normalizeEmail, type MembershipRole } from '@toron/core';
-import { jitProvisionSsoMembership, resolveSsoConfig, schema } from '@toron/db';
+import { jitProvisionSsoMembership, resolveMemberAccess, resolveSsoConfig, schema } from '@toron/db';
 import { decryptIntegrationSecret, safeFetch } from '@toron/integrations';
 import { sql } from 'drizzle-orm';
 import { cookies } from 'next/headers';
@@ -174,7 +174,8 @@ export async function GET(req: Request) {
         .values({
           email,
           name: displayName,
-          emailVerified: true,
+          // Seul le fournisseur choisi par l'exploitant fait foi sur une adresse.
+          emailVerified: !tenantId,
         })
         .returning({ id: schema.users.id });
       userId = inserted!.id;
@@ -182,6 +183,12 @@ export async function GET(req: Request) {
 
     if (jitProvisioning && tenantId) {
       await jitProvisionSsoMembership(db, tenantId, userId, defaultRole);
+    }
+    // Une organisation n'authentifie que ses membres : son fournisseur
+    // d'identité peut affirmer n'importe quelle adresse.
+    if (tenantId && !(await resolveMemberAccess(db, tenantId, userId))) {
+      logSecurityEvent('sso.not_a_member', { route: '/api/auth/sso/callback', tenantSlug: tenantSlug ?? undefined, status: 302 }, 'warn');
+      return NextResponse.redirect(new URL('/connexion?sso_err=unknown_user', baseUrl));
     }
 
     const sessionToken = randomBytes(32).toString('base64url');
@@ -193,12 +200,12 @@ export async function GET(req: Request) {
       expiresAt,
       ipAddress: null,
       userAgent: 'oidc-sso',
+      ssoTenantId: tenantId,
     });
 
-    const fallbackDest = tenantSlug ? `/t/${tenantSlug}` : '/organisations';
-    const suite = saved.suite && saved.suite !== '/organisations'
-      ? safeInternalPath(saved.suite)
-      : fallbackDest;
+    const tenantHome = tenantSlug ? `/t/${tenantSlug}` : null;
+    const wanted = safeInternalPath(saved.suite ?? null);
+    const suite = tenantHome && wanted !== tenantHome && !wanted.startsWith(`${tenantHome}/`) ? tenantHome : wanted;
     const res = NextResponse.redirect(new URL(suite, baseUrl));
     const secure = baseUrl.startsWith('https://');
     const cookieName = secure ? '__Secure-better-auth.session_token' : 'better-auth.session_token';

@@ -2,7 +2,8 @@
 
 import {
   INVITATION_STATE_LABEL, MEMBERSHIP_ROLES, MEMBERSHIP_ROLE_LABEL, MEMBERSHIP_ROLE_PURPOSE, PERMISSION_MODULES,
-  assignableRoles, invitationState, modulePermission, totpRequiredForRole, type MembershipRole, type ModulePermission,
+  accessLabel, assignableRoles, grantableLevels, invitationState, modulePermission, parseCustomPermissions, totpRequired,
+  type Access, type CustomPermissions, type MembershipRole, type ModulePermission, type PermissionModule,
 } from '@toron/core';
 import type { CustomRoleRow, InvitationRow, TenantMemberDetail } from '@toron/db';
 import { Dialog } from '@toron/ui';
@@ -12,6 +13,7 @@ import { useState, useTransition } from 'react';
 import { copyToClipboard } from '@/lib/clipboard';
 import { initials } from '@/lib/format';
 import { keepValues } from '@/lib/forms';
+import { memberAccess } from '@/lib/member-access';
 
 import {
   changeMemberRoleAction,
@@ -24,8 +26,38 @@ import {
 } from './actions';
 import type { Viewer } from './parametres-client';
 
-const PERM_LABEL: Record<ModulePermission, string> = { gestion: 'Gestion', constat: 'Constats', lecture: 'Lecture', aucun: 'Aucun' };
-const PERM_CYCLE: ModulePermission[] = ['aucun', 'lecture', 'constat', 'gestion'];
+const PERM_LABEL: Record<ModulePermission, string> = { gestion: 'Gestion', constat: 'Constats', lecture: 'Lecture' };
+
+/** Clé d'un rôle dans les listes et la matrice : rôle système ou « custom:<id> ». */
+const customKey = (id: string) => `custom:${id}`;
+const memberRoleKey = (m: TenantMemberDetail) => (m.customRoleId ? customKey(m.customRoleId) : m.role);
+function accessOfKey(key: string, customRoles: readonly CustomRoleRow[]): Access {
+  const custom = customRoles.find((r) => customKey(r.id) === key);
+  return custom ? { role: 'lecteur', custom } : { role: key as MembershipRole, custom: null };
+}
+function rolePurpose(access: Access, customRoles: readonly CustomRoleRow[]): string {
+  if (!access.custom) return MEMBERSHIP_ROLE_PURPOSE[access.role];
+  const role = customRoles.find((r) => r.id === access.custom!.id);
+  const managed = PERMISSION_MODULES.filter((m) => access.custom!.permissions[m.key] === 'gestion').map((m) => m.label);
+  return `${role?.description ? `${role.description}. ` : ''}${managed.length > 0 ? `Gère : ${managed.join(', ')}. Le reste en lecture.` : 'Lecture seule sur tous les modules.'}`;
+}
+
+function RoleOptions({ systemRoles, allowed, customRoles }: {
+  systemRoles: readonly MembershipRole[]; allowed: readonly MembershipRole[]; customRoles: readonly CustomRoleRow[];
+}) {
+  return (
+    <>
+      <optgroup label="Rôles Toron">
+        {systemRoles.map((r) => <option key={r} value={r} disabled={!allowed.includes(r)}>{MEMBERSHIP_ROLE_LABEL[r]}</option>)}
+      </optgroup>
+      {customRoles.length > 0 ? (
+        <optgroup label="Rôles de votre organisation">
+          {customRoles.map((r) => <option key={r.id} value={customKey(r.id)}>{r.name}</option>)}
+        </optgroup>
+      ) : null}
+    </>
+  );
+}
 
 function fmtDate(d: Date): string {
   return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -46,10 +78,11 @@ export function SectionMembres({ slug, viewer, members, invitations, customRoles
         slug={slug}
         viewer={viewer}
         members={members}
+        customRoles={customRoles}
         highlightedRole={highlightedRole}
         onHighlightRole={setHighlightedRole}
       />
-      {viewer.canManageMembers ? <InviteCard slug={slug} viewer={viewer} invitations={invitations} /> : null}
+      {viewer.canManageMembers ? <InviteCard slug={slug} viewer={viewer} invitations={invitations} customRoles={customRoles} /> : null}
       <PermissionMatrix
         slug={slug}
         viewer={viewer}
@@ -65,29 +98,32 @@ function MembersCard({
   slug,
   viewer,
   members,
+  customRoles,
   highlightedRole,
   onHighlightRole,
 }: {
   slug: string;
   viewer: Viewer;
   members: TenantMemberDetail[];
+  customRoles: CustomRoleRow[];
   highlightedRole: string | null;
   onHighlightRole: (roleKey: string | null) => void;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<TenantMemberDetail | null>(null);
-  const [changing, setChanging] = useState<{ member: TenantMemberDetail; role: MembershipRole } | null>(null);
+  const [changing, setChanging] = useState<{ member: TenantMemberDetail; roleKey: string } | null>(null);
+  const changingAccess = changing ? accessOfKey(changing.roleKey, customRoles) : null;
   const [pending, start] = useTransition();
   const allowed = assignableRoles(viewer.role);
 
-  function changeRole(m: TenantMemberDetail, role: MembershipRole) {
+  function changeRole(m: TenantMemberDetail, roleKey: string) {
     setError(null);
     start(async () => {
-      const res = await changeMemberRoleAction(slug, { userId: m.userId, role });
+      const res = await changeMemberRoleAction(slug, { userId: m.userId, role: roleKey });
       if (res.ok) {
         setChanging(null);
-        onHighlightRole(role);
+        onHighlightRole(roleKey);
         router.refresh();
       } else setError(res.error.message);
     });
@@ -119,7 +155,7 @@ function MembersCard({
         <div>
           <h2>Membres ({members.length})</h2>
           <p className="hint">
-            Propriétaire, Direction et RSSI exigent la 2FA. Sélectionnez un rôle pour inspecter ses droits dans la matrice ci-dessous.
+            Propriétaire, Direction, RSSI et tout rôle qui configure l’organisation exigent la 2FA. Sélectionnez un rôle pour inspecter ses droits dans la matrice ci-dessous.
           </p>
         </div>
       </div>
@@ -138,10 +174,12 @@ function MembersCard({
           </thead>
           <tbody>
             {members.map((m) => {
-              const totpNeeded = totpRequiredForRole(m.role);
+              const access = memberAccess(m, customRoles);
+              const roleKey = memberRoleKey(m);
+              const totpNeeded = totpRequired(access);
               const expDateStr = m.expiresAt ? new Date(m.expiresAt).toISOString().slice(0, 10) : '';
               const isExpired = Boolean(m.expiresAt && new Date(m.expiresAt).getTime() <= Date.now());
-              const isFocused = highlightedRole === m.role;
+              const isFocused = highlightedRole === roleKey;
               return (
                 <tr key={m.userId} style={{ cursor: 'default' }}>
                   <td>
@@ -154,26 +192,26 @@ function MembersCard({
                     {canEdit(m) ? (
                       <select
                         className="role-select"
-                        value={m.role}
+                        value={roleKey}
                         aria-label={`Rôle de ${m.name}`}
                         disabled={pending}
-                        onFocus={() => onHighlightRole(m.role)}
+                        onFocus={() => onHighlightRole(roleKey)}
                         onChange={(e) => {
-                          const role = e.target.value as MembershipRole;
-                          onHighlightRole(role);
-                          if (role !== m.role) { setError(null); setChanging({ member: m, role }); }
+                          const next = e.target.value;
+                          onHighlightRole(next);
+                          if (next !== roleKey) { setError(null); setChanging({ member: m, roleKey: next }); }
                         }}
                       >
-                        {MEMBERSHIP_ROLES.map((r) => <option key={r} value={r} disabled={!allowed.includes(r)}>{MEMBERSHIP_ROLE_LABEL[r]}</option>)}
+                        <RoleOptions systemRoles={MEMBERSHIP_ROLES} allowed={allowed} customRoles={customRoles} />
                       </select>
                     ) : (
                       <button
                         type="button"
                         className={`ds-chip${isFocused ? ' accent' : ''}`}
-                        onClick={() => onHighlightRole(isFocused ? null : m.role)}
+                        onClick={() => onHighlightRole(isFocused ? null : roleKey)}
                         title="Voir les droits dans la matrice"
                       >
-                        {MEMBERSHIP_ROLE_LABEL[m.role]}
+                        {accessLabel(access)}
                       </button>
                     )}
                   </td>
@@ -212,21 +250,21 @@ function MembersCard({
         </table>
       </div></div>
 
-      {changing ? (
-        <Dialog title={`Attribuer le rôle ${MEMBERSHIP_ROLE_LABEL[changing.role]} ?`} onClose={() => setChanging(null)}>
+      {changing && changingAccess ? (
+        <Dialog title={`Attribuer le rôle ${accessLabel(changingAccess)} ?`} onClose={() => setChanging(null)}>
           <p className="hint">
-            <b>{changing.member.name || changing.member.email}</b> : {MEMBERSHIP_ROLE_PURPOSE[changing.role]}
+            <b>{changing.member.name || changing.member.email}</b> : {rolePurpose(changingAccess, customRoles)}
           </p>
-          {changing.role === 'owner' ? (
+          {changingAccess.role === 'owner' ? (
             <p className="hint"><b>Propriétaire :</b> droits complets sur l’organisation et les membres.</p>
           ) : null}
-          {totpRequiredForRole(changing.role) && !changing.member.twoFactorEnabled ? (
+          {totpRequired(changingAccess) && !changing.member.twoFactorEnabled ? (
             <p className="hint"><b>2FA requise :</b> l’accès sera bloqué tant que la 2FA n’est pas activée.</p>
           ) : null}
           {error ? <p className="form-error" role="alert">{error}</p> : null}
           <div className="dialog-actions">
             <button className="btn btn-ghost btn-sm" onClick={() => setChanging(null)}>Annuler</button>
-            <button className="btn btn-primary btn-sm" onClick={() => changeRole(changing.member, changing.role)} disabled={pending}>{pending ? 'Mise à jour…' : 'Confirmer'}</button>
+            <button className="btn btn-primary btn-sm" onClick={() => changeRole(changing.member, changing.roleKey)} disabled={pending}>{pending ? 'Mise à jour…' : 'Confirmer'}</button>
           </div>
         </Dialog>
       ) : null}
@@ -247,7 +285,9 @@ function MembersCard({
   );
 }
 
-function InviteCard({ slug, viewer, invitations }: { slug: string; viewer: Viewer; invitations: InvitationRow[] }) {
+function InviteCard({ slug, viewer, invitations, customRoles }: {
+  slug: string; viewer: Viewer; invitations: InvitationRow[]; customRoles: CustomRoleRow[];
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ link: string; email: string; expiresAt: string } | null>(null);
@@ -257,12 +297,15 @@ function InviteCard({ slug, viewer, invitations }: { slug: string; viewer: Viewe
   const roles = assignableRoles(viewer.role).filter((r) => r !== 'owner');
   const visible = invitations.filter((i) => invitationState(i, now) !== 'revoquee').slice(0, 20);
 
-  function submit(fd: FormData, form: HTMLFormElement) {
+  function invite(email: string, role: string, onDone?: () => void) {
     setError(null); setCreated(null); setCopied(false);
     start(async () => {
-      const res = await inviteMemberAction(slug, { email: String(fd.get('email') ?? ''), role: String(fd.get('role') ?? '') });
-      if (res.ok) { form.reset(); setCreated(res.data); router.refresh(); } else setError(res.error.message);
+      const res = await inviteMemberAction(slug, { email, role });
+      if (res.ok) { onDone?.(); setCreated(res.data); router.refresh(); } else setError(res.error.message);
     });
+  }
+  function submit(fd: FormData, form: HTMLFormElement) {
+    invite(String(fd.get('email') ?? ''), String(fd.get('role') ?? ''), () => form.reset());
   }
   function revoke(id: string) {
     setError(null);
@@ -289,7 +332,7 @@ function InviteCard({ slug, viewer, invitations }: { slug: string; viewer: Viewe
           <label className="field">E-mail professionnel<input name="email" type="email" required maxLength={254} placeholder="prenom.nom@entreprise.fr" /></label>
           <label className="field">Rôle
             <select name="role" defaultValue="contributeur" required>
-              {roles.map((r) => <option key={r} value={r}>{MEMBERSHIP_ROLE_LABEL[r]}</option>)}
+              <RoleOptions systemRoles={roles} allowed={roles} customRoles={customRoles} />
             </select>
           </label>
         </div>
@@ -310,18 +353,25 @@ function InviteCard({ slug, viewer, invitations }: { slug: string; viewer: Viewe
 
       {visible.length > 0 ? (
         <div className="ds-table-card"><div className="ds-scroll">
-          <table className="ds-table" style={{ minWidth: 640 }}>
-            <thead><tr><th>Invité</th><th style={{ width: 170 }}>Rôle</th><th style={{ width: 120 }}>État</th><th style={{ width: 110 }}>Expire</th><th style={{ width: 112 }} /></tr></thead>
+          <table className="ds-table" style={{ minWidth: 820 }}>
+            <thead><tr><th>Invité</th><th style={{ width: 170 }}>Rôle</th><th style={{ width: 190 }}>État</th><th style={{ width: 110 }}>Expire</th><th style={{ width: 204 }} /></tr></thead>
             <tbody>
               {visible.map((i) => {
                 const state = invitationState(i, now);
                 return (
                   <tr key={i.id} style={{ cursor: 'default' }}>
                     <td><span className="ds-primary">{i.email}<small>par {i.invitedByName ?? '-'}</small></span></td>
-                    <td><span className="ds-chip">{MEMBERSHIP_ROLE_LABEL[i.role]}</span></td>
+                    <td><span className="ds-chip">{i.customRoleName ?? MEMBERSHIP_ROLE_LABEL[i.role]}</span></td>
                     <td><span className={`pill ${state === 'en_attente' ? 'pill--warn' : state === 'acceptee' ? 'pill--ok' : 'pill--muted'}`}>{INVITATION_STATE_LABEL[state]}</span></td>
                     <td className="ds-mono">{fmtDate(i.expiresAt)}</td>
-                    <td style={{ textAlign: 'right' }}>{state === 'en_attente' ? <button className="btn btn-danger-ghost btn-sm" onClick={() => revoke(i.id)} disabled={pending}>Révoquer</button> : null}</td>
+                    <td style={{ textAlign: 'right' }}>
+                      {state === 'acceptee' ? null : (
+                        <div className="row-actions">
+                          <button className="btn btn-ghost btn-sm" onClick={() => invite(i.email, i.customRoleId ? customKey(i.customRoleId) : i.role)} disabled={pending}>Renvoyer</button>
+                          {state === 'en_attente' ? <button className="btn btn-danger-ghost btn-sm" onClick={() => revoke(i.id)} disabled={pending}>Révoquer</button> : null}
+                        </div>
+                      )}
+                    </td>
                   </tr>
                 );
               })}
@@ -333,12 +383,9 @@ function InviteCard({ slug, viewer, invitations }: { slug: string; viewer: Viewe
   );
 }
 
-function buildPresetPermissions(base: MembershipRole | 'vide'): Record<string, ModulePermission> {
-  const out: Record<string, ModulePermission> = {};
-  for (const m of PERMISSION_MODULES) {
-    out[m.key] = base === 'vide' ? 'aucun' : modulePermission(base, m.key);
-  }
-  return out;
+/** Droits de départ : ceux du rôle copié, hors gestion des membres et journal, non délégables. */
+function presetPermissions(base: MembershipRole | 'vide'): CustomPermissions {
+  return parseCustomPermissions(base === 'vide' ? {} : Object.fromEntries(PERMISSION_MODULES.map((m) => [m.key, modulePermission(base, m.key)])));
 }
 
 function PermissionMatrix({
@@ -355,7 +402,9 @@ function PermissionMatrix({
   onHighlightRole: (roleKey: string | null) => void;
 }) {
   const router = useRouter();
-  const [roles, setRoles] = useState<CustomRoleRow[]>(customRoles);
+  /** Droits modifiés mais pas encore enregistrés, par rôle. */
+  const [drafts, setDrafts] = useState<Record<string, CustomPermissions>>({});
+  const [deleting, setDeleting] = useState<CustomRoleRow | null>(null);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const [newDesc, setNewDesc] = useState('');
@@ -364,28 +413,34 @@ function PermissionMatrix({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  function cyclePermission(role: CustomRoleRow, moduleKey: string) {
-    if (!viewer.canManageMembers) return;
-    const current = (role.permissions[moduleKey] ?? 'aucun') as ModulePermission;
-    const next = PERM_CYCLE[(PERM_CYCLE.indexOf(current) + 1) % PERM_CYCLE.length]!;
-    const nextPerms = { ...role.permissions, [moduleKey]: next };
-    setRoles((prev) => prev.map((r) => (r.id === role.id ? { ...r, permissions: nextPerms } : r)));
+  const roles = customRoles.map((r) => ({ ...r, permissions: drafts[r.id] ?? r.permissions }));
+  const pendingChanges = customRoles.flatMap((r) => {
+    const draft = drafts[r.id];
+    const count = draft ? PERMISSION_MODULES.filter((m) => draft[m.key] !== r.permissions[m.key]).length : 0;
+    return draft && count > 0 ? [{ role: r, draft, count }] : [];
+  });
+
+  function cyclePermission(role: CustomRoleRow, moduleKey: PermissionModule) {
+    const levels = grantableLevels(moduleKey);
+    const next = levels[(levels.indexOf(role.permissions[moduleKey]) + 1) % levels.length]!;
+    setError(null);
+    setFeedback(null);
+    setDrafts((prev) => ({ ...prev, [role.id]: { ...role.permissions, [moduleKey]: next } }));
+  }
+
+  function discardDraft(id: string) {
+    setDrafts((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => key !== id)));
+  }
+
+  function saveDraft(role: CustomRoleRow, permissions: CustomPermissions) {
     setError(null);
     setFeedback(null);
     start(async () => {
-      const res = await saveCustomRoleAction(slug, {
-        id: role.id,
-        name: role.name,
-        description: role.description,
-        permissions: nextPerms,
-      });
-      if (res.ok) {
-        setFeedback(`Droits mis à jour pour « ${role.name} ».`);
-        router.refresh();
-      } else {
-        setError(res.error.message);
-        setRoles(customRoles);
-      }
+      const res = await saveCustomRoleAction(slug, { id: role.id, name: role.name, description: role.description, permissions });
+      if (!res.ok) { setError(res.error.message); return; }
+      discardDraft(role.id);
+      setFeedback(`Droits de « ${role.name} » enregistrés : ils s’appliquent dès maintenant.`);
+      router.refresh();
     });
   }
 
@@ -395,7 +450,7 @@ function PermissionMatrix({
     if (name.length < 2) return;
     setError(null);
     setFeedback(null);
-    const permissions = buildPresetPermissions(newBase);
+    const permissions = presetPermissions(newBase);
     start(async () => {
       const res = await saveCustomRoleAction(slug, {
         name,
@@ -403,19 +458,11 @@ function PermissionMatrix({
         permissions,
       });
       if (res.ok) {
-        const created: CustomRoleRow = {
-          id: res.data.id,
-          name,
-          description: newDesc.trim() || null,
-          permissions,
-          createdAt: new Date(),
-        };
-        setRoles((prev) => [...prev, created]);
-        onHighlightRole(`custom:${res.data.id}`);
+        onHighlightRole(customKey(res.data.id));
         setNewName('');
         setNewDesc('');
         setCreating(false);
-        setFeedback(`Rôle « ${name} » créé. Cliquez ses cellules pour ajuster chaque module.`);
+        setFeedback(`Rôle « ${name} » créé. Ajustez ses droits dans la matrice, puis attribuez-le dans la liste des membres.`);
         router.refresh();
       } else {
         setError(res.error.message);
@@ -436,8 +483,9 @@ function PermissionMatrix({
     start(async () => {
       const res = await deleteCustomRoleAction(slug, role.id);
       if (res.ok) {
-        setRoles((prev) => prev.filter((r) => r.id !== role.id));
-        if (highlightedRole === `custom:${role.id}`) onHighlightRole(null);
+        setDeleting(null);
+        discardDraft(role.id);
+        if (highlightedRole === customKey(role.id)) onHighlightRole(null);
         setFeedback(`Rôle « ${role.name} » supprimé.`);
         router.refresh();
       } else {
@@ -452,7 +500,8 @@ function PermissionMatrix({
         <div>
           <h2>Rôles modulaires &amp; matrice interactive</h2>
           <p className="hint">
-            Cliquez un rôle pour filtrer ses droits, ou créez un rôle d’entreprise et cliquez chaque cellule pour ajuster son accès.
+            Cliquez un rôle pour voir ses droits. Un rôle de votre organisation s’ajuste cellule par cellule, puis
+            s’attribue comme les autres. La gestion des membres ne se délègue pas.
           </p>
         </div>
         {viewer.canManageMembers ? (
@@ -482,7 +531,7 @@ function PermissionMatrix({
           </button>
         ))}
         {roles.map((cr) => {
-          const key = `custom:${cr.id}`;
+          const key = customKey(cr.id);
           return (
             <button
               key={cr.id}
@@ -532,12 +581,12 @@ function PermissionMatrix({
                 </th>
               ))}
               {roles.map((cr) => {
-                const key = `custom:${cr.id}`;
+                const key = customKey(cr.id);
                 return (
                   <th
                     key={cr.id}
                     className={highlightedRole === key ? 'perm-col-active' : undefined}
-                    title={cr.description ?? 'Rôle personnalisé (cliquer une cellule pour modifier)'}
+                    title={cr.description ?? 'Rôle de votre organisation'}
                   >
                     <div className="perm-role-head">
                       <span className="perm-role-head-bar">
@@ -548,13 +597,13 @@ function PermissionMatrix({
                             className="perm-role-del"
                             aria-label={`Supprimer le rôle ${cr.name}`}
                             disabled={pending}
-                            onClick={() => removeCustomRole(cr)}
+                            onClick={() => { setError(null); setDeleting(cr); }}
                           >
                             ×
                           </button>
                         ) : null}
                       </span>
-                      <span className="perm-role-badge">Personnalisé</span>
+                      <span className="perm-role-badge">{cr.memberCount} membre{cr.memberCount > 1 ? 's' : ''}</span>
                     </div>
                   </th>
                 );
@@ -574,17 +623,18 @@ function PermissionMatrix({
                   );
                 })}
                 {roles.map((cr) => {
-                  const key = `custom:${cr.id}`;
-                  const p = (cr.permissions[m.key] ?? 'aucun') as ModulePermission;
+                  const key = customKey(cr.id);
+                  const p = cr.permissions[m.key];
+                  const saved = customRoles.find((r) => r.id === cr.id)?.permissions[m.key];
                   return (
                     <td key={cr.id} className={highlightedRole === key ? 'perm-col-active' : undefined}>
-                      {viewer.canManageMembers ? (
+                      {viewer.canManageMembers && grantableLevels(m.key).length > 1 ? (
                         <button
                           type="button"
-                          className={`perm-cell perm-cell-btn perm--${p}`}
+                          className={`perm-cell perm-cell-btn perm--${p}${p !== saved ? ' perm-cell--draft' : ''}`}
                           disabled={pending}
                           onClick={() => cyclePermission(cr, m.key)}
-                          title={`${cr.name} · ${m.label} : cliquer pour basculer`}
+                          aria-label={`${cr.name}, ${m.label} : ${PERM_LABEL[p]}. Changer`}
                         >
                           {PERM_LABEL[p]}
                         </button>
@@ -600,12 +650,41 @@ function PermissionMatrix({
         </table>
       </div>
 
+      {pendingChanges.map(({ role, draft, count }) => (
+        <div key={role.id} className="perm-draft-bar" role="status">
+          <span>
+            <b>{role.name}</b> : {count} droit{count > 1 ? 's' : ''} modifié{count > 1 ? 's' : ''}, pas encore enregistré{count > 1 ? 's' : ''}.
+            {role.memberCount > 0 ? ` ${role.memberCount} membre${role.memberCount > 1 ? 's sont concernés' : ' est concerné'}.` : ''}
+            {!totpRequired({ role: 'lecteur', custom: role }) && totpRequired({ role: 'lecteur', custom: { ...role, permissions: draft } })
+              ? ' La double authentification leur sera demandée.' : ''}
+          </span>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={pending} onClick={() => discardDraft(role.id)}>Annuler</button>
+          <button type="button" className="btn btn-primary btn-sm" disabled={pending} onClick={() => saveDraft(role, draft)}>{pending ? 'Enregistrement…' : 'Enregistrer'}</button>
+        </div>
+      ))}
+
       <div className="perm-legend">
         <span><span className="perm-cell perm--gestion">Gestion</span> édition complète</span>
         <span><span className="perm-cell perm--constat">Constats</span> audit indépendant</span>
         <span><span className="perm-cell perm--lecture">Lecture</span> consultation seule</span>
-        <span><span className="perm-cell perm--aucun">Aucun</span> accès masqué</span>
       </div>
+
+      {deleting ? (
+        <Dialog title={`Supprimer le rôle ${deleting.name} ?`} onClose={() => setDeleting(null)}>
+          <p className="hint">
+            {deleting.memberCount > 0
+              ? `Ce rôle est attribué à ${deleting.memberCount} membre${deleting.memberCount > 1 ? 's' : ''} : donnez-leur un autre rôle dans la liste des membres avant de le supprimer.`
+              : 'Les invitations en attente avec ce rôle donneront le rôle Lecteur.'}
+          </p>
+          {error ? <p className="form-error" role="alert">{error}</p> : null}
+          <div className="dialog-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDeleting(null)}>{deleting.memberCount > 0 ? 'Fermer' : 'Annuler'}</button>
+            {deleting.memberCount > 0 ? null : (
+              <button type="button" className="btn btn-danger btn-sm" disabled={pending} onClick={() => removeCustomRole(deleting)}>{pending ? 'Suppression…' : 'Supprimer'}</button>
+            )}
+          </div>
+        </Dialog>
+      ) : null}
 
       {creating ? (
         <Dialog title="Créer un rôle personnalisé" onClose={() => setCreating(false)}>
@@ -634,7 +713,7 @@ function PermissionMatrix({
             <label className="field">
               Modèle de départ
               <select value={newBase} onChange={(e) => setNewBase(e.target.value as MembershipRole | 'vide')}>
-                <option value="vide">Partir de zéro (tout à Aucun)</option>
+                <option value="vide">Partir de zéro (tout en lecture)</option>
                 {MEMBERSHIP_ROLES.map((r) => (
                   <option key={r} value={r}>Copier les droits de : {MEMBERSHIP_ROLE_LABEL[r]}</option>
                 ))}

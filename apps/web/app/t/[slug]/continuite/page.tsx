@@ -24,7 +24,7 @@ export default async function ContinuitePage({ params }: { params: Promise<{ slu
   const ctx = await getTenantContext(slug);
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
   const overview = await getOrganisationOverview(ctx.tenantId);
-  if (!overview.enabled('continuite')) return <ModuleDisabled slug={slug} module="continuite" role={ctx.role} />;
+  if (!overview.enabled('continuite')) return <ModuleDisabled slug={slug} module="continuite" access={ctx.access} />;
 
   const today = todayParis();
   const data = await withTenant(appDb().db, ctx.tenantId, async (tx) => ({
@@ -110,7 +110,7 @@ export default async function ContinuitePage({ params }: { params: Promise<{ slu
           slug={slug}
           today={today}
           userId={ctx.userId}
-          canManage={canManageContinuity(ctx.role)}
+          canManage={canManageContinuity(ctx.access)}
           activities={data.activities}
           exercises={data.exercises}
           members={data.members}

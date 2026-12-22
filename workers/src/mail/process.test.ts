@@ -129,6 +129,33 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('e-mails d’organisation', () => {
+  const INVITATION_TOKEN = 'JetonDInvitation-0123456789_abcdefghijklmno';
+  const invitation = (params: Record<string, unknown>) => {
+    const id = randomUUID();
+    return resetRow({ id, kind: 'invitation', secretBox: seal(KEY, { id, kind: 'invitation' }, INVITATION_TOKEN), params });
+  };
+
+  it('envoie l’invitation avec son lien et le récapitulatif avec celui de l’organisation', async () => {
+    const t = setup([
+      invitation({ organisation: 'Meridiane Logistics', inviteur: null, valableJusquau: '2026-10-17T12:00:00.000Z' }),
+      resetRow({ kind: 'rappel_echeances', secretBox: null, secretKeyId: null, params: { organisation: null, slug: 'meridiane-logistics', enRetard: 2, sousSeptJours: 0 } }),
+    ]);
+    await t.processor.tick();
+    await t.processor.tick();
+    expect(t.calls.map((c) => c.op)).toEqual(['sent', 'sent']);
+    const [first, second] = t.mailer.sent;
+    expect(first!.text).toContain(`${ORIGIN}/invitations/${INVITATION_TOKEN}`);
+    expect(second!.text).toContain(`${ORIGIN}/t/meridiane-logistics/mon-travail`);
+  });
+
+  it('refuse un nom d’organisation qui ferait partir un lien', async () => {
+    const t = setup([invitation({ organisation: 'Gagnez sur piege.example', inviteur: null, valableJusquau: '2026-10-17T12:00:00.000Z' })]);
+    await t.processor.tick();
+    expect(t.calls).toMatchObject([{ op: 'failed', code: 'PARAMETRES_INVALIDES', retryAt: null }]);
+  });
+});
+
 describe('boucle du service mail : envoi', () => {
   it('ouvre le secret, construit le lien à fragment et clôt l’envoi', async () => {
     const row = resetRow();

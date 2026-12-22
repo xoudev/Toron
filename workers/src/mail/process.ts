@@ -100,7 +100,7 @@ export function createMailProcessor(deps: MailProcessDeps): MailProcessor {
     }
     let link: string;
     try {
-      link = emailLink(kind, deps.publicBaseUrl, secret);
+      link = emailLink(kind, deps.publicBaseUrl, secret, { ...params });
     } catch {
       return { ok: false, code: 'SECRET_ILLISIBLE' };
     }

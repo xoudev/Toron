@@ -22,6 +22,7 @@ export const DEMO = {
   userClaire: 'd0000000-0000-4000-8000-000000000021',
   userAntoine: 'd0000000-0000-4000-8000-000000000022',
   userCamille: 'd0000000-0000-4000-8000-000000000023',
+  roleRgpd: 'd0000000-0000-4000-8000-000000000024',
   scopeSmsi: 'd0000000-0000-4000-8000-000000000031',
   scopeQms: 'd0000000-0000-4000-8000-000000000032',
   controlInventaire: 'd0000000-0000-4000-8000-000000000041',
@@ -335,6 +336,12 @@ export async function seedDemoTenant(connectionString: string): Promise<void> {
         ON CONFLICT ON CONSTRAINT memberships_tenant_user_unique
         DO UPDATE SET role = EXCLUDED.role`;
     }
+
+    await sql`
+      INSERT INTO custom_roles (id, tenant_id, name, description, permissions)
+      VALUES (${DEMO.roleRgpd}, ${DEMO.tenantId}, 'Référent RGPD', 'Tient le registre des traitements et ses documents',
+              ${sql.json({ traitements: 'gestion', documents: 'gestion' })})
+      ON CONFLICT (id) DO NOTHING`;
 
     const scopes = [
       [DEMO.scopeSmsi, 'SMSI Groupe', 'smsi'],

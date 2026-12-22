@@ -1,8 +1,8 @@
 'use client';
 
 import {
-  INVITATION_STATE_LABEL, MEMBERSHIP_ROLES, MEMBERSHIP_ROLE_LABEL, MEMBERSHIP_ROLE_PURPOSE, PERMISSION_MODULES,
-  accessLabel, assignableRoles, grantableLevels, invitationState, modulePermission, parseCustomPermissions, totpRequired,
+  INVITATION_EMAIL_STATE_LABEL, INVITATION_STATE_LABEL, MEMBERSHIP_ROLES, MEMBERSHIP_ROLE_LABEL, MEMBERSHIP_ROLE_PURPOSE, PERMISSION_MODULES,
+  accessLabel, assignableRoles, grantableLevels, invitationEmailState, invitationState, modulePermission, parseCustomPermissions, totpRequired,
   type Access, type CustomPermissions, type MembershipRole, type ModulePermission, type PermissionModule,
 } from '@toron/core';
 import type { CustomRoleRow, InvitationRow, TenantMemberDetail } from '@toron/db';
@@ -13,6 +13,7 @@ import { useState, useTransition } from 'react';
 import { copyToClipboard } from '@/lib/clipboard';
 import { initials } from '@/lib/format';
 import { keepValues } from '@/lib/forms';
+import type { InvitationDelivery } from '@/lib/invitation-email';
 import { memberAccess } from '@/lib/member-access';
 
 import {
@@ -165,10 +166,9 @@ function MembersCard({
           <thead>
             <tr>
               <th>Membre</th>
-              <th style={{ width: 175 }}>Rôle</th>
-              <th style={{ width: 135 }}>2FA</th>
+              <th style={{ width: 168 }}>Rôle</th>
+              <th style={{ width: 118 }}>2FA</th>
               <th style={{ width: 150 }}>Expiration</th>
-              <th style={{ width: 95 }}>Depuis</th>
               {viewer.canManageMembers ? <th style={{ width: 90 }} /> : null}
             </tr>
           </thead>
@@ -182,10 +182,10 @@ function MembersCard({
               const isFocused = highlightedRole === roleKey;
               return (
                 <tr key={m.userId} style={{ cursor: 'default' }}>
-                  <td>
+                  <td className="cell-clip">
                     <div className="ds-owner">
                       <span className="ds-avatar">{initials(m.name)}</span>
-                      <span className="ds-primary">{m.name || m.email}{m.userId === viewer.userId ? ' (vous)' : ''}<small>{m.email}</small></span>
+                      <span className="ds-primary" title={m.email}>{m.name || m.email}{m.userId === viewer.userId ? ' (vous)' : ''}<small>{m.email}</small><small>Depuis le {fmtDate(m.memberSince)}</small></span>
                     </div>
                   </td>
                   <td>
@@ -237,7 +237,6 @@ function MembersCard({
                       <span className="ds-muted">{m.expiresAt ? fmtDate(m.expiresAt) : 'Permanent'}</span>
                     )}
                   </td>
-                  <td className="ds-mono">{fmtDate(m.memberSince)}</td>
                   {viewer.canManageMembers ? (
                     <td style={{ textAlign: 'right' }}>
                       {canEdit(m) ? <button className="btn btn-danger-ghost btn-sm" onClick={() => { setError(null); setRemoving(m); }}>Retirer</button> : null}
@@ -285,12 +284,20 @@ function MembersCard({
   );
 }
 
+const DELIVERY_TEXT: Record<InvitationDelivery, string> = {
+  mis_en_file: 'L’e-mail d’invitation part dans la minute. Vous pouvez aussi transmettre ce lien vous-même.',
+  desactive: 'L’envoi d’e-mails n’est pas configuré sur cette installation : transmettez ce lien vous-même.',
+  quota_destinataire: 'Cette adresse a déjà reçu plusieurs invitations aujourd’hui, aucun autre e-mail ne part : transmettez ce lien vous-même.',
+  quota_organisation: 'Votre organisation a atteint 100 e-mails d’invitation en 24 heures : transmettez ce lien vous-même.',
+  quota_global: 'L’envoi d’e-mails est saturé pour l’instant : transmettez ce lien vous-même.',
+};
+
 function InviteCard({ slug, viewer, invitations, customRoles }: {
   slug: string; viewer: Viewer; invitations: InvitationRow[]; customRoles: CustomRoleRow[];
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
-  const [created, setCreated] = useState<{ link: string; email: string; expiresAt: string } | null>(null);
+  const [created, setCreated] = useState<{ link: string; email: string; expiresAt: string; delivery: InvitationDelivery } | null>(null);
   const [copied, setCopied] = useState(false);
   const [pending, start] = useTransition();
   const now = new Date();
@@ -324,7 +331,7 @@ function InviteCard({ slug, viewer, invitations, customRoles }: {
       <div className="settings-card-head">
         <div>
           <h2>Inviter un membre</h2>
-          <p className="hint">Lien personnel valable 7 jours, associé à l’adresse e-mail saisie.</p>
+          <p className="hint">La personne reçoit par e-mail un lien personnel, valable 7 jours et lié à son adresse.</p>
         </div>
       </div>
       <form onSubmit={keepValues(submit)}>
@@ -338,12 +345,12 @@ function InviteCard({ slug, viewer, invitations, customRoles }: {
         </div>
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <div className="settings-actions">
-          <button className="btn btn-primary btn-sm" type="submit" disabled={pending}>{pending ? 'Création…' : 'Générer le lien'}</button>
+          <button className="btn btn-primary btn-sm" type="submit" disabled={pending}>{pending ? 'Envoi…' : 'Inviter'}</button>
         </div>
       </form>
       {created ? (
         <div className="invite-link" role="status">
-          <p><b>Lien prêt pour {created.email}</b> (expire le {fmtDate(new Date(created.expiresAt))}).</p>
+          <p><b>Invitation créée pour {created.email}</b> (expire le {fmtDate(new Date(created.expiresAt))}). {DELIVERY_TEXT[created.delivery]}</p>
           <div className="invite-link-row">
             <input value={created.link} readOnly onFocus={(e) => e.currentTarget.select()} aria-label="Lien d’invitation" />
             <button type="button" className="btn btn-ghost btn-sm" onClick={copy}>{copied ? 'Copié' : 'Copier'}</button>
@@ -353,17 +360,17 @@ function InviteCard({ slug, viewer, invitations, customRoles }: {
 
       {visible.length > 0 ? (
         <div className="ds-table-card"><div className="ds-scroll">
-          <table className="ds-table" style={{ minWidth: 820 }}>
-            <thead><tr><th>Invité</th><th style={{ width: 170 }}>Rôle</th><th style={{ width: 190 }}>État</th><th style={{ width: 110 }}>Expire</th><th style={{ width: 204 }} /></tr></thead>
+          <table className="ds-table" style={{ minWidth: 640 }}>
+            <thead><tr><th>Invité</th><th style={{ width: 140 }}>Rôle</th><th style={{ width: 170 }}>État</th><th style={{ width: 206 }} /></tr></thead>
             <tbody>
               {visible.map((i) => {
                 const state = invitationState(i, now);
+                const mail = invitationEmailState(i.emailStatus, i.emailQueuedAt, now);
                 return (
                   <tr key={i.id} style={{ cursor: 'default' }}>
-                    <td><span className="ds-primary">{i.email}<small>par {i.invitedByName ?? '-'}</small></span></td>
+                    <td className="cell-clip"><span className="ds-primary" title={i.email}>{i.email}<small>par {i.invitedByName ?? '-'}</small></span></td>
                     <td><span className="ds-chip">{i.customRoleName ?? MEMBERSHIP_ROLE_LABEL[i.role]}</span></td>
-                    <td><span className={`pill ${state === 'en_attente' ? 'pill--warn' : state === 'acceptee' ? 'pill--ok' : 'pill--muted'}`}>{INVITATION_STATE_LABEL[state]}</span></td>
-                    <td className="ds-mono">{fmtDate(i.expiresAt)}</td>
+                    <td><span className={`pill ${state === 'en_attente' ? 'pill--warn' : state === 'acceptee' ? 'pill--ok' : 'pill--muted'}`}>{INVITATION_STATE_LABEL[state]}</span>{state === 'en_attente' ? <small className={`invite-mail${mail === 'echec' || mail === 'en_retard' ? ' invite-mail--warn' : ''}`}>{INVITATION_EMAIL_STATE_LABEL[mail]}</small> : null}{state === 'acceptee' ? null : <small className="invite-mail">{state === 'en_attente' ? 'Expire' : 'Expirée'} le {fmtDate(i.expiresAt)}</small>}</td>
                     <td style={{ textAlign: 'right' }}>
                       {state === 'acceptee' ? null : (
                         <div className="row-actions">

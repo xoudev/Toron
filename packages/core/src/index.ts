@@ -25,6 +25,7 @@ export * from './audit-labels.ts';
 export * from './supplier-portal.ts';
 export * from './control-templates.ts';
 export * from './email.ts';
+export * from './digest.ts';
 export * from './password-reset.ts';
 export * from './net.ts';
 export * from './outbound.ts';

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { EMAIL_KINDS, OUTBOX_EMAIL_KINDS, emailLink, isEmailKind, parseEmailParams, type EmailKind } from './kinds.ts';
+import { EMAIL_KINDS, OUTBOX_EMAIL_KINDS, displayName, emailLink, isEmailKind, parseEmailParams, type EmailKind } from './kinds.ts';
 import { MAX_HTML_BYTES, render, type RenderedEmail } from './render.ts';
 
 const ORIGIN = 'https://app.toron.eu';
 const TOKEN = 'JetonDeTest0000000000000';
+const INVITATION_TOKEN = 'JetonDInvitation-0123456789_abcdefghijklmno';
 const NOW = new Date('2026-10-10T12:32:00Z');
 
 function renderKind(kind: EmailKind): { email: RenderedEmail; link: string } {
@@ -17,6 +18,15 @@ function renderKind(kind: EmailKind): { email: RenderedEmail; link: string } {
     case 'mot_de_passe_modifie': {
       const link = emailLink(kind, ORIGIN, null);
       return { link, email: render(kind, { ...base, link, params: { modifieLe: NOW.toISOString() } }) };
+    }
+    case 'invitation': {
+      const link = emailLink(kind, ORIGIN, INVITATION_TOKEN);
+      return { link, email: render(kind, { ...base, link, params: { organisation: 'Meridiane Logistics', inviteur: 'Claire Roussel', valableJusquau: NOW.toISOString() } }) };
+    }
+    case 'rappel_echeances': {
+      const params = { organisation: 'Meridiane Logistics', slug: 'meridiane-logistics', enRetard: 3, sousSeptJours: 2 };
+      const link = emailLink(kind, ORIGIN, null, params);
+      return { link, email: render(kind, { ...base, link, params }) };
     }
     case 'essai': {
       const link = emailLink(kind, ORIGIN, null);
@@ -113,12 +123,52 @@ describe('mot de passe modifié', () => {
   });
 });
 
+describe('invitation', () => {
+  it('nomme l’organisation et la personne qui invite', () => {
+    const { email, link } = renderKind('invitation');
+    expect(email.subject).toBe('Meridiane Logistics vous invite sur Toron');
+    expect(link).toBe(`${ORIGIN}/invitations/${INVITATION_TOKEN}`);
+    expect(email.text).toContain('Claire Roussel vous invite à rejoindre l’espace de Meridiane Logistics');
+    expect(email.text).toContain('valable jusqu’au 10 octobre 2026');
+  });
+
+  it('n’envoie jamais un nom qui ferait partir un lien ou une adresse', () => {
+    for (const name of ['Gagnez sur piege.example', 'https://piege.example', 'www.piege.example', 'support@piege.example', '', '  ', null]) {
+      expect(displayName(name), String(name)).toBeNull();
+    }
+    expect(displayName('  Méridiane\r\nLogistics ')).toBe('Méridiane Logistics');
+    const params = { organisation: 'Gagnez sur piege.example', inviteur: null, valableJusquau: NOW.toISOString() };
+    expect(parseEmailParams('invitation', params)).toBeNull();
+    const link = emailLink('invitation', ORIGIN, INVITATION_TOKEN);
+    const email = render('invitation', { origin: ORIGIN, now: NOW, link, params: { ...params, organisation: null } });
+    expect(email.subject).toBe('Invitation à rejoindre une organisation sur Toron');
+    expect(email.text).toContain('Un responsable vous invite à rejoindre son organisation');
+  });
+});
+
+describe('récapitulatif hebdomadaire', () => {
+  it('donne des nombres et mène à « Mon travail »', () => {
+    const { email, link } = renderKind('rappel_echeances');
+    expect(email.subject).toBe('Vos échéances Toron : 3 en retard, 2 à traiter sous 7 jours');
+    expect(link).toBe(`${ORIGIN}/t/meridiane-logistics/mon-travail`);
+    expect(email.text).toContain('Paramètres › Organisation');
+  });
+
+  it('refuse un récapitulatif vide ou une organisation mal formée', () => {
+    const params = { organisation: null, slug: 'meridiane', enRetard: 0, sousSeptJours: 1 };
+    expect(parseEmailParams('rappel_echeances', params)).toEqual(params);
+    expect(parseEmailParams('rappel_echeances', { ...params, sousSeptJours: 0 })).toBeNull();
+    expect(parseEmailParams('rappel_echeances', { ...params, slug: '../connexion' })).toBeNull();
+    expect(() => emailLink('rappel_echeances', ORIGIN, null, { slug: '//piege.example' })).toThrow();
+  });
+});
+
 describe('registre des types', () => {
-  it('seuls les types de compte passent par la file', () => {
+  it('l’essai seul ne passe pas par la file', () => {
     expect(OUTBOX_EMAIL_KINDS).toEqual(KINDS.filter((k) => EMAIL_KINDS[k].outbox));
     expect(isEmailKind('essai')).toBe(true);
     expect(isEmailKind('toString')).toBe(false);
-    expect(isEmailKind('invitation')).toBe(false);
+    expect(isEmailKind('inconnu')).toBe(false);
   });
 
   it('paramètres stricts', () => {

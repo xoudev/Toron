@@ -167,7 +167,7 @@ export function AnalyticsBoard({
           <div>
             <h2>Évolution 12 mois : Conformité & Fraîcheur des preuves</h2>
             <p className="hint">
-              Courbe historique alimentée par les instantanés périodiques (worker planifié ou capture manuelle ci-contre).
+              Un instantané est enregistré chaque jour. « Capturer » met à jour celui d’aujourd’hui.
             </p>
           </div>
           {canEdit ? (

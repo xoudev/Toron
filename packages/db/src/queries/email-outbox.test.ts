@@ -144,7 +144,7 @@ describe('droits sur email_outbox', () => {
     expect(exportedTableNames()).not.toContain('email_outbox');
   });
 
-  it('toron_app ne lit ni n’insère rien, même dans le contexte de son organisation', async () => {
+  it('toron_app ne lit ni adresse ni secret et n’insère rien, même dans le contexte de son organisation', async () => {
     await enqueue(await newUser());
     // Comme withTenant : transaction avec le contexte de l'organisation A.
     const asTenantA = (query: string) =>
@@ -152,7 +152,7 @@ describe('droits sur email_outbox', () => {
         await tx`SELECT set_config('app.tenant_id', ${tenantA}, true)`;
         return tx.unsafe(query);
       });
-    for (const column of ['count(*)', 'secret_box', 'recipient', 'id']) {
+    for (const column of ['secret_box', 'recipient', 'params', 'id', '*']) {
       await expect(asTenantA(`SELECT ${column} FROM email_outbox`)).rejects.toThrow(/permission denied/);
     }
     await expect(asTenantA(`

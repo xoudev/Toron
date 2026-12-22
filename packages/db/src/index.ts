@@ -1,6 +1,6 @@
 export { createDb, type Db, type DbHandle } from './client.ts';
 export {
-  getOrganisationProfile, updateOrganisationProfile, updateOrganisationBranding, applyOrgStyleToAllDocuments, setDisabledModules,
+  getOrganisationProfile, updateOrganisationProfile, updateOrganisationBranding, applyOrgStyleToAllDocuments, setDisabledModules, setWeeklyDigest,
   listLegalEntities, saveLegalEntity, deleteLegalEntity,
   listSites, saveSite, deleteSite,
   listScopeDetails, saveOrganisationScope, deleteOrganisationScope,
@@ -20,8 +20,8 @@ export { exportTenantData, exportedTableNames, type TenantExport } from './queri
 export { listMyWork } from './queries/work.ts';
 export {
   ACCOUNT_EMAIL_KINDS, ENQUEUE_EMAIL_RESULTS, EMAIL_OUTBOX_STATUSES,
-  enqueueAccountEmail, claimNextEmail, markEmailSent, markEmailFailed, releaseEmail, purgeEmailOutbox, emailOutboxHealth,
-  type AccountEmailKind, type EnqueueEmailResult, type EmailOutboxStatus, type EnqueueAccountEmailInput,
+  enqueueAccountEmail, enqueueInvitationEmail, enqueueDigestEmail, claimNextEmail, markEmailSent, markEmailFailed, releaseEmail, purgeEmailOutbox, emailOutboxHealth,
+  type AccountEmailKind, type OutboxEmailKind, type InvitationEmailResult, type DigestEmailResult, type EnqueueEmailResult, type EmailOutboxStatus, type EnqueueAccountEmailInput,
   type ClaimEmailOptions, type ClaimedEmail, type EmailOutboxHealthRow,
 } from './queries/email-outbox.ts';
 export {

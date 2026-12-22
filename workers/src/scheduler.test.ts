@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  createAction,
   createAutomationRule,
   createConnector,
   createDb,
   listAutomationRules,
   listConnectors,
+  setWeeklyDigest,
   withTenant,
   type DbHandle,
 } from '@toron/db';
@@ -60,5 +62,44 @@ describe('passage du planificateur', () => {
     const before = await runs();
     await runSchedulerPass(app.db, rt);
     expect(await runs()).toBe(before);
+  });
+});
+
+describe('récapitulatif du lundi', () => {
+  const LUNDI = new Date('2026-12-21T09:00:00Z');
+  const queued = () => admin<{ recipient: string; params: Record<string, unknown> }[]>`
+    SELECT recipient, params FROM email_outbox WHERE kind = 'rappel_echeances' ORDER BY recipient`;
+  /** Rejoue la tâche comme si sa période était écoulée. */
+  const pass = async (at: Date) => {
+    await admin`DELETE FROM scheduler_claims`;
+    await runSchedulerPass(app.db, rt, () => true, () => at);
+  };
+
+  it('écrit le lundi, une fois, aux seuls membres qui ont des échéances proches', async () => {
+    const member = async (email: string) => {
+      const [u] = await admin<{ id: string }[]>`INSERT INTO users (email, name) VALUES (${email}, ${email}) RETURNING id`;
+      await admin`INSERT INTO memberships (tenant_id, user_id, role) VALUES (${tenants[0]!}, ${u!.id}, 'contributeur')`;
+      return u!.id;
+    };
+    const claire = await member('claire@meridiane.example');
+    await member('leo@meridiane.example');
+    for (const [title, due] of [['En retard', '2026-12-01'], ['Sous 7 jours', '2026-12-24'], ['Plus tard', '2027-06-01']] as const) {
+      await withTenant(app.db, tenants[0]!, (tx) => createAction(tx, { tenantId: tenants[0]!, title, originType: 'manual', ownerUserId: claire, dueDate: due }));
+    }
+
+    await pass(new Date('2026-12-22T09:00:00Z'));
+    await expect(queued()).resolves.toHaveLength(0);
+    await pass(LUNDI);
+    await pass(LUNDI);
+    await expect(queued()).resolves.toEqual([
+      { recipient: 'claire@meridiane.example', params: { organisation: 'meridiane', slug: 'meridiane', enRetard: 1, sousSeptJours: 1 } },
+    ]);
+  });
+
+  it('se tait quand l’organisation l’a coupé', async () => {
+    await admin`DELETE FROM email_outbox`;
+    await withTenant(app.db, tenants[0]!, (tx) => setWeeklyDigest(tx, false));
+    await pass(LUNDI);
+    await expect(queued()).resolves.toHaveLength(0);
   });
 });

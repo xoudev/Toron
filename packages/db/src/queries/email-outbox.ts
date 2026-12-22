@@ -1,19 +1,23 @@
 import { sql } from 'drizzle-orm';
 
 import type { Db } from '../client.ts';
+import type { TenantTx } from '../tenant.ts';
 
-// ── File d'envoi des e-mails (migration 0041) ──────────────────────────
+// ── File d'envoi des e-mails (migrations 0041 et 0055) ─────────────────
 // SQL brut sur les fonctions SECURITY DEFINER de la file : la table
 // email_outbox n'a volontairement pas de déclaration Drizzle, pour rester
-// hors de exportTenantData. Aucune de ces fonctions ne passe par
-// withTenant : les e-mails de compte n'appartiennent à aucune organisation
-// (tenant_id NULL), et le service mail travaille sans contexte tenant.
+// hors de exportTenantData. Les e-mails de compte n'appartiennent à aucune
+// organisation (tenant_id NULL) et le service mail travaille sans contexte
+// tenant ; les e-mails d'organisation se déposent dans withTenant.
 
 /** Client ou transaction : le dépôt peut rejoindre une transaction de l'appelant. */
 type SqlExecutor = Pick<Db, 'execute'>;
 
 export const ACCOUNT_EMAIL_KINDS = ['mot_de_passe_reinitialisation', 'mot_de_passe_modifie'] as const;
 export type AccountEmailKind = (typeof ACCOUNT_EMAIL_KINDS)[number];
+
+const OUTBOX_KINDS = [...ACCOUNT_EMAIL_KINDS, 'invitation', 'rappel_echeances'] as const;
+export type OutboxEmailKind = (typeof OUTBOX_KINDS)[number];
 
 export const ENQUEUE_EMAIL_RESULTS = ['mis_en_file', 'quota_compte', 'quota_global'] as const;
 export type EnqueueEmailResult = (typeof ENQUEUE_EMAIL_RESULTS)[number];
@@ -23,7 +27,7 @@ export type EmailOutboxStatus = (typeof EMAIL_OUTBOX_STATUSES)[number];
 
 function oneOf<T extends string>(values: readonly T[], value: unknown, what: string): T {
   if (typeof value === 'string' && (values as readonly string[]).includes(value)) return value as T;
-  throw new Error(`File d'envoi : ${what} inattendu renvoyé par la base. Vérifiez que la migration 0041 est appliquée.`);
+  throw new Error(`File d'envoi : ${what} inattendu renvoyé par la base. Vérifiez que les migrations 0041 et 0055 sont appliquées.`);
 }
 
 export interface EnqueueAccountEmailInput {
@@ -55,6 +59,37 @@ export async function enqueueAccountEmail(db: SqlExecutor, input: EnqueueAccount
   return oneOf(ENQUEUE_EMAIL_RESULTS, row?.result, 'résultat de dépôt');
 }
 
+const INVITATION_EMAIL_RESULTS = ['mis_en_file', 'quota_destinataire', 'quota_organisation', 'quota_global'] as const;
+export type InvitationEmailResult = (typeof INVITATION_EMAIL_RESULTS)[number];
+
+/** Dépose l'e-mail d'une invitation en attente ; la base lit l'adresse dans l'invitation. */
+export async function enqueueInvitationEmail(tx: TenantTx, input: {
+  id: string; invitationId: string; params: Record<string, string | null>; secretBox: Uint8Array; secretKeyId: string; correlationId: string;
+}): Promise<InvitationEmailResult> {
+  const [row] = (await tx.execute(sql`
+    SELECT enqueue_invitation_email(
+      ${input.id}::uuid, ${input.invitationId}::uuid, ${JSON.stringify(input.params)}::jsonb,
+      ${Buffer.from(input.secretBox)}::bytea, ${input.secretKeyId}, ${input.correlationId}::uuid
+    ) AS result
+  `)) as unknown as { result: string }[];
+  return oneOf(INVITATION_EMAIL_RESULTS, row?.result, 'résultat de dépôt');
+}
+
+const DIGEST_EMAIL_RESULTS = ['mis_en_file', 'deja_envoye', 'destinataire_absent'] as const;
+export type DigestEmailResult = (typeof DIGEST_EMAIL_RESULTS)[number];
+
+/** Dépose le récapitulatif d'un membre, une fois par semaine au plus. */
+export async function enqueueDigestEmail(tx: TenantTx, input: {
+  id: string; userId: string; params: Record<string, string | number | null>; correlationId: string;
+}): Promise<DigestEmailResult> {
+  const [row] = (await tx.execute(sql`
+    SELECT enqueue_digest_email(
+      ${input.id}::uuid, ${input.userId}::uuid, ${JSON.stringify(input.params)}::jsonb, ${input.correlationId}::uuid
+    ) AS result
+  `)) as unknown as { result: string }[];
+  return oneOf(DIGEST_EMAIL_RESULTS, row?.result, 'résultat de dépôt');
+}
+
 export interface ClaimEmailOptions {
   leaseSeconds: number;
   minMarginSeconds: number;
@@ -63,7 +98,7 @@ export interface ClaimEmailOptions {
 
 export interface ClaimedEmail {
   id: string;
-  kind: AccountEmailKind;
+  kind: OutboxEmailKind;
   recipient: string;
   params: Record<string, unknown>;
   secretBox: Buffer | null;
@@ -90,7 +125,7 @@ export async function claimNextEmail(db: SqlExecutor, options: ClaimEmailOptions
   if (!row) return null;
   return {
     id: row.id,
-    kind: oneOf(ACCOUNT_EMAIL_KINDS, row.kind, 'type d’e-mail'),
+    kind: oneOf(OUTBOX_KINDS, row.kind, 'type d’e-mail'),
     recipient: row.recipient,
     params: row.params,
     secretBox: row.secret_box,
@@ -146,7 +181,7 @@ export async function purgeEmailOutbox(db: SqlExecutor, retentionDays: number): 
 }
 
 export interface EmailOutboxHealthRow {
-  kind: AccountEmailKind;
+  kind: OutboxEmailKind;
   status: EmailOutboxStatus;
   lastErrorCode: string | null;
   count: number;
@@ -165,7 +200,7 @@ export async function emailOutboxHealth(db: SqlExecutor): Promise<EmailOutboxHea
     oldest_pending_seconds: number | null;
   }[];
   return rows.map((r) => ({
-    kind: oneOf(ACCOUNT_EMAIL_KINDS, r.kind, 'type d’e-mail'),
+    kind: oneOf(OUTBOX_KINDS, r.kind, 'type d’e-mail'),
     status: oneOf(EMAIL_OUTBOX_STATUSES, r.status, 'statut'),
     lastErrorCode: r.last_error_code,
     count: Number(r.n),

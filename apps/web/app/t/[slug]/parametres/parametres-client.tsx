@@ -47,7 +47,6 @@ export function ParametresClient(props: {
   members: TenantMemberDetail[];
   invitations: InvitationRow[];
   customRoles: CustomRoleRow[];
-  pendingInvitations: number;
   journal: JournalPage;
   exportTables: string[];
   apiKeys: ApiKeyRow[];
@@ -61,7 +60,7 @@ export function ParametresClient(props: {
   const { slug, section } = props;
   const badges: Partial<Record<Section, string>> = {
     perimetres: String(props.scopes.length),
-    membres: props.pendingInvitations > 0 ? `${props.members.length} · ${props.pendingInvitations} inv.` : String(props.members.length),
+    membres: String(props.members.length),
   };
 
   return (

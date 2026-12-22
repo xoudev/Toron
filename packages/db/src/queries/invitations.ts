@@ -10,13 +10,15 @@ import { writeAuditEntry } from '../audit.ts';
 import type { Db } from '../client.ts';
 import * as schema from '../schema/index.ts';
 import { withTenant, type TenantTx } from '../tenant.ts';
+import type { EmailOutboxStatus } from './email-outbox.ts';
 
 // ── Invitations de membres (module 5.1) ─────────────────────────────────
 // Le jeton circule dans le lien ; la base ne conserve que son empreinte.
 
 export interface InvitationRow {
   id: string; email: string; role: MembershipRole; customRoleName: string | null; customRoleId: string | null;
-  invitedByName: string | null;
+  /** Envoi le plus récent de l'e-mail, ou null si aucun n'a été déposé. */
+  emailStatus: EmailOutboxStatus | null; emailQueuedAt: Date | null; invitedByName: string | null;
   expiresAt: Date; acceptedAt: Date | null; revokedAt: Date | null; createdAt: Date;
 }
 
@@ -33,6 +35,9 @@ export async function listInvitations(tx: TenantTx): Promise<InvitationRow[]> {
   const rows = await tx.select({
     id: schema.invitations.id, email: schema.invitations.email, role: schema.invitations.role,
     customRoleName: schema.customRoles.name, customRoleId: schema.invitations.customRoleId,
+    emailStatus: sql<EmailOutboxStatus | null>`(SELECT o.status FROM email_outbox o WHERE o.invitation_id = invitations.id ORDER BY o.created_at DESC LIMIT 1)`,
+    emailQueuedAt: sql<Date | null>`(SELECT max(o.created_at) FROM email_outbox o WHERE o.invitation_id = invitations.id)`
+      .mapWith((v: string) => new Date(v)),
     invitedByName: schema.users.name, expiresAt: schema.invitations.expiresAt,
     acceptedAt: schema.invitations.acceptedAt, revokedAt: schema.invitations.revokedAt,
     createdAt: schema.invitations.createdAt,

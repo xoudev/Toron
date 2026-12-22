@@ -47,11 +47,11 @@ export default async function ConnectorsPage({ params }: { params: Promise<{ slu
                 },
                 {
                   title: '3. Associer un contrôle interne',
-                  body: 'Liez la sonde à un contrôle existant : chaque exécution archivera son rapport JSON scellé dans le Coffre de preuves et prouvera automatiquement le contrôle.',
+                  body: 'Liez la sonde à un contrôle existant : un résultat conforme archive son rapport JSON scellé dans le Coffre de preuves et le rattache au contrôle, au plus une fois par semaine. Une dérive ou une erreur ne produit jamais de preuve.',
                 },
                 {
-                  title: '4. Exécuter et vérifier les dérives',
-                  body: 'Cliquez sur « Exécuter » : les points en échec apparaissent immédiatement en statut Dérive détectée.',
+                  title: '4. Laisser tourner et suivre les dérives',
+                  body: 'La sonde s’exécute seule chaque jour ou chaque semaine selon la fréquence choisie ; « Exécuter » la lance tout de suite. Les points en échec passent en statut Dérive détectée.',
                 },
               ]}
             />

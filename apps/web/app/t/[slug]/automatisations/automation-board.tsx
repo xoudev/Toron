@@ -722,7 +722,8 @@ export function AutomationBoard({
           <h1>Automatisations & Workflows</h1>
           <p className="sub">
             Construisez des chaînes visuelles QUAND -&gt; SI -&gt; ALORS sur vos données SMSI : actions correctives
-            dédupliquées, tickets Jira / GitHub / Linear et alertes Slack, Teams ou Mattermost.
+            dédupliquées, tickets Jira / GitHub / Linear et alertes Slack, Teams ou Mattermost. Les workflows actifs
+            s’exécutent toutes les heures.
           </p>
         </div>
         <div className="page-head-actions">
@@ -744,8 +745,8 @@ export function AutomationBoard({
                 body: 'Enchaînez librement plusieurs étapes : ouvrir une action P1/P2/P3, créer un ticket Jira / GitHub / Linear rattaché automatiquement à cette action, notifier le RSSI ou poster une alerte Slack / Teams / Mattermost.',
               },
               {
-                title: '4. Simuler (Dry-run) avant d’exécuter',
-                body: 'Testez votre workflow sans modifier vos données grâce au bouton Simuler (Dry-run) : vérifiez les éléments détectés et les actions planifiées avant de sauvegarder.',
+                title: '4. Simuler (Dry-run), puis activer',
+                body: 'Testez votre workflow sans modifier vos données grâce au bouton Simuler (Dry-run) : vérifiez les éléments détectés et les actions prévues avant de sauvegarder. Un workflow actif s’exécute ensuite toutes les heures et ne retraite pas un élément déjà traité.',
               },
             ]}
           />

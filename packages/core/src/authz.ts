@@ -36,8 +36,8 @@ export const MEMBERSHIP_ROLE_LABEL: Record<MembershipRole, string> = {
 export const MEMBERSHIP_ROLE_PURPOSE: Record<MembershipRole, string> = {
   owner: 'Tous les droits, y compris nommer un autre propriétaire ; suivi comme dirigeant (formation NIS 2) tant qu’aucun membre n’a le rôle Direction.',
   direction: 'Tous les droits sauf nommer, modifier ou retirer un propriétaire : membres, configuration et tous les modules ; suivi comme dirigeant (formation NIS 2).',
-  rssi: 'Tous les droits sauf la gestion des membres : modules SMSI comme QMS, organisation, périmètres, revue de direction, décision sur les dérogations.',
-  resp_qualite: 'Mêmes droits que RSSI, sans double authentification obligatoire ; libellé destiné au responsable du QMS.',
+  rssi: 'Tous les droits sauf la gestion des membres : modules SMSI comme QMS, organisation, périmètres, revue de direction, décision sur les dérogations. Crée et ajuste les rôles de l’organisation, sans pouvoir les attribuer.',
+  resp_qualite: 'Mêmes droits que RSSI sur les modules, sans double authentification obligatoire ni création de rôles ; libellé destiné au responsable du QMS.',
   pilote: 'Mêmes droits que Contributeur ; libellé destiné aux pilotes de processus ISO 9001.',
   auditeur: 'Constate et documente, sans modifier ce qu’il audite.',
   contributeur: 'Crée et modifie les objets de conformité (contrôles, risques, actions, documents, preuves, incidents, audits, non-conformités…), en supprime certains (contrôles, obligations, traitements…) et peut accepter un risque ; ne gère ni l’organisation, ni la revue de direction, ni les membres.',
@@ -89,6 +89,18 @@ const MEMBER_MANAGER_ROLES: ReadonlySet<MembershipRole> = new Set(['owner', 'dir
 
 export function canManageMembers(role: MembershipRole): boolean {
   return MEMBER_MANAGER_ROLES.has(role);
+}
+
+/**
+ * Définition des rôles personnalisés (créer, ajuster, supprimer). Ouverte au
+ * RSSI : un rôle personnalisé ne peut porter que des droits qu'il a déjà, et
+ * l'attribuer reste réservé à `canManageMembers`. Le responsable qualité en
+ * est exclu, la double authentification ne lui étant pas imposée.
+ */
+const ROLE_DEFINER_ROLES: ReadonlySet<MembershipRole> = new Set(['owner', 'direction', 'rssi']);
+
+export function canDefineRoles(access: Access): boolean {
+  return access.custom === null && ROLE_DEFINER_ROLES.has(access.role);
 }
 
 /**

@@ -6,6 +6,40 @@ description courte, phase cible pressentie.
 
 ## Entrées
 
+- **2026-12-22 · Objectifs mesurables et indicateurs suivis dans le temps** —
+  ISO 27001 et ISO 9001 (6.2 et 9.1) attendent des objectifs chiffrés, un
+  responsable, une fréquence de mesure et un historique. Les indicateurs
+  n'existent aujourd'hui que dans la fiche processus, en valeur courante,
+  sans relevé daté. Créer un registre commun (objectif, cible, relevés,
+  courbe, action corrective sous le seuil), repris par la revue de
+  direction. Phase cible : V2.
+- **2026-12-22 · Contexte et parties intéressées** — Aucun écran ne porte
+  les enjeux internes et externes ni les attentes des parties intéressées
+  (4.1 et 4.2 des deux normes) : ils se rédigent dans un document libre.
+  Registre court, revu en revue de direction. Phase cible : V2.
+- **2026-12-22 · Matrice de compétences** — Le module sensibilisation suit
+  des sessions, pas des compétences : compétences requises par poste,
+  niveau constaté, écart, formation qui le comble (7.2 des deux normes).
+  Phase cible : V2.
+- **2026-12-22 · Registre tenu en qualité de sous-traitant** — Le registre
+  des traitements couvre le responsable de traitement (RGPD, art. 30.1).
+  Un prestataire doit aussi tenir celui de l'article 30.2 : clients,
+  catégories de traitements, transferts, mesures. Phase cible : V1.
+- **2026-12-22 · Gestion des changements** — Demande, analyse d'impact,
+  validation et bilan d'un changement (ISO 9001 6.3 et 8.5.6, ISO 27001 6.3
+  et A.8.32), en réutilisant les circuits de validation. Phase cible : V2.
+- **2026-12-22 · Validation : remplaçant et relances** — Un valideur absent
+  bloque sa demande jusqu'à ce que quelqu'un la retire. Permettre de
+  désigner un remplaçant sur une période, et relancer par e-mail après le
+  délai. Étendre ensuite les circuits aux risques, aux dérogations et aux
+  AIPD. Phase cible : V1.
+- **2026-12-22 · Champs personnalisés et vues enregistrées** — Ajouter ses
+  propres champs à un registre et retrouver ses filtres favoris, sans
+  développement. Phase cible : V3.
+- **2026-12-22 · Groupe et filiales** — Consolider plusieurs organisations
+  (filiales, clients d'un consultant) : référentiels et circuits partagés,
+  vue d'ensemble, comparaison. Phase cible : V3.
+
 - **2026-10-11 · Appareil de confiance (second facteur)** — Better Auth
   1.7.7 accepte `trustDevice: true` sur `/two-factor/verify-*` quel que
   soit le réglage du plugin : un appel direct obtient un cookie de 30 jours

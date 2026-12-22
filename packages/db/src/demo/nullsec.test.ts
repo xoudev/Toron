@@ -9,6 +9,7 @@ import { createDb, type DbHandle } from '../client.ts';
 import * as schema from '../schema/index.ts';
 import { seedFrameworkCatalog, seedIso27001Framework, seedRecyfFramework } from '../seed.ts';
 import { withTenant } from '../tenant.ts';
+import { listMyPendingApprovals } from '../queries/approvals.ts';
 import { startTestDatabase, type TestDatabase } from '../testing.ts';
 import * as vie from './activite.ts';
 import * as conf from './conformite.ts';
@@ -59,6 +60,9 @@ describe('chargement', () => {
     ['documents', DOCUMENTS.length],
     ['document_versions', total(DOCUMENTS, (d) => d.versions)],
     ['document_requirements', total(DOCUMENTS, (d) => d.covers)],
+    ['approval_circuits', conf.APPROVAL_CIRCUITS.length],
+    ['approval_requests', conf.APPROVAL_REQUESTS.length],
+    ['approval_decisions', total(conf.APPROVAL_REQUESTS, (r) => r.decisions)],
     ['evidences', evidences().length],
     ['evidence_links', total(evidences(), (e) => [...e.controls, ...(e.requirements ?? [])])],
     ['suppliers', conf.SUPPLIERS.length],
@@ -177,6 +181,17 @@ describe('contenus', () => {
       expect(reviewer, control).not.toBe(owners.get(control));
       if (evidence) expect(files.get(evidence)! <= on, `${control} ${on}`).toBe(true);
     }
+  });
+
+  it('ouvre une validation pour tout ce qui est en relecture, et donne à chaque valideur ce qui l’attend', async () => {
+    const waiting = conf.APPROVAL_REQUESTS.filter((r) => !r.closedOn);
+    expect(waiting.flatMap((r) => r.version ?? []).sort()).toEqual(DOCUMENTS.flatMap((d) => d.versions.filter((v) => v.status === 'en_revue').map((v) => `${d.key}:${v.semver}`)).sort());
+    expect(waiting.flatMap((r) => r.process ?? []).sort()).toEqual(conf.PROCESSES.filter((p) => p.workflow === 'relecture').map((p) => p.key).sort());
+    for (const r of conf.APPROVAL_REQUESTS) for (const [, , approvers] of r.steps) expect(approvers, r.key).not.toContain(r.by);
+    const mine = (p: 'ines' | 'adrien' | 'hugo') => withTenant(app.db, T, (tx) => listMyPendingApprovals(tx, userId(p)));
+    expect((await mine('ines')).map((i) => i.title).sort()).toEqual(['Achats et fournisseurs v0.9', 'Support aux clients v1.0']);
+    expect(await mine('adrien')).toHaveLength(2);
+    expect(await mine('hugo')).toEqual([]);
   });
 
   it('fait valider les acceptations de risque par la direction', () => {

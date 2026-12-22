@@ -207,6 +207,35 @@ async function fill(sql: postgres.TransactionSql, password: string): Promise<voi
     approved_by: u(v.approver ?? null), approved_at: v.approvedAt ? at(v.approvedAt, '09:30') : null, approval_comment: v.approvalComment ?? null,
     published_at: v.status === 'publie' && v.approvedAt ? at(v.approvedAt, '09:30') : null, created_at: at(v.createdAt),
   }))));
+
+  // ── Circuits de validation ────────────────────────────────────────────
+  const approver = (a: conf.DemoApprover) =>
+    a === '@pilote' ? { kind: 'pilote' } : a.startsWith('@') ? { kind: 'role', role: a.slice(1) } : { kind: 'membre', userId: userId(a as Person) };
+  await add('approval_circuits', conf.APPROVAL_CIRCUITS.map((c) => ({
+    id: demoId('circuit', c.process ?? c.documentType ?? 'defaut'), process_id: c.process ? processId(c.process) : null, document_type: c.documentType ?? null,
+    steps: json(c.steps.map(([label, rule, approvers]) => ({ label, rule, approvers: approvers.map(approver) }))), updated_by: userId('sofia'), created_at: at('2026-12-01'),
+  })));
+  for (const r of conf.APPROVAL_REQUESTS) {
+    const id = demoId('demande-validation', r.key);
+    const version = r.version ? demoId('version', r.version) : null;
+    const target = r.process ? processId(r.process) : null;
+    const steps = r.steps.map(([label, rule, approvers]) => ({ label, rule, approverIds: approvers.map(userId) }));
+    // Une demande ne s'ouvre que sur un objet encore à valider, et ses décisions
+    // ne se rejouent pas : la base refuse de toucher une demande close.
+    const created = await sql`
+      INSERT INTO approval_requests (id, tenant_id, version_id, process_id, steps, requested_by, requested_at)
+      SELECT ${id}, ${T}, ${version}::uuid, ${target}::uuid, ${json(steps)}, ${userId(r.by)}, ${at(r.on, '14:00')}::timestamptz
+      WHERE ${r.closedOn !== undefined}
+         OR EXISTS (SELECT 1 FROM document_versions WHERE id = ${version} AND status = 'en_revue')
+         OR EXISTS (SELECT 1 FROM processes WHERE id = ${target} AND workflow = 'relecture')
+      ON CONFLICT DO NOTHING RETURNING id`;
+    if (created.length === 0) continue;
+    await add('approval_decisions', r.decisions.map(([step, who, on, comment]) => ({
+      id: demoId('decision-validation', `${r.key}:${step}:${who}`), request_id: id, step_index: step, user_id: userId(who), decision: 'approuve', comment, decided_at: at(on, '16:30'),
+    })));
+    if (r.closedOn) await sql`UPDATE approval_requests SET status = 'approuvee', closed_at = ${at(r.closedOn, '16:30')} WHERE id = ${id}`;
+  }
+
   // Lectures : la charte et la PSSI sont signées par tous, la procédure d'incident attend deux personnes.
   const unread: Readonly<Record<string, readonly Person[]>> = { incidents: ['nadia', 'thomas'] };
   await add('document_acknowledgements', DOCUMENTS.filter((d) => d.acknowledgement).flatMap((d) => {

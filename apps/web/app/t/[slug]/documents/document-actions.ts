@@ -6,6 +6,7 @@ import {
   appError,
   canEditModule,
   canApproveVersion,
+  canConfigureOrganisation,
   canReadDocument,
   DOCUMENT_CLASSIFICATIONS,
   hardenDocumentHtml,
@@ -17,9 +18,11 @@ import {
   addVersion,
   createDocument,
   deleteDocument,
+  findOpenRequest,
   getAcknowledgementStatus,
   getDocumentAccessByVersion,
   getDocumentRef,
+  getEffectiveCircuit,
   getOrganisationProfile,
   getVersionBody,
   getVersionSnapshot,
@@ -29,6 +32,7 @@ import {
   listDocumentRequirementIds,
   listVersions,
   publishVersion,
+  requestApproval,
   returnVersionToDraft,
   setAcknowledgementRequired,
   setDocumentArchived,
@@ -37,7 +41,9 @@ import {
   unlinkRequirement,
   updateDocument,
   updateDocumentStyle,
+  versionNeedsCircuit,
   withTenant,
+  withdrawApproval,
   writeAuditEntry,
   type DocumentVersionRow,
   type DocumentVersionSnapshot,
@@ -432,7 +438,8 @@ export async function getVersionSnapshotAction(
   }
 }
 
-export async function submitVersionForReviewAction(slug: string, input: unknown): Promise<ActionResult> {
+/** Soumet un brouillon : à son circuit s'il en a un (valideurs prévenus), sinon à la règle par rôle. */
+export async function submitVersionForReviewAction(slug: string, input: unknown): Promise<ActionResult<{ waitingFor: string[] }>> {
   const auth = await authorizeModule(slug, 'documents');
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = z.object({ versionId: z.uuid() }).safeParse(input);
@@ -441,7 +448,11 @@ export async function submitVersionForReviewAction(slug: string, input: unknown)
     const n = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const meta = await getDocumentAccessByVersion(tx, parsed.data.versionId);
       if (!meta || !canReadDocument(auth.access, auth.userId, meta)) return -1;
-      const affected = await submitVersionForReview(tx, parsed.data.versionId, auth.userId);
+      const request = await requestApproval(tx, { tenantId: auth.tenantId, slug, object: { kind: 'document', versionId: parsed.data.versionId }, actorUserId: auth.userId });
+      if (request.outcome === 'impossible') return { refused: request.reason };
+      if (request.outcome === 'pas_un_brouillon') return 0;
+      const waitingFor = request.outcome === 'demandee' ? request.waitingFor : [];
+      const affected = request.outcome === 'demandee' ? 1 : await submitVersionForReview(tx, parsed.data.versionId, auth.userId);
       if (affected > 0) {
         await writeAuditEntry(tx, {
           tenantId: auth.tenantId,
@@ -449,16 +460,18 @@ export async function submitVersionForReviewAction(slug: string, input: unknown)
           action: 'document.submit_review',
           objectType: 'document_version',
           objectId: parsed.data.versionId,
+          after: waitingFor.length > 0 ? { waitingFor } : undefined,
           ip: auth.ip,
           userAgent: auth.userAgent,
         });
       }
-      return affected;
+      return affected > 0 ? { waitingFor } : 0;
     });
     if (n === -1) return { ok: false, error: appError('ACCES_REFUSE', 'Accès refusé sur ce document classifié.') };
     if (n === 0) return { ok: false, error: appError('STATUT_INVALIDE', 'Seul un brouillon peut être soumis pour approbation.') };
-    revalidatePath(`/t/${slug}/documents`);
-    return { ok: true, data: undefined };
+    if (n.refused !== undefined) return { ok: false, error: appError('CIRCUIT_INCOMPLET', n.refused) };
+    revalidatePath(`/t/${slug}`, 'layout');
+    return { ok: true, data: n };
   } catch (err) {
     return { ok: false, error: logFailure(err, appError('ECHEC_SOUMISSION', 'La soumission pour approbation a échoué.')) };
   }
@@ -473,7 +486,11 @@ export async function returnVersionToDraftAction(slug: string, input: unknown): 
     const n = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const meta = await getDocumentAccessByVersion(tx, parsed.data.versionId);
       if (!meta || !canReadDocument(auth.access, auth.userId, meta)) return -1;
-      const affected = await returnVersionToDraft(tx, parsed.data.versionId, parsed.data.comment ?? null);
+      const open = await findOpenRequest(tx, { kind: 'document', versionId: parsed.data.versionId });
+      if (open && open.requestedBy !== auth.userId && !canConfigureOrganisation(auth.access)) return -2;
+      const affected = open
+        ? ((await withdrawApproval(tx, open.id, parsed.data.comment ?? null)) ? 1 : 0)
+        : await returnVersionToDraft(tx, parsed.data.versionId, parsed.data.comment ?? null);
       if (affected > 0) {
         await writeAuditEntry(tx, {
           tenantId: auth.tenantId,
@@ -489,6 +506,7 @@ export async function returnVersionToDraftAction(slug: string, input: unknown): 
       return affected;
     });
     if (n === -1) return { ok: false, error: appError('ACCES_REFUSE', 'Accès refusé sur ce document classifié.') };
+    if (n === -2) return { ok: false, error: appError('ACCES_REFUSE', 'Cette version suit un circuit de validation : seule la personne qui l’a soumise, ou un responsable de l’organisation, peut retirer la demande.') };
     if (n === 0) return { ok: false, error: appError('STATUT_INVALIDE', 'Cette version n’est pas en attente d’approbation.') };
     revalidatePath(`/t/${slug}/documents`);
     return { ok: true, data: undefined };
@@ -510,6 +528,8 @@ export async function publishVersionAction(slug: string, input: unknown): Promis
     const n = await withTenant(appDb().db, auth.tenantId, async (tx) => {
       const meta = await getDocumentAccessByVersion(tx, parsed.data.versionId);
       if (!meta || !canReadDocument(auth.access, auth.userId, meta)) return -1;
+      // Un circuit s'applique : la publication vient des valideurs, jamais d'un raccourci.
+      if ((await findOpenRequest(tx, { kind: 'document', versionId: parsed.data.versionId })) || (await versionNeedsCircuit(tx, parsed.data.versionId))) return -2;
       const affected = await publishVersion(tx, parsed.data.versionId, {
         approvedBy: auth.userId,
         comment: parsed.data.comment ?? null,
@@ -529,6 +549,9 @@ export async function publishVersionAction(slug: string, input: unknown): Promis
       return affected;
     });
     if (n === -1) return { ok: false, error: appError('ACCES_REFUSE', 'Accès refusé sur ce document classifié.') };
+    if (n === -2) {
+      return { ok: false, error: appError('CIRCUIT_REQUIS', 'Ce document suit un circuit de validation : soumettez-le, il sera publié dès que ses valideurs l’auront approuvé.') };
+    }
     if (n === 0) {
       return { ok: false, error: appError('DEJA_PUBLIEE', 'Cette version est déjà publiée ou n’existe plus (une version publiée est immuable).') };
     }
@@ -545,7 +568,7 @@ const SuggestSchema = z.object({ documentId: z.uuid() });
 export async function getVersionsAction(
   slug: string,
   input: unknown,
-): Promise<ActionResult<{ versions: DocumentVersionRow[]; nextSemver: string }>> {
+): Promise<ActionResult<{ versions: (DocumentVersionRow & { needsCircuit: boolean })[]; nextSemver: string }>> {
   const auth = await authorizeReader(slug);
   if (isActionError(auth)) return { ok: false, error: auth };
   const parsed = SuggestSchema.safeParse(input);
@@ -556,7 +579,14 @@ export async function getVersionsAction(
       if (!ref || !canReadDocument(auth.access, auth.userId, ref)) return { denied: true as const };
       const list = await listVersions(tx, parsed.data.documentId, { publishedOnly: !canEditModule(auth.access, 'documents') });
       const latest = await latestSemver(tx, parsed.data.documentId);
-      return { denied: false as const, versions: list, next: nextSemver(latest) };
+      // Le circuit décide : l'écran ne propose alors ni « Publier » ni « Approuver » directs.
+      const circuit = (await getEffectiveCircuit(tx, { processId: ref.processId, documentType: ref.type })) !== null;
+      const versions = [];
+      for (const v of list) {
+        const needsCircuit = v.status !== 'publie' && (circuit || (await findOpenRequest(tx, { kind: 'document', versionId: v.id })) !== null);
+        versions.push({ ...v, needsCircuit });
+      }
+      return { denied: false as const, versions, next: nextSemver(latest) };
     });
     if (out.denied) return { ok: false, error: appError('ACCES_REFUSE', 'Document classifié : accès refusé.') };
     return { ok: true, data: { versions: out.versions, nextSemver: out.next } };

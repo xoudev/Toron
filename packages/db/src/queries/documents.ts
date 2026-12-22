@@ -122,6 +122,8 @@ export async function deleteDocument(tx: TenantTx, documentId: string): Promise<
 
 export interface DocumentRef {
   title: string;
+  type: DocumentType;
+  processId: string | null;
   ownerUserId: string | null;
   reviewDue: string | null;
   classification: DocumentClassification;
@@ -134,6 +136,8 @@ export async function getDocumentRef(tx: TenantTx, documentId: string): Promise<
   const [row] = await tx
     .select({
       title: schema.documents.title,
+      type: schema.documents.type,
+      processId: schema.documents.processId,
       ownerUserId: schema.documents.ownerUserId,
       reviewDue: schema.documents.reviewDue,
       classification: schema.documents.classification,
@@ -145,6 +149,8 @@ export async function getDocumentRef(tx: TenantTx, documentId: string): Promise<
   if (!row) return null;
   return {
     title: row.title,
+    type: row.type,
+    processId: row.processId,
     ownerUserId: row.ownerUserId,
     reviewDue: row.reviewDue,
     classification: (row.classification as DocumentClassification) ?? 'interne',
@@ -164,7 +170,7 @@ export async function getDocumentAccessByVersion(
   versionId: string,
 ): Promise<DocumentAccessByVersion | null> {
   const rows = await tx.execute(sql`
-    SELECT d.id AS document_id, d.type, d.title, d.owner_user_id, d.review_due::text AS review_due,
+    SELECT d.id AS document_id, d.type, d.process_id, d.title, d.owner_user_id, d.review_due::text AS review_due,
            d.classification, d.allowed_user_ids, d.archived_at
     FROM document_versions v
     JOIN documents d ON d.id = v.document_id
@@ -174,6 +180,7 @@ export async function getDocumentAccessByVersion(
   const r = (rows as unknown as {
     document_id: string;
     type: DocumentType;
+    process_id: string | null;
     title: string;
     owner_user_id: string | null;
     review_due: string | null;
@@ -185,6 +192,7 @@ export async function getDocumentAccessByVersion(
   return {
     documentId: r.document_id,
     type: r.type,
+    processId: r.process_id,
     title: r.title,
     ownerUserId: r.owner_user_id,
     reviewDue: r.review_due,

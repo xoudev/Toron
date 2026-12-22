@@ -2,7 +2,7 @@
 
 import {
   INVITATION_EMAIL_STATE_LABEL, INVITATION_STATE_LABEL, MEMBERSHIP_ROLES, MEMBERSHIP_ROLE_LABEL, MEMBERSHIP_ROLE_PURPOSE, PERMISSION_MODULES,
-  accessLabel, assignableRoles, grantableLevels, invitationEmailState, invitationState, modulePermission, parseCustomPermissions, totpRequired,
+  accessLabel, assignableRoles, canDefineRoles, canManageMembers, grantableLevels, invitationEmailState, invitationState, modulePermission, parseCustomPermissions, totpRequired,
   type Access, type CustomPermissions, type MembershipRole, type ModulePermission, type PermissionModule,
 } from '@toron/core';
 import type { CustomRoleRow, InvitationRow, TenantMemberDetail } from '@toron/db';
@@ -64,6 +64,12 @@ function fmtDate(d: Date): string {
   return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
+/** « Ada, Bao ou Chloé » : trois noms au plus, pour rester lisible. */
+function joinNames(names: readonly string[]): string {
+  const shown = names.slice(0, 3);
+  return shown.length < 2 ? shown.join('') : `${shown.slice(0, -1).join(', ')} ou ${shown.at(-1)}`;
+}
+
 export function SectionMembres({ slug, viewer, members, invitations, customRoles }: {
   slug: string;
   viewer: Viewer;
@@ -87,6 +93,7 @@ export function SectionMembres({ slug, viewer, members, invitations, customRoles
       <PermissionMatrix
         slug={slug}
         viewer={viewer}
+        members={members}
         customRoles={customRoles}
         highlightedRole={highlightedRole}
         onHighlightRole={setHighlightedRole}
@@ -398,12 +405,14 @@ function presetPermissions(base: MembershipRole | 'vide'): CustomPermissions {
 function PermissionMatrix({
   slug,
   viewer,
+  members,
   customRoles,
   highlightedRole,
   onHighlightRole,
 }: {
   slug: string;
   viewer: Viewer;
+  members: TenantMemberDetail[];
   customRoles: CustomRoleRow[];
   highlightedRole: string | null;
   onHighlightRole: (roleKey: string | null) => void;
@@ -419,6 +428,10 @@ function PermissionMatrix({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+
+  // Qui solliciter quand on n'a pas le droit : des noms, pas une règle abstraite.
+  const roleDefiners = members.filter((m) => canDefineRoles(memberAccess(m, customRoles))).map((m) => m.name);
+  const memberManagers = members.filter((m) => !m.customRoleId && canManageMembers(m.role)).map((m) => m.name);
 
   const roles = customRoles.map((r) => ({ ...r, permissions: drafts[r.id] ?? r.permissions }));
   const pendingChanges = customRoles.flatMap((r) => {
@@ -469,7 +482,9 @@ function PermissionMatrix({
         setNewName('');
         setNewDesc('');
         setCreating(false);
-        setFeedback(`Rôle « ${name} » créé. Ajustez ses droits dans la matrice, puis attribuez-le dans la liste des membres.`);
+        setFeedback(viewer.canManageMembers
+          ? `Rôle « ${name} » créé. Ajustez ses droits dans la matrice, puis attribuez-le dans la liste des membres.`
+          : `Rôle « ${name} » créé. Ajustez ses droits dans la matrice : un propriétaire ou la direction pourra ensuite l’attribuer.`);
         router.refresh();
       } else {
         setError(res.error.message);
@@ -510,8 +525,17 @@ function PermissionMatrix({
             Cliquez un rôle pour voir ses droits. Un rôle de votre organisation s’ajuste cellule par cellule, puis
             s’attribue comme les autres. La gestion des membres ne se délègue pas.
           </p>
+          {!viewer.canDefineRoles ? (
+            <p className="hint">
+              Pour créer ou modifier un rôle, demandez à {roleDefiners.length > 0 ? joinNames(roleDefiners) : 'un propriétaire, à la direction ou au RSSI'}.
+            </p>
+          ) : !viewer.canManageMembers ? (
+            <p className="hint">
+              Vous créez et ajustez les rôles. Pour les attribuer à un membre, demandez à {memberManagers.length > 0 ? joinNames(memberManagers) : 'un propriétaire ou à la direction'}.
+            </p>
+          ) : null}
         </div>
-        {viewer.canManageMembers ? (
+        {viewer.canDefineRoles ? (
           <button type="button" className="btn btn-primary btn-sm" onClick={() => setCreating(true)}>
             + Nouveau rôle
           </button>
@@ -574,11 +598,11 @@ function PermissionMatrix({
                     >
                       {MEMBERSHIP_ROLE_LABEL[r]}
                     </button>
-                    {viewer.canManageMembers ? (
+                    {viewer.canDefineRoles ? (
                       <button
                         type="button"
                         className="link-btn"
-                        style={{ fontSize: 9, textTransform: 'none', letterSpacing: 0 }}
+                        style={{ fontSize: 11, textTransform: 'none', letterSpacing: 0 }}
                         onClick={() => cloneSystemRole(r)}
                       >
                         Dupliquer
@@ -598,7 +622,7 @@ function PermissionMatrix({
                     <div className="perm-role-head">
                       <span className="perm-role-head-bar">
                         <span className="perm-role-name" title={cr.name}>{cr.name}</span>
-                        {viewer.canManageMembers ? (
+                        {viewer.canDefineRoles ? (
                           <button
                             type="button"
                             className="perm-role-del"
@@ -635,7 +659,7 @@ function PermissionMatrix({
                   const saved = customRoles.find((r) => r.id === cr.id)?.permissions[m.key];
                   return (
                     <td key={cr.id} className={highlightedRole === key ? 'perm-col-active' : undefined}>
-                      {viewer.canManageMembers && grantableLevels(m.key).length > 1 ? (
+                      {viewer.canDefineRoles && grantableLevels(m.key).length > 1 ? (
                         <button
                           type="button"
                           className={`perm-cell perm-cell-btn perm--${p}${p !== saved ? ' perm-cell--draft' : ''}`}

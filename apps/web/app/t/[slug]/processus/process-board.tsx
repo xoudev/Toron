@@ -7,6 +7,7 @@ import {
   SIPOC_COLUMNS,
   WORKFLOW_LABEL,
   WORKFLOW_STATUSES,
+  processTransition,
   type ProcessFamily,
   type ProcessHealth,
   type ProcessInteraction,
@@ -20,6 +21,7 @@ import { Dialog, Drawer } from '@toron/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 
+import { ApprovalPanel } from '@/components/approval-panel';
 import { initials, refCode } from '@/lib/format';
 import { useOpenItem } from '@/lib/use-open-item';
 
@@ -31,6 +33,7 @@ import {
   removeProcessRiskAction,
   setProcessWorkflowAction,
   updateProcessAction,
+  type ProcessView,
 } from './process-actions';
 
 const SIPOC_KEYS = ['suppliers', 'inputs', 'activities', 'outputs', 'clients'] as const;
@@ -176,7 +179,7 @@ export function ProcessBoard({
                       </div>
                       <div className="pr-card-badges">
                         <span className={`nc-status ncs--${WF_CLASS[p.workflow]}`}>{WORKFLOW_LABEL[p.workflow]}</span>
-                        <span className="ds-mono" style={{ fontSize: 10.5, color: 'var(--text-3)' }}>{p.version}</span>
+                        <span className="ds-mono" style={{ fontSize: 11.5, color: 'var(--text-3)' }}>{p.version}</span>
                         {p.riskCount > 0 ? <span className="ds-chip" title="Risques liés">{p.riskCount} risque{p.riskCount > 1 ? 's' : ''}</span> : null}
                       </div>
                       <div className="pr-card-meta">
@@ -263,7 +266,7 @@ function ProcessDrawer({
   onClose: () => void;
 }) {
   const router = useRouter();
-  const [d, setD] = useState<ProcessDetail | null>(null);
+  const [d, setD] = useState<ProcessView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [pending, start] = useTransition();
@@ -322,10 +325,20 @@ function ProcessDrawer({
         <div className="drawer-section">
           <p className="drawer-section-label">Cycle de vie</p>
           <div className="status-flow">
-            {WORKFLOW_STATUSES.map((s) => <button key={s} className="btn btn-ghost btn-sm" aria-pressed={d.workflow === s} disabled={pending} onClick={() => run(() => setProcessWorkflowAction(slug, { processId: d.id, workflow: s }))}>{WORKFLOW_LABEL[s]}</button>)}
+            {WORKFLOW_STATUSES.map((s) => {
+              const move = processTransition({ from: d.workflow, to: s, hasCircuit: d.hasCircuit, openRequest: d.openRequest });
+              const blocked = s !== d.workflow && move.kind === 'refuser' ? move.reason : undefined;
+              return (
+                <button key={s} type="button" className="btn btn-ghost btn-sm" aria-pressed={d.workflow === s} disabled={pending || blocked !== undefined} title={blocked} onClick={() => run(() => setProcessWorkflowAction(slug, { processId: d.id, workflow: s }))}>
+                  {s !== d.workflow && move.kind === 'soumettre' ? 'Soumettre à validation' : WORKFLOW_LABEL[s]}
+                </button>
+              );
+            })}
           </div>
         </div>
       ) : null}
+
+      <ApprovalPanel slug={slug} target={{ processId: d.id }} revision={`${d.workflow}|${d.pilotUserId}`} onChange={reload} />
 
       {editing ? (
         <EditForm slug={slug} process={d} members={members} pending={pending} onCancel={() => setEditing(false)} onRun={(fn) => run(async () => { const r = await fn(); if (r.ok) setEditing(false); return r; })} />
@@ -451,7 +464,7 @@ function EditForm({
           {SIPOC_COLUMNS.map((c) => (
             <div className="sipoc-col" key={c.key}>
               <h4>{c.label}</h4>
-              <textarea rows={4} value={sipoc[c.key] ?? ''} onChange={(e) => setSipoc((s) => ({ ...s, [c.key]: e.target.value }))} style={{ width: '100%', fontSize: 11 }} />
+              <textarea rows={4} value={sipoc[c.key] ?? ''} onChange={(e) => setSipoc((s) => ({ ...s, [c.key]: e.target.value }))} style={{ width: '100%', fontSize: 11.5 }} />
             </div>
           ))}
         </div>

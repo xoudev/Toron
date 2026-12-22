@@ -6,6 +6,7 @@ export const SECTIONS = [
   { key: 'perimetres', label: 'Périmètres' },
   { key: 'modules', label: 'Modules' },
   { key: 'membres', label: 'Utilisateurs & rôles' },
+  { key: 'validations', label: 'Circuits de validation' },
   { key: 'securite', label: 'Sécurité' },
   { key: 'integrations', label: 'Intégrations & API' },
   { key: 'ia', label: 'IA locale & RAG' },

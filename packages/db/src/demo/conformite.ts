@@ -22,6 +22,61 @@ export interface DemoProcess {
   interactions: readonly (readonly ['←' | '→' | '↔', string])[];
 }
 
+/** Valideur : « @pilote », « @rôle » ou une personne. */
+export type DemoApprover = '@pilote' | '@direction' | '@rssi' | '@resp_qualite' | Person;
+export interface DemoCircuit {
+  process?: string;
+  documentType?: 'pssi';
+  /** [étape, règle, valideurs] */
+  steps: readonly (readonly [string, 'un' | 'tous', readonly DemoApprover[]])[];
+}
+
+export const APPROVAL_CIRCUITS: readonly DemoCircuit[] = [
+  { steps: [['Vérification qualité', 'un', ['@resp_qualite']], ['Approbation', 'un', ['@direction']]] },
+  { documentType: 'pssi', steps: [['Revue de sécurité', 'un', ['@rssi']], ['Approbation', 'un', ['@direction']]] },
+  { process: 'soc', steps: [['Relecture du pilote', 'un', ['@pilote']], ['Exigences de sécurité', 'un', ['@rssi']], ['Approbation', 'un', ['@direction']]] },
+  { process: 'infogerance', steps: [['Relecture technique', 'tous', ['@pilote', 'hugo']], ['Approbation', 'un', ['@direction']]] },
+  { process: 'achats', steps: [['Exigences de sécurité', 'un', ['@rssi']], ['Approbation', 'un', ['@direction']]] },
+  { process: 'support', steps: [['Vérification qualité', 'un', ['@resp_qualite']], ['Approbation', 'tous', ['@rssi', '@direction']]] },
+];
+
+export interface DemoApprovalRequest {
+  key: string;
+  /** Version de document (« clé:version ») ou fiche processus. */
+  version?: string;
+  process?: string;
+  by: Person;
+  on: string;
+  steps: readonly (readonly [string, 'un' | 'tous', readonly Person[]])[];
+  /** [étape, valideur, jour, commentaire] */
+  decisions: readonly (readonly [number, Person, string, string | null])[];
+  closedOn?: string;
+}
+
+export const APPROVAL_REQUESTS: readonly DemoApprovalRequest[] = [
+  {
+    key: 'fiche-soc-1.1', version: 'fiche-soc:1.1', by: 'yanis', on: '2026-12-02',
+    steps: [['Exigences de sécurité', 'un', ['ines']], ['Approbation', 'un', ['adrien']]],
+    decisions: [[0, 'ines', '2026-12-02', 'Les délais d’escalade correspondent au contrat de service.'], [1, 'adrien', '2026-12-03', null]],
+    closedOn: '2026-12-03',
+  },
+  {
+    key: 'fournisseurs-1.0', version: 'fournisseurs:1.0', by: 'sofia', on: '2026-12-17',
+    steps: [['Exigences de sécurité', 'un', ['ines']], ['Approbation', 'un', ['adrien']]],
+    decisions: [[0, 'ines', '2026-12-18', 'Clause de notification d’incident sous 24 heures bien reprise.']],
+  },
+  {
+    key: 'support', process: 'support', by: 'hugo', on: '2026-12-16',
+    steps: [['Vérification qualité', 'un', ['sofia']], ['Approbation', 'tous', ['ines', 'adrien']]],
+    decisions: [[0, 'sofia', '2026-12-17', null]],
+  },
+  {
+    key: 'achats', process: 'achats', by: 'sofia', on: '2026-12-18',
+    steps: [['Exigences de sécurité', 'un', ['ines']], ['Approbation', 'un', ['adrien']]],
+    decisions: [],
+  },
+];
+
 export const PROCESSES: readonly DemoProcess[] = [
   {
     key: 'pilotage', family: 'management', name: 'Pilotage et stratégie', pilot: 'adrien', version: 'v1.2', workflow: 'publie',

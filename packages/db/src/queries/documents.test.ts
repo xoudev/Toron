@@ -132,6 +132,8 @@ describe('en-tête d’un document modifiable après création', () => {
     expect(before?.ownerUserId).toBeNull();
     expect(ref).toEqual({
       title: 'Test — PSSI à revoir',
+      type: 'pssi',
+      processId: null,
       ownerUserId: null,
       reviewDue: '2020-01-15',
       classification: 'interne',

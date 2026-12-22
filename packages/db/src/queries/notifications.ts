@@ -25,6 +25,8 @@ const OWNER_COLUMN: Record<NotificationSubject, { table: string; column: string 
   controle: { table: 'controls', column: 'owner_user_id' },
   activite: { table: 'continuity_activities', column: 'owner_user_id' },
   exercice: { table: 'continuity_exercises', column: 'lead_user_id' },
+  document: { table: 'documents', column: 'owner_user_id' },
+  processus: { table: 'processes', column: 'pilot_user_id' },
 };
 
 /** Responsable actuel d'un objet (avant modification), ou null. */

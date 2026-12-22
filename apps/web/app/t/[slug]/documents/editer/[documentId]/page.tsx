@@ -7,7 +7,7 @@ import {
   documentTemplate,
   nextSemver,
 } from '@toron/core';
-import { getOrganisationProfile, getVersionBody, latestSemver, listDocuments, listVersions, withTenant } from '@toron/db';
+import { getEffectiveCircuit, getOrganisationProfile, getVersionBody, latestSemver, listDocuments, listVersions, withTenant } from '@toron/db';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
@@ -68,6 +68,7 @@ export default async function DocumentEditorPage({
       hasDraft: versions.some((v) => v.status === 'brouillon'),
       latestStatus: versions[0]?.status ?? null,
       latestVersionId: latestBodyVersion?.id ?? null,
+      circuit: await getEffectiveCircuit(tx, { processId: doc.processId, documentType: doc.type }),
       next: nextSemver(await latestSemver(tx, documentId)),
     };
   });
@@ -102,7 +103,8 @@ export default async function DocumentEditorPage({
       nextSemver={data.next}
       hasDraft={data.hasDraft}
       latestStatus={data.latestStatus}
-      canApprove={canApproveVersion(ctx.access)}
+      canApprove={canApproveVersion(ctx.access) && !data.circuit}
+      circuitSteps={data.circuit?.circuit.steps.map((s) => s.label) ?? null}
       entityMeta={entityMeta}
     />
   );

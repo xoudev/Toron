@@ -53,7 +53,14 @@ export function exportedTableNames(): string[] {
 
 export async function exportTenantData(tx: TenantTx, reader: DocumentReader, now = new Date()): Promise<TenantExport> {
   const hidden = await listUnreadableDocumentIds(tx, reader);
+  // Un motif de refus peut citer le document : les validations suivent son accès.
+  const hiddenApprovals = new Set(hidden.size === 0 ? [] : ((await tx.execute(sql`
+    SELECT r.id FROM approval_requests r JOIN document_versions v ON v.id = r.version_id
+    WHERE v.document_id IN (${sql.join([...hidden].map((id) => sql`${id}`), sql`, `)})
+  `)) as unknown as { id: string }[]).map((r) => r.id));
   const isHidden = (table: string, row: Record<string, unknown>): boolean =>
+    (table === 'approval_requests' && hiddenApprovals.has(String(row['id']))) ||
+    (table === 'approval_decisions' && hiddenApprovals.has(String(row['request_id']))) ||
     (table === 'documents' && hidden.has(String(row['id']))) ||
     (table.startsWith('document_') && hidden.has(String(row['document_id'])));
   const tables: Record<string, Record<string, unknown>[]> = {};

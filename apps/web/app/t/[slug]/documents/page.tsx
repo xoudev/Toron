@@ -47,7 +47,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ slug
         actions={
           <>
             <span className="topbar-crumb" style={{ marginRight: 4 }}>
-              {documents.filter((d) => !d.archivedAt).length} DOCUMENT{documents.filter((d) => !d.archivedAt).length > 1 ? 'S' : ''}
+              {documents.filter((d) => !d.archivedAt).length} document{documents.filter((d) => !d.archivedAt).length > 1 ? 's' : ''}
             </span>
             <PageGuide
               id="documents"
@@ -78,7 +78,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ slug
           <div>
             <h1>Documents</h1>
             <p className="sub">
-              Documents maîtrisés, classifiés et versionnés avec empreinte SHA-256.
+              Vos politiques et procédures : qui les écrit, qui les valide et quand les revoir.
               {restrictedCount > 0 ? ` (${restrictedCount} document${restrictedCount > 1 ? 's' : ''} classifié${restrictedCount > 1 ? 's' : ''} masqué${restrictedCount > 1 ? 's' : ''} selon vos droits.)` : ''}
             </p>
           </div>

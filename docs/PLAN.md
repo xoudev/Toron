@@ -555,8 +555,8 @@ suite de tests ; l'app tourne en Docker local.**
 Modules : 5.2, 5.3, 5.4 (registre manuel), 5.5, 5.6 light, 5.7, 5.11 v1,
 5.12 e-mail, 5.13, 6.3 minimal · exports Typst scellés (SoA + registre
 des risques) + page /verifier · écrans 01–04, 07–08, 14–15 + landing.
-**DoD MVP : le tenant démo « Meridiane Logistics » est complet et
-cohérent ; parcours import Excel → évaluation ReCyF → écarts → actions →
+**DoD MVP : l’organisation de démonstration « Nullsec Corp » est complète et
+cohérente ; parcours import Excel → évaluation ReCyF → écarts → actions →
 export SoA scellé réalisable en démo live de 15 minutes ; déployé sur
 staging UE ; sauvegarde restaurée une fois avec succès.**
 
@@ -629,8 +629,8 @@ produit).
 - Definition of Done d'une PR : lint + typecheck + tests verts, checklist
   OWASP du module cochée, migration réversible, seed démo mis à jour si
   le modèle change, capture d'écran si UI.
-- Données de démo : tenant « Meridiane Logistics » (148 salariés,
-  3 sites, périmètre SMSI+QMS) — cohérent partout, jamais de lorem ipsum.
+- Données de démo : organisation « Nullsec Corp » (92 salariés,
+  3 sites, périmètres SMSI et qualité) — cohérente partout, jamais de lorem ipsum.
 - Le design system (`packages/ui`) est la seule source de tokens ;
   aucune couleur en dur dans les composants.
 

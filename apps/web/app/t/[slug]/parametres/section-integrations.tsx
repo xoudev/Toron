@@ -865,7 +865,7 @@ curl -X POST -H "Authorization: Bearer trn_live_VOTRE_CLE" -H "Content-Type: app
                 defaultValue={ssoConfig?.providerName ?? SSO_PRESET_META[ssoPreset].label}
                 required
                 disabled={!viewer.canManageMembers}
-                placeholder="Ex. SSO Meridiane (Entra ID)"
+                placeholder="Ex. SSO Nullsec (Entra ID)"
               />
             </label>
             <label className="field">

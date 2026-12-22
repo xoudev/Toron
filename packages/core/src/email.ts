@@ -165,7 +165,7 @@ export function isReservedRecipient(address: string): boolean {
 
 /**
  * Liste blanche du staging. Une entrée est une adresse complète
- * (« rssi@meridiane.fr ») ou un domaine (« meridiane.fr » ou « @meridiane.fr »),
+ * (« rssi@exemple.fr ») ou un domaine (« exemple.fr » ou « @exemple.fr »),
  * comparé exactement : un domaine n'autorise pas ses sous-domaines.
  */
 export function recipientAllowed(address: string, allowlist: readonly string[]): boolean {

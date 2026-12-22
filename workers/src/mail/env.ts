@@ -172,7 +172,7 @@ export function parseMailEnv(source: Record<string, string | undefined>): EnvRes
   if (v.MAIL_DESTINATAIRES_AUTORISES !== undefined) {
     allowlist = parseAllowlist(v.MAIL_DESTINATAIRES_AUTORISES);
     if (allowlist === null) {
-      errors.push('MAIL_DESTINATAIRES_AUTORISES invalide — adresses ou domaines séparés par des virgules, par exemple rssi@meridiane.fr,toron.eu.');
+      errors.push('MAIL_DESTINATAIRES_AUTORISES invalide — adresses ou domaines séparés par des virgules, par exemple rssi@exemple.fr,toron.eu.');
     }
   }
 

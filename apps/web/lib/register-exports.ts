@@ -20,6 +20,7 @@ import {
   refCodeFor,
   type CsvColumn,
   type SearchKind,
+  type ActionOrigin,
 } from '@toron/core';
 import {
   listActions, listAssets, listControlLibrary, listDocuments, listEvidences, listExceptions, listIncidents, listNc, listRisks,
@@ -37,7 +38,7 @@ const ACCEPTANCE: Record<string, string> = { non_requise: 'Non requise', en_atte
 const TREATMENT_PLAN: Record<string, string> = { sans_objet: 'Sans objet (acceptation)', cible_atteinte: 'Cible atteinte', non_planifie: 'Non planifié', a_recoter: 'À recoter', en_retard: 'En retard', en_cours: 'En cours' };
 const ACTION_STATUS: Record<string, string> = { planifie: 'Planifiée', en_cours: 'En cours', verification: 'Vérification', termine: 'Terminée', en_retard: 'En retard' };
 const PRIORITY: Record<string, string> = { p1: 'P1 : haute', p2: 'P2 : moyenne', p3: 'P3 : basse' };
-const ORIGIN: Record<string, string> = { risk: 'Risque', finding: 'Constat d’audit', incident: 'Incident', nc: 'Non-conformité', assessment: 'Évaluation', review: 'Revue de direction', manual: 'Manuel', supplier: 'Fournisseur', control: 'Revue de contrôle', exercise: 'Exercice de continuité' };
+const ORIGIN: Record<string, string> = { risk: 'Risque', finding: 'Constat d’audit', incident: 'Incident', nc: 'Non-conformité', assessment: 'Évaluation', review: 'Revue de direction', manual: 'Manuel', supplier: 'Fournisseur', control: 'Revue de contrôle', exercise: 'Exercice de continuité', vulnerability: 'Vulnérabilité' } satisfies Record<ActionOrigin, string>;
 const TIER: Record<string, string> = { t1: 'T1 : critique', t2: 'T2', t3: 'T3' };
 const CONTRACT: Record<string, string> = { a_faire: 'À faire', en_cours: 'En cours', conforme: 'Conforme' };
 const SEVERITY: Record<string, string> = { mineur: 'Mineur', majeur: 'Majeur', critique: 'Critique' };

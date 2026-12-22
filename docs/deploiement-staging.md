@@ -81,8 +81,8 @@ refuse toute adresse interne (`packages/integrations/src/safe-fetch.ts`).
 7. **Premier déploiement** : *Actions > Déploiement staging > Run workflow*
    sur `main`. Ensuite, chaque fusion est en ligne en quelques minutes.
 
-Connexion à l'application : identifiants HTTP `demo`, puis un compte de démo
-Meridiane Logistics du seed.
+Connexion à l'application : identifiants HTTP `demo`, puis un compte de
+démonstration Nullsec Corp (liste affichée par la commande `seed`).
 
 ## Exploitation
 

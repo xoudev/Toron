@@ -1,6 +1,6 @@
 'use client';
 
-import { KANBAN_COLUMNS, type ActionEffectiveStatus, type ActionStatus } from '@toron/core';
+import { KANBAN_COLUMNS, type ActionEffectiveStatus, type ActionOrigin, type ActionStatus } from '@toron/core';
 import type { ActionDetail, ActionSummary, TenantMember, TicketIntegrationRow } from '@toron/db';
 import { Dialog, Drawer } from '@toron/ui';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -39,8 +39,8 @@ const STATUS_LABEL: Record<ActionEffectiveStatus, string> = {
 const STORED_STATUSES: ActionStatus[] = ['planifie', 'en_cours', 'verification', 'termine'];
 const PRIORITY_LABEL: Record<string, string> = { p1: 'P1', p2: 'P2', p3: 'P3' };
 const ORIGIN_LABEL: Record<string, string> = {
-  risk: 'Risque', assessment: 'Écart', nc: 'NC', finding: 'Constat', incident: 'Incident', review: 'Revue', manual: 'Manuel', supplier: 'Fournisseur', control: 'Contrôle', exercise: 'Exercice',
-};
+  risk: 'Risque', assessment: 'Écart', nc: 'NC', finding: 'Constat', incident: 'Incident', review: 'Revue', manual: 'Manuel', supplier: 'Fournisseur', control: 'Contrôle', exercise: 'Exercice', vulnerability: 'Vulnérabilité',
+} satisfies Record<ActionOrigin, string>;
 /** Écran qui sait ouvrir l'objet d'origine (`?ouvrir=`), pour revenir à la source d'une action. */
 const ORIGIN_SCREEN: Partial<Record<string, string>> = {
   risk: 'risques', supplier: 'fournisseurs', nc: 'non-conformites', control: 'controles', exercise: 'continuite',

@@ -167,19 +167,19 @@ describe('competitive-suite (Sovereign RAG, UAR, EU AI Act, Workflows, CMDB, Tic
 
     // Comma-separated with French header (utilisateur) and quoted commas/semicolons
     const commaAccounts = parseAccessReviewCsv(
-      '\uFEFFutilisateur,email,role,privilegie,derniere_connexion\n"Dupont, Jean",jean@renault.com,"Admin, VSOC; PKI",oui,2026-12-20\n"Martin, Claire",claire@renault.com,Lecteur,non,2026-12-10',
+      '\uFEFFutilisateur,email,role,privilegie,derniere_connexion\n"Dupont, Jean",jean@nullsec.example,"Admin, VSOC; PKI",oui,2026-12-20\n"Martin, Claire",claire@nullsec.example,Lecteur,non,2026-12-10',
     );
     expect(commaAccounts).toHaveLength(2);
     expect(commaAccounts[0]).toEqual({
       accountName: 'Dupont, Jean',
-      accountEmail: 'jean@renault.com',
+      accountEmail: 'jean@nullsec.example',
       privilegeLevel: 'Admin, VSOC; PKI',
       isPrivileged: true,
       lastLoginAt: '2026-12-20',
     });
     expect(commaAccounts[1]).toEqual({
       accountName: 'Martin, Claire',
-      accountEmail: 'claire@renault.com',
+      accountEmail: 'claire@nullsec.example',
       privilegeLevel: 'Lecteur',
       isPrivileged: false,
       lastLoginAt: '2026-12-10',

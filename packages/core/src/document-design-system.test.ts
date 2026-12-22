@@ -96,8 +96,8 @@ describe('computeDocumentSpec', () => {
 
 describe('buildDocumentExportFilename', () => {
   it('produit un nom de fichier normalisé, lisible et sûr', () => {
-    expect(buildDocumentExportFilename('Renault Group', 'DOC-221', 'PSSI Renault Group', '1.0', 'pdf')).toBe(
-      'Renault-Group_DOC-221_PSSI-Renault-Group_v1.0.pdf',
+    expect(buildDocumentExportFilename('Nullsec Corp', 'DOC-221', 'PSSI Nullsec Corp', '1.0', 'pdf')).toBe(
+      'Nullsec-Corp_DOC-221_PSSI-Nullsec-Corp_v1.0.pdf',
     );
     expect(
       buildDocumentExportFilename('Société d’Œuvres / Énergie', 'DOC-007', 'Procédure : Contrôle d’accès', 'v2.3', '.docx'),

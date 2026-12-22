@@ -217,8 +217,8 @@ jobs:
             if [ "$i" = "45" ]; then echo "web injoignable"; docker compose -f infra/compose.yaml logs web; exit 1; fi
           done
           grep -q "Connexion" /tmp/connexion.html
-          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/t/meridiane-logistics)
-          echo "GET /t/meridiane-logistics -> $code (redirection connexion attendue)"
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/t/nullsec-corp)
+          echo "GET /t/nullsec-corp -> $code (redirection connexion attendue)"
           case "$code" in 302|303|307|308) ;; *) echo "code inattendu"; exit 1;; esac
       # Service mail en transport fichier : démarrage sain (battement de cœur
       # lu par le healthcheck), puis état de la file lu sous le rôle

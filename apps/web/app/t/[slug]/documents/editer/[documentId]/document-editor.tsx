@@ -1455,7 +1455,6 @@ export function DocumentEditor({
             docCode={docCode}
             docTypeLabel={docTypeLabel}
             semver={displayedSemver}
-            status={displayedStatus}
             tenantName={tenantName}
             tenantLogo={tenantLogo}
             tenantFooterText={tenantFooterText}

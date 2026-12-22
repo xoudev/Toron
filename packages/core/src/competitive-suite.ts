@@ -2342,7 +2342,8 @@ function readDotPath(obj: unknown, path?: string): unknown {
   let cur: unknown = obj;
   for (const part of parts) {
     if (!cur || typeof cur !== 'object' || Array.isArray(cur)) return undefined;
-    cur = (cur as Record<string, unknown>)[part];
+    // Propriétés propres uniquement : un chemin saisi ne remonte jamais au prototype.
+    cur = Object.getOwnPropertyDescriptor(cur, part)?.value;
   }
   return cur;
 }

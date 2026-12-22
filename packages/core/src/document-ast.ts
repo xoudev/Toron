@@ -237,6 +237,16 @@ const VOID_TAGS = new Set([
   'wbr',
 ]);
 
+/** Position qui suit la prochaine balise fermante `tag` (minuscules), ou la fin du texte. */
+function indexAfterClosingTag(html: string, tag: string, from: number): number {
+  const closeRe = /<\s*\/\s*([a-z][a-z0-9:-]*)\s*>/gi;
+  closeRe.lastIndex = from;
+  for (let m = closeRe.exec(html); m; m = closeRe.exec(html)) {
+    if (m[1]!.toLowerCase() === tag) return closeRe.lastIndex;
+  }
+  return html.length;
+}
+
 const IGNORED_RAW_TAGS = new Set([
   'script',
   'style',
@@ -373,10 +383,7 @@ function parseHtmlTree(html: string): HtmlNode[] {
     // Balises exécutables / non documentaires : sauter jusqu'à la balise fermante
     if (IGNORED_RAW_TAGS.has(tag)) {
       if (!selfClosing && !VOID_TAGS.has(tag)) {
-        const closeRe = new RegExp(`<\\s*\\/\\s*${tag}\\s*>`, 'i');
-        const rest = html.slice(i);
-        const cm = closeRe.exec(rest);
-        i = cm ? i + cm.index + cm[0].length : len;
+        i = indexAfterClosingTag(html, tag, i);
       }
       continue;
     }

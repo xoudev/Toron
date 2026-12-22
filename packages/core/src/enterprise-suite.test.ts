@@ -70,6 +70,20 @@ describe('enterprise-suite core engines', () => {
     expect(ids).toEqual(['u1', 'u2']);
   });
 
+  it('extracts mentions of first names ending with an accent, on whole words only', () => {
+    const members = [
+      { userId: 'u1', name: 'Zoé Martin' },
+      { userId: 'u2', name: 'José Garcia' },
+      { userId: 'u3', name: 'Jean Petit' },
+      { userId: 'u4', name: 'C++ (Équipe)' },
+    ];
+    expect(extractMentionedUserIds('@Zoé, à valider avec @José.', members)).toEqual(['u1', 'u2']);
+    expect(extractMentionedUserIds('Vu avec @José', members)).toEqual(['u2']);
+    expect(extractMentionedUserIds('@Jeanne et @Zoélie', members)).toEqual([]);
+    expect(extractMentionedUserIds('@Jeanne puis @jean', members)).toEqual(['u3']);
+    expect(extractMentionedUserIds('@C++ ok', members)).toEqual(['u4']);
+  });
+
   it('parses custom framework bulk requirements from CSV and JSON', () => {
     const csv = `Ref;Intitulé;Guide\nSEC-01;Chiffrement disques;BitLocker obligatoire\nSEC-02;Revue admins;Trimestrielle`;
     const fromCsv = parseCustomRequirementsImport(csv);

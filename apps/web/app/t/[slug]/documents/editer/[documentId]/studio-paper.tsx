@@ -4,9 +4,8 @@ import {
   computeDocumentSpec,
   type DocumentClassification,
   type DocumentStyleConfig,
-  type DocumentVersionStatus,
 } from '@toron/core';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 
 import { sanitizeDocumentHtml } from '@/lib/sanitize-html';
 
@@ -24,7 +23,6 @@ export interface StudioPaperProps {
   docCode: string;
   docTypeLabel: string;
   semver: string;
-  status: DocumentVersionStatus | null;
   tenantName: string;
   tenantLogo: string | null;
   tenantFooterText: string | null;
@@ -39,6 +37,16 @@ export interface StudioPaperProps {
   children?: ReactNode;
 }
 
+/** Aperçu en lecture seule. Mémoïsé : la désinfection ne repasse que si le contenu change. */
+const PreviewBody = memo(function PreviewBody({ html }: { html: string }) {
+  return (
+    <div
+      className="doc-tiptap-prose doc-preview-prose"
+      dangerouslySetInnerHTML={{ __html: html ? sanitizeDocumentHtml(html) : '' }}
+    />
+  );
+});
+
 export function StudioPaper({
   style,
   classification,
@@ -46,7 +54,6 @@ export function StudioPaper({
   docCode,
   docTypeLabel,
   semver,
-  status,
   tenantName,
   tenantLogo,
   tenantFooterText,
@@ -118,11 +125,6 @@ export function StudioPaper({
         '--doc-class-border': spec.classification.border,
       }) as CSSProperties,
     [spec],
-  );
-
-  const sanitizedPreview = useMemo(
-    () => (mode === 'preview' && previewHtml ? sanitizeDocumentHtml(previewHtml) : ''),
-    [mode, previewHtml],
   );
 
   const effectiveFooter =
@@ -304,10 +306,7 @@ export function StudioPaper({
           {/* Corps du document (TipTap editable ou Apercu A4 pur) */}
           <div className="doc-paper-body">
             {mode === 'preview' ? (
-              <div
-                className="doc-tiptap-prose doc-preview-prose"
-                dangerouslySetInnerHTML={{ __html: sanitizedPreview }}
-              />
+              <PreviewBody html={previewHtml ?? ''} />
             ) : (
               children
             )}

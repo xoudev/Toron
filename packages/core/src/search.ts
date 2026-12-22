@@ -65,9 +65,13 @@ export function refNumber(id: string): number {
   return Number.parseInt(hex, 16) % 1000;
 }
 
+export function refCode(prefix: string, id: string): string {
+  return `${prefix}-${String(refNumber(id)).padStart(3, '0')}`;
+}
+
 export function refCodeFor(kind: SearchKind, id: string): string | null {
   const prefix = SEARCH_KIND_META[kind].prefix;
-  return prefix ? `${prefix}-${String(refNumber(id)).padStart(3, '0')}` : null;
+  return prefix ? refCode(prefix, id) : null;
 }
 
 /** Motif ILIKE « contient », jokers de la saisie neutralisés (échappement \). */

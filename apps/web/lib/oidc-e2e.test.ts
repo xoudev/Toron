@@ -2,18 +2,20 @@ import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+import { STRICT_OUTBOUND_POLICY, type OutboundPolicy } from '@toron/core';
+import { decryptIntegrationSecret, encryptIntegrationSecret } from '@toron/integrations';
 import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   createPkcePair,
-  decryptSsoSecret,
   discoverOidc,
-  encryptSsoSecret,
   testOidcConnection,
   validateOidcIssuerUrl,
   verifyOidcIdToken,
 } from './oidc';
+
+const LOCAL: OutboundPolicy = { allowLocal: true, privateHosts: [] };
 
 /**
  * Test bout-en-bout complet du flux SSO OIDC (Découverte -> PKCE S256 -> Échange de code
@@ -115,27 +117,27 @@ describe('OIDC SSO end-to-end (IdP RS256 + PKCE S256 + JWKS)', () => {
 
   it('chiffre et déchiffre le secret OIDC en AES-256-GCM', () => {
     const appSecret = 'app-secret-for-oidc-test-32-chars-min';
-    const enc = encryptSsoSecret(CLIENT_SECRET, appSecret);
+    const enc = encryptIntegrationSecret(CLIENT_SECRET, appSecret);
     expect(enc.startsWith('v1:')).toBe(true);
     expect(enc).not.toContain(CLIENT_SECRET);
-    expect(decryptSsoSecret(enc, appSecret)).toBe(CLIENT_SECRET);
-    expect(() => decryptSsoSecret(enc, 'wrong-secret')).toThrow();
+    expect(decryptIntegrationSecret(enc, appSecret)).toBe(CLIENT_SECRET);
+    expect(() => decryptIntegrationSecret(enc, 'wrong-secret')).toThrow();
   });
 
   it('bloque les URLs SSRF (métadonnées cloud, HTTP non-local, identifiants intégrés)', () => {
-    expect(validateOidcIssuerUrl('http://169.254.169.254/latest/meta-data', true).ok).toBe(false);
-    expect(validateOidcIssuerUrl('https://user:pass@idp.example.com', true).ok).toBe(false);
-    expect(validateOidcIssuerUrl('http://idp.example.com', true).ok).toBe(false);
-    expect(validateOidcIssuerUrl('http://127.0.0.1:8080', false).ok).toBe(false);
-    expect(validateOidcIssuerUrl('https://login.microsoftonline.com/tenant/v2.0', false).ok).toBe(true);
+    expect(validateOidcIssuerUrl('http://169.254.169.254/latest/meta-data', LOCAL).ok).toBe(false);
+    expect(validateOidcIssuerUrl('https://user:pass@idp.example.com', LOCAL).ok).toBe(false);
+    expect(validateOidcIssuerUrl('http://idp.example.com', LOCAL).ok).toBe(false);
+    expect(validateOidcIssuerUrl('http://127.0.0.1:8080', STRICT_OUTBOUND_POLICY).ok).toBe(false);
+    expect(validateOidcIssuerUrl('https://login.microsoftonline.com/tenant/v2.0', STRICT_OUTBOUND_POLICY).ok).toBe(true);
   });
 
   it('exécute la découverte OIDC, l’échange PKCE S256 et la vérification RS256 JWKS bout-en-bout', async () => {
-    const probe = await testOidcConnection(issuerUrl);
+    const probe = await testOidcConnection(issuerUrl, LOCAL);
     expect(probe.ok).toBe(true);
     expect(probe.discovery?.jwks_uri).toBe(`${issuerUrl}/jwks`);
 
-    const discovery = await discoverOidc(issuerUrl);
+    const discovery = await discoverOidc(issuerUrl, LOCAL);
     const pkce = createPkcePair();
     expectedChallenge = pkce.challenge;
     issuedNonce = pkce.nonce;
@@ -161,6 +163,7 @@ describe('OIDC SSO end-to-end (IdP RS256 + PKCE S256 + JWKS)', () => {
       clientId: CLIENT_ID,
       jwksUri: discovery.jwks_uri!,
       nonce: pkce.nonce,
+      policy: LOCAL,
     });
     expect(verified).toEqual({
       sub: 'idp-user-001',
@@ -176,6 +179,7 @@ describe('OIDC SSO end-to-end (IdP RS256 + PKCE S256 + JWKS)', () => {
         clientId: CLIENT_ID,
         jwksUri: discovery.jwks_uri!,
         nonce: 'wrong-nonce',
+        policy: LOCAL,
       }),
     ).rejects.toThrow(/Nonce/i);
 
@@ -187,6 +191,7 @@ describe('OIDC SSO end-to-end (IdP RS256 + PKCE S256 + JWKS)', () => {
         clientId: CLIENT_ID,
         jwksUri: discovery.jwks_uri!,
         nonce: pkce.nonce,
+        policy: LOCAL,
       }),
     ).rejects.toThrow();
   });

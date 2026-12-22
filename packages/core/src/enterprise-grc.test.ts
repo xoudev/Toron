@@ -17,7 +17,6 @@ import {
   severityFromCvss,
   signWebhookPayload,
   suggestedVulnerabilityDueDate,
-  validateWebhookUrl,
   verifyWebhookSignature,
   vulnerabilitySlaState,
   vulnerabilitySummary,
@@ -132,10 +131,5 @@ describe('API keys & webhooks security', () => {
     const sig = signWebhookPayload(secret, '1700000000', body);
     expect(verifyWebhookSignature(secret, sig, body)).toBe(true);
     expect(verifyWebhookSignature(secret, sig, `${body} `)).toBe(false);
-
-    expect(validateWebhookUrl('https://hooks.slack.com/services/abc').ok).toBe(true);
-    expect(validateWebhookUrl('http://169.254.169.254/latest/meta-data/').ok).toBe(false);
-    expect(validateWebhookUrl('https://127.0.0.1/hook').ok).toBe(false);
-    expect(validateWebhookUrl('http://hooks.exemple.fr/test').ok).toBe(false);
   });
 });

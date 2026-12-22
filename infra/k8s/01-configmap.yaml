@@ -9,6 +9,8 @@ data:
   NEXT_TELEMETRY_DISABLED: "1"
   PUBLIC_BASE_URL: "https://grc.votre-entreprise.fr"
   BETTER_AUTH_URL: "https://grc.votre-entreprise.fr"
+  # Hôtes internes que Toron peut appeler (ex. "jira.interne.fr,idp.interne.fr").
+  OUTBOUND_PRIVATE_HOSTS: ""
   CLAMAV_URL: "tcp://toron-clamav:3310"
   MAIL_TRANSPORT: "smtp"
   SMTP_HOST: "smtp.votre-entreprise.fr"

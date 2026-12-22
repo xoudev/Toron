@@ -456,6 +456,19 @@ export async function recordConnectorRun(
   return run!.id;
 }
 
+/** Preuve en cours (non remplacée) la plus récente produite par ce connecteur. */
+export async function lastConnectorEvidence(tx: TenantTx, connectorId: string): Promise<{ id: string; collectedAt: Date } | null> {
+  const rows = (await tx.execute(sql`
+    SELECT e.id, r.executed_at::text AS executed_at
+    FROM connector_runs r
+    JOIN evidences e ON e.id = r.evidence_id AND e.superseded_by IS NULL
+    WHERE r.connector_id = ${connectorId}
+    ORDER BY r.executed_at DESC
+    LIMIT 1
+  `)) as unknown as { id: string; executed_at: string }[];
+  return rows[0] ? { id: rows[0].id, collectedAt: new Date(rows[0].executed_at) } : null;
+}
+
 export async function listConnectorRuns(tx: TenantTx, connectorId: string): Promise<ConnectorRunRow[]> {
   const rows = await tx
     .select()
@@ -716,19 +729,6 @@ export async function captureComplianceSnapshot(
       evidences_fresh_pct = EXCLUDED.evidences_fresh_pct,
       entity_breakdown = EXCLUDED.entity_breakdown
   `);
-}
-
-export async function listSchedulerTenants(db: Db): Promise<{ id: string; slug: string; weeklyDigestEnabled: boolean }[]> {
-  try {
-    const rows = await db.execute(sql`SELECT id, slug, weekly_digest_enabled FROM tenants`);
-    return (rows as unknown as { id: string; slug: string; weekly_digest_enabled: boolean }[]).map((r) => ({
-      id: r.id,
-      slug: r.slug,
-      weeklyDigestEnabled: r.weekly_digest_enabled,
-    }));
-  } catch {
-    return [];
-  }
 }
 
 // ── 8. RÔLES PERSONNALISÉS MODULAIRES ──────────────────────────────────

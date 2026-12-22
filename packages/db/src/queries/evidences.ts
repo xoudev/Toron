@@ -295,7 +295,7 @@ export type RenewResult =
  */
 export async function renewEvidence(tx: TenantTx, input: {
   tenantId: string; previousId: string; fileName: string; content: Buffer; sha256: string;
-  collectedAt: string; validUntil: string | null; collectorUserId: string;
+  collectedAt: string; validUntil: string | null; collectorUserId: string | null;
 }): Promise<RenewResult> {
   const rows = (await tx.execute(sql`
     SELECT id, title, type, recurrence, superseded_by FROM evidences WHERE id = ${input.previousId} FOR UPDATE

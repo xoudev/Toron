@@ -32,6 +32,10 @@ export {
   setAcknowledgementRequired, acknowledgeDocument, getAcknowledgementStatus, hasAcknowledged,
   type AcknowledgeResult, type AcknowledgementStatus, type AcknowledgementMember,
 } from './queries/acknowledgements.ts';
+export {
+  SCHEDULER_JOBS, claimDueTenant, getCurrentTenant,
+  type SchedulerJob, type CurrentTenant,
+} from './queries/scheduler.ts';
 export { searchTenant, type SearchHit } from './queries/search.ts';
 export { withTenant, type TenantTx } from './tenant.ts';
 export { applyMigrations } from './migrate.ts';
@@ -520,6 +524,7 @@ export {
   getConnectorRaw,
   createConnector,
   recordConnectorRun,
+  lastConnectorEvidence,
   listConnectorRuns,
   deleteConnector,
   listPbcRequests,
@@ -536,7 +541,6 @@ export {
   deleteObjectComment,
   listComplianceSnapshots,
   captureComplianceSnapshot,
-  listSchedulerTenants,
   listCustomRoles,
   upsertCustomRole,
   deleteCustomRole,
@@ -587,6 +591,11 @@ export {
   toggleAutomationRule,
   deleteAutomationRule,
   recordAutomationRun,
+  touchAutomationRule,
+  getLastAutomationRunSummary,
+  listAutomationDeliveries,
+  recordAutomationDeliveries,
+  pruneAutomationDeliveries,
   listAutomationRuns,
   listAssetSyncSources,
   getAssetSyncSourceRaw,

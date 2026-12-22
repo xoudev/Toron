@@ -9,7 +9,7 @@ import {
   generateApiKey,
   generateScimToken,
   generateWebhookSecret,
-  validateWebhookUrl,
+  validateOutboundUrl,
   type ApiKeyScope,
   type MembershipRole,
   type SsoProviderPreset,
@@ -31,11 +31,13 @@ import {
   withTenant,
   writeAuditEntry,
 } from '@toron/db';
+import { encryptIntegrationSecret } from '@toron/integrations';
 import { revalidatePath } from 'next/cache';
 
 import { appDb } from '@/lib/db';
 import { env } from '@/lib/env';
-import { encryptSsoSecret, testOidcConnection, validateOidcIssuerUrl } from '@/lib/oidc';
+import { outboundPolicy } from '@/lib/integrations';
+import { testOidcConnection, validateOidcIssuerUrl } from '@/lib/oidc';
 import { getTenantContext } from '@/lib/tenant-context-cache';
 import { sendTestWebhook } from '@/lib/webhooks';
 
@@ -172,7 +174,7 @@ export async function createWebhookAction(
   if (name.length < 2 || name.length > 120) {
     return { ok: false, message: 'Nom du webhook requis (2 à 120 caractères).' };
   }
-  const urlCheck = validateWebhookUrl(rawUrl, env().TORON_ENV === 'local');
+  const urlCheck = validateOutboundUrl(rawUrl, outboundPolicy());
   if (!urlCheck.ok) {
     return { ok: false, message: urlCheck.reason };
   }
@@ -283,7 +285,7 @@ export async function saveTenantSsoAction(
   if (providerName.length < 2 || providerName.length > 120) {
     return { ok: false, message: 'Nom du fournisseur SSO requis (2 à 120 caractères).' };
   }
-  const issuerCheck = validateOidcIssuerUrl(rawIssuer, env().TORON_ENV !== 'production');
+  const issuerCheck = validateOidcIssuerUrl(rawIssuer, outboundPolicy());
   if (!issuerCheck.ok) {
     return { ok: false, message: issuerCheck.reason };
   }
@@ -292,7 +294,7 @@ export async function saveTenantSsoAction(
   }
 
   try {
-    const secretEnc = rawSecret ? encryptSsoSecret(rawSecret, env().BETTER_AUTH_SECRET) : null;
+    const secretEnc = rawSecret ? encryptIntegrationSecret(rawSecret, env().BETTER_AUTH_SECRET) : null;
     await withTenant(appDb().db, ctx.tenantId, async (tx) => {
       await upsertTenantSsoConfig(tx, {
         tenantId: ctx.tenantId,
@@ -335,7 +337,7 @@ export async function testTenantSsoAction(
   const saved = await withTenant(appDb().db, ctx.tenantId, (tx) => getTenantSsoConfig(tx));
   const issuer = (issuerOverride?.trim() || saved?.issuerUrl || '').trim();
   if (!issuer) return { ok: false, message: 'Renseignez d’abord l’URL d’émetteur OIDC.' };
-  const result = await testOidcConnection(issuer);
+  const result = await testOidcConnection(issuer, outboundPolicy());
   if (saved) {
     await withTenant(appDb().db, ctx.tenantId, (tx) => recordTenantSsoTest(tx, result.ok));
     revalidatePath(`/t/${slug}/parametres`);

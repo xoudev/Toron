@@ -1,10 +1,11 @@
 import 'server-only';
 
-import { signWebhookPayload, validateWebhookUrl, type WebhookEvent } from '@toron/core';
+import { signWebhookPayload, type WebhookEvent } from '@toron/core';
 import { listWebhooks, recordWebhookDelivery, withTenant } from '@toron/db';
+import { OutboundError, safeFetch } from '@toron/integrations';
 
 import { appDb } from './db';
-import { env } from './env';
+import { outboundPolicy } from './integrations';
 
 export interface WebhookTestResult {
   ok: boolean;
@@ -20,22 +21,6 @@ async function deliverSingleWebhook(input: {
   event: WebhookEvent;
   data: Record<string, unknown>;
 }): Promise<WebhookTestResult> {
-  const allowLocal = env().TORON_ENV === 'local';
-  const check = validateWebhookUrl(input.url, allowLocal);
-  if (!check.ok) {
-    await withTenant(appDb().db, input.tenantId, (tx) =>
-      recordWebhookDelivery(tx, {
-        tenantId: input.tenantId,
-        webhookId: input.webhookId,
-        event: input.event,
-        statusCode: null,
-        ok: false,
-        errorMessage: check.reason,
-      }),
-    );
-    return { ok: false, statusCode: null, error: check.reason };
-  }
-
   const ts = String(Math.floor(Date.now() / 1000));
   const rawBody = JSON.stringify({
     event: input.event,
@@ -49,7 +34,7 @@ async function deliverSingleWebhook(input: {
   let errorMessage: string | null = null;
 
   try {
-    const res = await fetch(check.url, {
+    const res = await safeFetch(input.url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -58,14 +43,13 @@ async function deliverSingleWebhook(input: {
         'X-Toron-Signature-256': signature,
       },
       body: rawBody,
-      redirect: 'error',
-      signal: AbortSignal.timeout(5000),
-    });
+      timeoutMs: 5000,
+    }, outboundPolicy());
     statusCode = res.status;
     ok = res.ok;
     if (!ok) errorMessage = `HTTP ${res.status}`;
   } catch (err) {
-    errorMessage = err instanceof Error ? err.message : 'Erreur réseau';
+    errorMessage = err instanceof OutboundError ? err.message : 'Erreur réseau';
   }
 
   await withTenant(appDb().db, input.tenantId, (tx) =>

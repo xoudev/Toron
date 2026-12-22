@@ -15,14 +15,14 @@ import {
   withTenant,
   writeAuditEntry,
 } from '@toron/db';
+import { encryptIntegrationSecret, testTicketIntegration, validateTicketBaseUrl } from '@toron/integrations';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 import { appDb } from '@/lib/db';
 import { env } from '@/lib/env';
-import { encryptSsoSecret } from '@/lib/oidc';
+import { integrationRuntime, outboundPolicy } from '@/lib/integrations';
 import { getTenantContext } from '@/lib/tenant-context-cache';
-import { testTicketIntegration, validateTicketBaseUrl } from '@/lib/ticketing';
 
 const SaveTicketSchema = z.object({
   id: z.string().uuid().optional(),
@@ -67,7 +67,7 @@ export async function saveTicketIntegrationAction(
 
   const d = parsed.data;
   const provider = d.provider as TicketProvider;
-  const urlCheck = validateTicketBaseUrl(d.baseUrl, provider);
+  const urlCheck = validateTicketBaseUrl(d.baseUrl, provider, outboundPolicy());
   if (!urlCheck.ok) {
     return { ok: false, message: urlCheck.reason };
   }
@@ -87,7 +87,7 @@ export async function saveTicketIntegrationAction(
     return { ok: false, message: `${TICKET_PROVIDER_META[provider].secretLabel} requis.` };
   }
 
-  const secretEnc = d.secret ? encryptSsoSecret(d.secret, env().BETTER_AUTH_SECRET) : undefined;
+  const secretEnc = d.secret ? encryptIntegrationSecret(d.secret, env().BETTER_AUTH_SECRET) : undefined;
   const issueType = d.issueType || TICKET_PROVIDER_META[provider].defaultIssueType;
   const defaultLabels = d.defaultLabels !== undefined && d.defaultLabels !== '' ? d.defaultLabels : 'toron,grc';
 
@@ -156,7 +156,7 @@ export async function testTicketIntegrationAction(
     return { ok: false, message: 'Connecteur ticketing introuvable.', projects: [] };
   }
 
-  const res = await testTicketIntegration({
+  const res = await testTicketIntegration(integrationRuntime(), {
     provider: raw.provider as TicketProvider,
     baseUrl: raw.baseUrl,
     accountEmail: raw.accountEmail,

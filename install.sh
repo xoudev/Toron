@@ -969,6 +969,10 @@ DATABASE_URL_MAIL=postgres://toron_mail_login:${mail_pw}@${db_host}:5432/toron
 BETTER_AUTH_SECRET=${auth_secret}
 MAIL_OUTBOX_KEY=${outbox_key}
 
+# Hôtes de votre réseau interne que Toron peut appeler (connecteurs, tickets,
+# webhooks, SSO), séparés par des virgules. Vide : adresses publiques seulement.
+OUTBOUND_PRIVATE_HOSTS=
+
 # Relais SMTP d'entreprise (auto-hébergé — optionnel, activé via --profile smtp)
 TORON_SMTP_ENABLED=${smtp_enabled}
 MAIL_TRANSPORT=smtp
@@ -1042,6 +1046,7 @@ metadata:
 data:
   TORON_ENV: "${TORON_ENV}"
   ALLOW_PUBLIC_SIGNUP: "${ALLOW_PUBLIC_SIGNUP}"
+  OUTBOUND_PRIVATE_HOSTS: "${OUTBOUND_PRIVATE_HOSTS:-}"
   NEXT_TELEMETRY_DISABLED: "1"
   PUBLIC_BASE_URL: "${PUBLIC_BASE_URL}"
   BETTER_AUTH_URL: "${PUBLIC_BASE_URL}"
@@ -1220,6 +1225,8 @@ ${apparmor_pod_yaml}
               valueFrom: { secretKeyRef: { name: toron-secrets, key: DATABASE_URL_AUTH } }
             - name: DATABASE_URL_ADMIN
               valueFrom: { secretKeyRef: { name: toron-secrets, key: DATABASE_URL_ADMIN } }
+            - name: BETTER_AUTH_SECRET
+              valueFrom: { secretKeyRef: { name: toron-secrets, key: BETTER_AUTH_SECRET } }
           securityContext:
             runAsNonRoot: true
             runAsUser: 10001
@@ -1414,6 +1421,7 @@ ${clamav_block}
         - { name: BETTER_AUTH_URL, value: "${PUBLIC_BASE_URL}" }
         - { name: MAIL_OUTBOX_KEY, value: "${MAIL_OUTBOX_KEY}" }
         - { name: CLAMAV_URL, value: "${CLAMAV_URL:-tcp://127.0.0.1:3310}" }
+        - { name: OUTBOUND_PRIVATE_HOSTS, value: "${OUTBOUND_PRIVATE_HOSTS:-}" }
       securityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true
@@ -1425,6 +1433,9 @@ ${clamav_block}
     - name: worker
       image: localhost/toron-worker:local
       env:
+        - { name: TORON_ENV, value: "${TORON_ENV}" }
+        - { name: BETTER_AUTH_SECRET, value: "${BETTER_AUTH_SECRET}" }
+        - { name: OUTBOUND_PRIVATE_HOSTS, value: "${OUTBOUND_PRIVATE_HOSTS:-}" }
         - { name: DATABASE_URL_ADMIN, value: "${DATABASE_URL_ADMIN}" }
         - { name: DATABASE_URL_APP, value: "${DATABASE_URL_APP}" }
         - { name: DATABASE_URL_AUTH, value: "${DATABASE_URL_AUTH}" }

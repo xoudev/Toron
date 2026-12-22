@@ -161,6 +161,9 @@ importers:
       '@toron/frameworks':
         specifier: workspace:*
         version: link:../../packages/frameworks
+      '@toron/integrations':
+        specifier: workspace:*
+        version: link:../../packages/integrations
       '@toron/mail':
         specifier: workspace:*
         version: link:../../packages/mail
@@ -282,6 +285,25 @@ importers:
         specifier: ^5.0.4
         version: 5.0.4(@types/node@26.6.5)(vite@7.3.8(@types/node@26.6.5)(yaml@2.9.0))
 
+  packages/integrations:
+    dependencies:
+      '@toron/core':
+        specifier: workspace:*
+        version: link:../core
+      '@toron/db':
+        specifier: workspace:*
+        version: link:../db
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.5
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.0.4
+        version: 5.0.4(@types/node@26.6.5)(vite@7.3.8(@types/node@26.6.5)(yaml@2.9.0))
+
   packages/mail:
     dependencies:
       '@toron/core':
@@ -340,6 +362,9 @@ importers:
       '@toron/db':
         specifier: workspace:*
         version: link:../packages/db
+      '@toron/integrations':
+        specifier: workspace:*
+        version: link:../packages/integrations
       '@toron/mail':
         specifier: workspace:*
         version: link:../packages/mail

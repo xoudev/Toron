@@ -3,28 +3,24 @@
 import {
   CONNECTOR_KINDS,
   canManageControls,
-  sha256Hex,
   type ConnectorCheckItem,
   type ConnectorKind,
 } from '@toron/core';
 import {
   createConnector,
-  createEvidence,
   deleteConnector,
-  getConnectorRaw,
   listConnectorRuns,
-  recordConnectorRun,
   withTenant,
   writeAuditEntry,
   type ConnectorRunRow,
 } from '@toron/db';
+import { encryptIntegrationSecret, executeConnector } from '@toron/integrations';
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 
-import { runComplianceConnector } from '@/lib/connector-runner';
 import { appDb } from '@/lib/db';
 import { env } from '@/lib/env';
-import { todayParis } from '@/lib/format';
-import { decryptSsoSecret, encryptSsoSecret } from '@/lib/oidc';
+import { integrationRuntime } from '@/lib/integrations';
 import { getTenantContext } from '@/lib/tenant-context-cache';
 
 export async function createConnectorAction(
@@ -53,7 +49,7 @@ export async function createConnectorAction(
   if (name.length < 2 || name.length > 120) return { ok: false, message: 'Nom du connecteur requis.' };
   if (target.length < 3 || target.length > 300) return { ok: false, message: 'Cible (domaine, dépôt ou URL) requise.' };
 
-  const secretEnc = rawSecret ? encryptSsoSecret(rawSecret, env().BETTER_AUTH_SECRET) : null;
+  const secretEnc = rawSecret ? encryptIntegrationSecret(rawSecret, env().BETTER_AUTH_SECRET) : null;
 
   await withTenant(appDb().db, ctx.tenantId, async (tx) => {
     const id = await createConnector(tx, {
@@ -92,79 +88,15 @@ export async function runConnectorNowAction(
     return { ok: false, message: 'Droits insuffisants.' };
   }
 
-  const raw = await withTenant(appDb().db, ctx.tenantId, (tx) => getConnectorRaw(tx, connectorId));
-  if (!raw) return { ok: false, message: 'Connecteur introuvable.' };
+  if (!z.uuid().safeParse(connectorId).success) return { ok: false, message: 'Identifiant de connecteur invalide.' };
 
-  let secret: string | null = null;
-  if (raw.secretEnc) {
-    try {
-      secret = decryptSsoSecret(raw.secretEnc, env().BETTER_AUTH_SECRET);
-    } catch {
-      secret = null;
-    }
-  }
-
-  const result = await runComplianceConnector({
-    kind: raw.kind as ConnectorKind,
-    target: raw.target,
-    secret,
-    allowLocal: env().TORON_ENV !== 'production',
+  const outcome = await executeConnector(appDb().db, integrationRuntime(), {
+    tenantId: ctx.tenantId,
+    connectorId,
+    actor: { userId: ctx.userId },
   });
-
-  let evidenceId: string | null = null;
-
-  await withTenant(appDb().db, ctx.tenantId, async (tx) => {
-    if (raw.autoEvidence && result.status !== 'erreur') {
-      const reportJson = JSON.stringify(
-        {
-          connector: raw.name,
-          kind: raw.kind,
-          target: raw.target,
-          executedAt: new Date().toISOString(),
-          status: result.status,
-          summary: result.summary,
-          checks: result.checks,
-        },
-        null,
-        2,
-      );
-      const buf = Buffer.from(reportJson, 'utf8');
-      const today = todayParis();
-      const validDate = new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10);
-      evidenceId = await createEvidence(tx, {
-        tenantId: ctx.tenantId,
-        title: `Collecte auto : ${raw.name} (${today})`,
-        type: 'export',
-        fileName: `connector-${raw.kind}-${today}.json`,
-        content: buf,
-        sha256: sha256Hex(buf),
-        collectedAt: today,
-        validUntil: validDate,
-        recurrence: 'trimestrielle',
-        collectorUserId: ctx.userId,
-        links: raw.linkedControlId ? [{ targetType: 'control', targetId: raw.linkedControlId }] : [],
-      });
-    }
-
-    await recordConnectorRun(tx, {
-      tenantId: ctx.tenantId,
-      connectorId,
-      status: result.status,
-      summary: result.summary,
-      checks: result.checks,
-      driftCount: result.driftCount,
-      evidenceId,
-    });
-
-    await writeAuditEntry(tx, {
-      tenantId: ctx.tenantId,
-      actorUserId: ctx.userId,
-      action: 'connector.executed',
-      objectType: 'compliance_connector',
-      objectId: connectorId,
-      after: { status: result.status, driftCount: result.driftCount, evidenceId },
-    });
-  });
+  if (!outcome.ok) return { ok: false, message: outcome.reason };
+  const { result, evidenceId } = outcome;
 
   revalidatePath(`/t/${slug}/connecteurs`);
   revalidatePath(`/t/${slug}/preuves`);

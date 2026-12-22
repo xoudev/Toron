@@ -152,6 +152,28 @@ OIDC_CLIENT_SECRET="<client-secret>"
 URL de redirection (Callback URL) à déclarer côté fournisseur d'identité :
 `https://votre-domaine/api/auth/sso/callback`
 
+### Services de votre réseau interne (connecteurs, tickets, webhooks, SSO)
+
+Par défaut, Toron n'appelle que des adresses publiques en HTTPS : une
+organisation ne peut pas lui faire interroger votre réseau interne. Si votre
+Jira, votre GitLab ou votre fournisseur d'identité est interne, déclarez son
+nom d'hôte, puis relancez `./upgrade.sh --no-pull` :
+
+```bash
+OUTBOUND_PRIVATE_HOSTS="jira.interne.fr,gitlab.interne.fr"
+```
+
+La même valeur doit être donnée à `web` et à `worker` (les fichiers fournis le
+font déjà). Les adresses de métadonnées des hébergeurs (169.254.0.0/16) restent
+refusées dans tous les cas.
+
+### Exécutions planifiées
+
+Le worker exécute les connecteurs programmés, les règles d'automatisation (une
+fois par heure) et l'instantané de conformité quotidien. Il lui faut
+`BETTER_AUTH_SECRET`, identique à celui de `web`, pour déchiffrer les jetons
+enregistrés.
+
 ### Stockage objet S3 / MinIO (optionnel)
 
 Par défaut, les preuves sont stockées dans PostgreSQL (`bytea`). Pour externaliser de gros volumes vers MinIO, AWS S3, Scaleway ou OVH :

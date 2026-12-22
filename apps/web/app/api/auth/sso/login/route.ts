@@ -3,7 +3,8 @@ import { NextResponse } from 'next/server';
 
 import { authDb } from '@/lib/db';
 import { env } from '@/lib/env';
-import { createPkcePair, discoverOidc, getOidcConfig } from '@/lib/oidc';
+import { outboundPolicy } from '@/lib/integrations';
+import { createPkcePair, discoverOidc, getOidcConfig, trustOidcIssuer } from '@/lib/oidc';
 import { safeInternalPath } from '@/lib/safe-path';
 
 export const dynamic = 'force-dynamic';
@@ -22,6 +23,7 @@ export async function GET(req: Request) {
   let issuerUrl: string;
   let clientId: string;
   let scopes: string;
+  let policy = outboundPolicy();
 
   const dbCfg = tenantParam || emailDomain
     ? await resolveSsoConfig(authDb().db, { tenantSlug: tenantParam, emailDomain })
@@ -41,10 +43,11 @@ export async function GET(req: Request) {
     issuerUrl = envCfg.issuerUrl;
     clientId = envCfg.clientId;
     scopes = envCfg.scopes;
+    policy = trustOidcIssuer(policy, issuerUrl);
   }
 
   try {
-    const discovery = await discoverOidc(issuerUrl);
+    const discovery = await discoverOidc(issuerUrl, policy);
     const { verifier, challenge, state, nonce } = createPkcePair();
 
     const authUrl = new URL(discovery.authorization_endpoint);

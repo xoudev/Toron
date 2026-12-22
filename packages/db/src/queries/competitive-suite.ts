@@ -12,7 +12,7 @@ import {
   type WorkflowStepKind,
   type WorkflowTrigger,
 } from '@toron/core';
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, notInArray, sql } from 'drizzle-orm';
 
 import * as schema from '../schema/index.ts';
 import type { TenantTx } from '../tenant.ts';
@@ -719,6 +719,7 @@ export interface AutomationRuleRow {
   enabled: boolean;
   lastRunAt: Date | null;
   runCount: number;
+  createdBy: string | null;
   createdAt: Date;
 }
 
@@ -771,6 +772,7 @@ export async function listAutomationRules(tx: TenantTx): Promise<AutomationRuleR
       enabled: r.enabled,
       lastRunAt: r.lastRunAt ?? null,
       runCount: r.runCount,
+      createdBy: r.createdBy,
       createdAt: r.createdAt,
     };
   });
@@ -925,6 +927,59 @@ export async function recordAutomationRun(
     .where(eq(schema.automationRules.id, input.ruleId));
 
   return run!.id;
+}
+
+/** Passage planifié sans nouveauté : horodaté, sans ligne d'historique. */
+export async function touchAutomationRule(tx: TenantTx, ruleId: string): Promise<void> {
+  await tx.update(schema.automationRules).set({ lastRunAt: new Date() }).where(eq(schema.automationRules.id, ruleId));
+}
+
+export async function getLastAutomationRunSummary(tx: TenantTx, ruleId: string): Promise<string | null> {
+  const [row] = await tx
+    .select({ summary: schema.automationRuns.summary })
+    .from(schema.automationRuns)
+    .where(eq(schema.automationRuns.ruleId, ruleId))
+    .orderBy(desc(schema.automationRuns.executedAt))
+    .limit(1);
+  return row?.summary ?? null;
+}
+
+export interface AutomationDelivery {
+  stepKey: string;
+  itemId: string;
+  actionId: string | null;
+}
+
+export async function listAutomationDeliveries(tx: TenantTx, ruleId: string): Promise<AutomationDelivery[]> {
+  return tx
+    .select({
+      stepKey: schema.automationDeliveries.stepKey,
+      itemId: schema.automationDeliveries.itemId,
+      actionId: schema.automationDeliveries.actionId,
+    })
+    .from(schema.automationDeliveries)
+    .where(eq(schema.automationDeliveries.ruleId, ruleId));
+}
+
+export async function recordAutomationDeliveries(
+  tx: TenantTx,
+  input: { tenantId: string; ruleId: string; stepKey: string; items: { itemId: string; actionId?: string | null }[] },
+): Promise<void> {
+  if (input.items.length === 0) return;
+  await tx
+    .insert(schema.automationDeliveries)
+    .values(input.items.map((i) => ({
+      tenantId: input.tenantId, ruleId: input.ruleId, stepKey: input.stepKey, itemId: i.itemId, actionId: i.actionId ?? null,
+    })))
+    .onConflictDoNothing();
+}
+
+/** Oublie les éléments sortis du déclencheur : s'ils y reviennent, la règle les traite de nouveau. */
+export async function pruneAutomationDeliveries(tx: TenantTx, ruleId: string, keepItemIds: readonly string[]): Promise<void> {
+  const ofRule = eq(schema.automationDeliveries.ruleId, ruleId);
+  await tx
+    .delete(schema.automationDeliveries)
+    .where(keepItemIds.length === 0 ? ofRule : and(ofRule, notInArray(schema.automationDeliveries.itemId, [...keepItemIds])));
 }
 
 export async function listAutomationRuns(tx: TenantTx, limit = 40): Promise<AutomationRunRow[]> {

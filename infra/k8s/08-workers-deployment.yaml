@@ -25,6 +25,12 @@ spec:
                 secretKeyRef:
                   name: toron-secrets
                   key: DATABASE_URL_APP
+            # Déchiffre les jetons des connecteurs et du ticketing (même valeur que le web).
+            - name: BETTER_AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: toron-secrets
+                  key: BETTER_AUTH_SECRET
             # DATABASE_URL_AUTH uniquement pour exécuter `admin-cli.ts` via kubectl exec (hors app web).
             - name: DATABASE_URL_AUTH
               valueFrom:

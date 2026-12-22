@@ -1,5 +1,3 @@
-import 'server-only';
-
 import dns from 'node:dns/promises';
 
 import {
@@ -8,23 +6,22 @@ import {
   parseGenericCmdbJson,
   parseKubernetesYamlAssets,
   parseTerraformStateAssets,
-  validateWebhookUrl,
+  validateOutboundUrl,
   type AssetSyncKind,
   type CmdbFieldMapping,
   type DiscoveredAsset,
+  type OutboundPolicy,
+  trimSlashes,
+  trimTrailingSlashes,
 } from '@toron/core';
 
-import { env } from '@/lib/env';
+import type { IntegrationRuntime } from './runtime.ts';
+import { safeFetch, type SafeFetchInit } from './safe-fetch.ts';
 
 const REQUEST_TIMEOUT_MS = 12_000;
 const USER_AGENT = 'Toron-GRC-AssetSync/1.0';
 const MAX_CT_HOSTS = 60;
 const MAX_CMDB_ITEMS = 250;
-
-const ALWAYS_BLOCKED_HOST_RE =
-  /^(0\.0\.0\.0|169\.254\.|100\.64\.|metadata\.google\.internal$|metadata\.goog$|\[?fd00:ec2::254\]?$|\[?::ffff:169\.254\.)/i;
-const PRIVATE_HOST_RE =
-  /^(localhost$|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|\[::1\]$|\[?f[cd][0-9a-f]{2}:|\[?fe80:|\[?::ffff:|.*\.local$|.*\.internal$)/i;
 
 const DOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 const IPV4_RE = /^\d{1,3}(?:\.\d{1,3}){3}$/;
@@ -70,41 +67,9 @@ export type AssetDiscoveryOutcome =
       message: string;
     };
 
-/** Validation anti-SSRF stricte pour toute URL externe interrogee lors d'une synchro d'actifs. */
-export function validateDiscoveryUrl(
-  raw: string,
-): { ok: true; url: string } | { ok: false; reason: string } {
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    return { ok: false, reason: 'URL cible requise.' };
-  }
-
-  const allowLocal = env().TORON_ENV === 'local';
-  const baseCheck = validateWebhookUrl(trimmed, allowLocal);
-  if (!baseCheck.ok) return baseCheck;
-
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    return { ok: false, reason: 'URL invalide.' };
-  }
-
-  if (parsed.username || parsed.password) {
-    return { ok: false, reason: 'Les identifiants dans l’URL ne sont pas autorisés.' };
-  }
-  if (parsed.protocol !== 'https:' && !(allowLocal && parsed.protocol === 'http:')) {
-    return { ok: false, reason: 'Le connecteur d’actifs exige HTTPS.' };
-  }
-  const host = parsed.hostname.toLowerCase();
-  if (ALWAYS_BLOCKED_HOST_RE.test(host)) {
-    return { ok: false, reason: 'Adresse de métadonnées cloud bloquée (protection anti-SSRF).' };
-  }
-  if (!allowLocal && PRIVATE_HOST_RE.test(host)) {
-    return { ok: false, reason: 'Adresse locale ou réseau privé bloquée en production (anti-SSRF).' };
-  }
-
-  return { ok: true, url: parsed.toString() };
+/** Contrôle de toute URL interrogée lors d'une synchronisation d'actifs. */
+export function validateDiscoveryUrl(raw: string, policy: OutboundPolicy): { ok: true; url: string } | { ok: false; reason: string } {
+  return raw.trim() ? validateOutboundUrl(raw, policy) : { ok: false, reason: 'URL cible requise.' };
 }
 
 /** Normalise et valide un nom de domaine public pour la decouverte CT / DNS. */
@@ -115,7 +80,7 @@ export function normalizeDiscoveryDomain(
     .trim()
     .toLowerCase()
     .replace(/^https?:\/\//, '')
-    .replace(/\/.*$/, '')
+    .split('/', 1)[0]!
     .replace(/:\d+$/, '')
     .replace(/^\*\./, '')
     .replace(/\.$/, '');
@@ -126,7 +91,7 @@ export function normalizeDiscoveryDomain(
   if (IPV4_RE.test(cleaned) || cleaned.includes(':')) {
     return { ok: false, reason: 'Indiquez un nom de domaine et non une adresse IP.' };
   }
-  if (ALWAYS_BLOCKED_HOST_RE.test(cleaned) || PRIVATE_HOST_RE.test(cleaned)) {
+  if (/(^localhost|\.(local|localhost|internal|lan))$/.test(cleaned)) {
     return { ok: false, reason: 'Les domaines locaux ou internes ne sont pas éligibles.' };
   }
   if (!DOMAIN_RE.test(cleaned)) {
@@ -136,23 +101,12 @@ export function normalizeDiscoveryDomain(
 }
 
 async function fetchJsonSafe(
+  rt: IntegrationRuntime,
   url: string,
-  init: RequestInit,
+  init: SafeFetchInit,
 ): Promise<{ ok: boolean; status: number; data: unknown; text: string }> {
-  const res = await fetch(url, {
-    ...init,
-    redirect: 'error',
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    cache: 'no-store',
-  });
-  const text = await res.text();
-  let data: unknown;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    data = null;
-  }
-  return { ok: res.ok, status: res.status, data, text };
+  const res = await safeFetch(url, { ...init, timeoutMs: REQUEST_TIMEOUT_MS }, rt.policy);
+  return { ok: res.ok, status: res.status, data: res.json, text: res.text };
 }
 
 function extractApiError(data: unknown, fallback: string): string {
@@ -246,7 +200,7 @@ async function dnsFallbackDiscover(domain: string): Promise<string[]> {
   return Array.from(found).slice(0, MAX_CT_HOSTS);
 }
 
-async function discoverCtSubdomains(target: string): Promise<AssetDiscoveryOutcome> {
+async function discoverCtSubdomains(rt: IntegrationRuntime, target: string): Promise<AssetDiscoveryOutcome> {
   const norm = normalizeDiscoveryDomain(target);
   if (!norm.ok) return { ok: false, message: norm.reason };
   const domain = norm.domain;
@@ -257,7 +211,7 @@ async function discoverCtSubdomains(target: string): Promise<AssetDiscoveryOutco
 
   const ctUrl = `https://crt.sh/?q=%25.${encodeURIComponent(domain)}&output=json`;
   try {
-    const res = await fetchJsonSafe(ctUrl, {
+    const res = await fetchJsonSafe(rt, ctUrl, {
       method: 'GET',
       headers: {
         Accept: 'application/json',
@@ -345,12 +299,8 @@ async function discoverCtSubdomains(target: string): Promise<AssetDiscoveryOutco
   };
 }
 
-async function discoverGithubRepos(target: string, secret?: string | null): Promise<AssetDiscoveryOutcome> {
-  const handle = target
-    .trim()
-    .replace(/^https?:\/\/github\.com\//i, '')
-    .replace(/^\/+|\/+$/g, '')
-    .split('/')[0];
+async function discoverGithubRepos(rt: IntegrationRuntime, target: string, secret?: string | null): Promise<AssetDiscoveryOutcome> {
+  const handle = trimSlashes(target.trim().replace(/^https?:\/\/github\.com\//i, '')).split('/')[0];
 
   if (!handle || !/^[A-Za-z0-9_.-]+$/.test(handle)) {
     return { ok: false, message: 'Nom d’organisation ou d’utilisateur GitHub invalide (ex. acme-corp).' };
@@ -366,11 +316,13 @@ async function discoverGithubRepos(target: string, secret?: string | null): Prom
   }
 
   let res = await fetchJsonSafe(
+    rt,
     `https://api.github.com/orgs/${encodeURIComponent(handle)}/repos?per_page=100&sort=updated`,
     { method: 'GET', headers },
   );
   if (res.status === 404) {
     res = await fetchJsonSafe(
+      rt,
       `https://api.github.com/users/${encodeURIComponent(handle)}/repos?per_page=100&sort=updated`,
       { method: 'GET', headers },
     );
@@ -435,6 +387,7 @@ async function discoverGithubRepos(target: string, secret?: string | null): Prom
 }
 
 async function discoverGitlabProjects(
+  rt: IntegrationRuntime,
   target: string,
   secret?: string | null,
   configJson?: Record<string, unknown>,
@@ -446,13 +399,13 @@ async function discoverGitlabProjects(
 
   let endpointUrl: string;
   if (/^https?:\/\//i.test(raw)) {
-    const checked = validateDiscoveryUrl(raw);
+    const checked = validateDiscoveryUrl(raw, rt.policy);
     if (!checked.ok) return { ok: false, message: checked.reason };
     const parsed = new URL(checked.url);
     if (parsed.pathname.includes('/api/v4/')) {
       endpointUrl = checked.url;
     } else {
-      const groupPath = parsed.pathname.replace(/^\/+|\/+$/g, '');
+      const groupPath = trimSlashes(parsed.pathname);
       if (!groupPath) {
         return { ok: false, message: 'Précisez le chemin du groupe GitLab dans l’URL.' };
       }
@@ -463,10 +416,10 @@ async function discoverGitlabProjects(
       typeof configJson?.baseUrl === 'string' && configJson.baseUrl.trim()
         ? configJson.baseUrl.trim()
         : 'https://gitlab.com';
-    const checked = validateDiscoveryUrl(baseRaw);
+    const checked = validateDiscoveryUrl(baseRaw, rt.policy);
     if (!checked.ok) return { ok: false, message: checked.reason };
-    const base = checked.url.replace(/\/+$/, '');
-    const groupPath = raw.replace(/^\/+|\/+$/g, '');
+    const base = trimTrailingSlashes(checked.url);
+    const groupPath = trimSlashes(raw);
     endpointUrl = `${base}/api/v4/groups/${encodeURIComponent(groupPath)}/projects?per_page=100&include_subgroups=true&archived=false`;
   }
 
@@ -478,7 +431,7 @@ async function discoverGitlabProjects(
     headers['PRIVATE-TOKEN'] = secret.trim();
   }
 
-  const res = await fetchJsonSafe(endpointUrl, { method: 'GET', headers });
+  const res = await fetchJsonSafe(rt, endpointUrl, { method: 'GET', headers });
   if (!res.ok) {
     return {
       ok: false,
@@ -532,7 +485,7 @@ async function discoverGitlabProjects(
   };
 }
 
-async function discoverEntraApps(target: string, secret?: string | null): Promise<AssetDiscoveryOutcome> {
+async function discoverEntraApps(rt: IntegrationRuntime, target: string, secret?: string | null): Promise<AssetDiscoveryOutcome> {
   const token = secret?.trim();
   if (!token) {
     return { ok: false, message: 'Un jeton Bearer Microsoft Graph (Application.Read.All) est requis.' };
@@ -540,7 +493,7 @@ async function discoverEntraApps(target: string, secret?: string | null): Promis
 
   const url =
     'https://graph.microsoft.com/v1.0/servicePrincipals?$top=99&$select=id,appId,displayName,servicePrincipalType,tags,homepage,accountEnabled';
-  const res = await fetchJsonSafe(url, {
+  const res = await fetchJsonSafe(rt, url, {
     method: 'GET',
     headers: {
       Accept: 'application/json',
@@ -605,7 +558,7 @@ async function discoverEntraApps(target: string, secret?: string | null): Promis
   };
 }
 
-async function discoverCloudflareDns(target: string, secret?: string | null): Promise<AssetDiscoveryOutcome> {
+async function discoverCloudflareDns(rt: IntegrationRuntime, target: string, secret?: string | null): Promise<AssetDiscoveryOutcome> {
   const token = secret?.trim();
   if (!token) {
     return { ok: false, message: 'Un jeton API Cloudflare (Zone:Read / DNS:Read) est requis.' };
@@ -624,7 +577,7 @@ async function discoverCloudflareDns(target: string, secret?: string | null): Pr
     zoneIds = [trimmed];
   } else {
     const query = trimmed ? `?name=${encodeURIComponent(trimmed)}&per_page=20` : '?per_page=20';
-    const zonesRes = await fetchJsonSafe(`https://api.cloudflare.com/client/v4/zones${query}`, {
+    const zonesRes = await fetchJsonSafe(rt, `https://api.cloudflare.com/client/v4/zones${query}`, {
       method: 'GET',
       headers,
     });
@@ -657,6 +610,7 @@ async function discoverCloudflareDns(target: string, secret?: string | null): Pr
 
   for (const zoneId of zoneIds) {
     const recRes = await fetchJsonSafe(
+      rt,
       `https://api.cloudflare.com/client/v4/zones/${encodeURIComponent(zoneId)}/dns_records?per_page=100`,
       { method: 'GET', headers },
     );
@@ -700,11 +654,12 @@ async function discoverCloudflareDns(target: string, secret?: string | null): Pr
 }
 
 async function discoverCmdbRest(
+  rt: IntegrationRuntime,
   target: string,
   secret?: string | null,
   configJson?: Record<string, unknown>,
 ): Promise<AssetDiscoveryOutcome> {
-  const checked = validateDiscoveryUrl(target);
+  const checked = validateDiscoveryUrl(target, rt.policy);
   if (!checked.ok) return { ok: false, message: checked.reason };
 
   const headers: Record<string, string> = {
@@ -733,7 +688,7 @@ async function discoverCmdbRest(
     }
   }
 
-  const res = await fetchJsonSafe(checked.url, { method: 'GET', headers });
+  const res = await fetchJsonSafe(rt, checked.url, { method: 'GET', headers });
   if (!res.ok) {
     return {
       ok: false,
@@ -799,21 +754,21 @@ function discoverIaCSource(
 }
 
 /** Execute une decouverte d'actifs reelle pour l'un des 7 connecteurs supportes. */
-export async function runAssetDiscovery(input: AssetDiscoveryInput): Promise<AssetDiscoveryOutcome> {
+export async function runAssetDiscovery(rt: IntegrationRuntime, input: AssetDiscoveryInput): Promise<AssetDiscoveryOutcome> {
   try {
     switch (input.kind) {
       case 'ct_subdomains':
-        return await discoverCtSubdomains(input.target);
+        return await discoverCtSubdomains(rt, input.target);
       case 'github_repos':
-        return await discoverGithubRepos(input.target, input.secret);
+        return await discoverGithubRepos(rt, input.target, input.secret);
       case 'gitlab_projects':
-        return await discoverGitlabProjects(input.target, input.secret, input.configJson);
+        return await discoverGitlabProjects(rt, input.target, input.secret, input.configJson);
       case 'entra_apps':
-        return await discoverEntraApps(input.target, input.secret);
+        return await discoverEntraApps(rt, input.target, input.secret);
       case 'cloudflare_dns':
-        return await discoverCloudflareDns(input.target, input.secret);
+        return await discoverCloudflareDns(rt, input.target, input.secret);
       case 'cmdb_rest':
-        return await discoverCmdbRest(input.target, input.secret, input.configJson);
+        return await discoverCmdbRest(rt, input.target, input.secret, input.configJson);
       case 'iac_import':
         return discoverIaCSource(input.target, input.configJson);
       default:

@@ -27,12 +27,15 @@ export * from './control-templates.ts';
 export * from './email.ts';
 export * from './password-reset.ts';
 export * from './net.ts';
+export * from './outbound.ts';
+export * from './paris-date.ts';
 export * from './vulnerabilities.ts';
 export * from './rgpd-ops.ts';
 export * from './calendar.ts';
 export * from './zip.ts';
 export * from './integrations.ts';
 export * from './enterprise-suite.ts';
+export * from './connector-checks.ts';
 export * from './competitive-suite.ts';
 export {
   frameworksCovered,

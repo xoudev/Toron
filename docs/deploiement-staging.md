@@ -33,11 +33,12 @@ Internet ──443──> Caddy (TLS, authentification) ──> web ──> Post
                                        (réseau interne, sans Internet)
 clamd ──> signatures ClamAV (mises à jour, réseau antivirus)
 mail ──> API Scaleway TEM (HTTPS, réseau courriel)
+worker ──> services des clients : connecteurs, tickets, webhooks (réseau connecteurs)
 ```
 
-Outre web (réseau edge, derrière Caddy), seuls clamd et mail sortent sur
-Internet, chacun par son propre réseau ; worker et Postgres n'ont aucune
-sortie.
+Outre web (réseau edge, derrière Caddy), clamd, mail et le worker sortent sur
+Internet, chacun par son propre réseau ; Postgres n'a aucune sortie. Le worker
+refuse toute adresse interne (`packages/integrations/src/safe-fetch.ts`).
 
 1. Fusion sur `main` : `.github/workflows/deploy-staging.yml` construit les
    images web et worker, les publie sur GHCR et signe une attestation de
@@ -99,8 +100,7 @@ Meridiane Logistics du seed.
 - Staging entièrement derrière une authentification HTTP : le mot de passe
   des comptes de démo du seed est public (dépôt open source).
 - Seul Caddy publie des ports. web, worker et Postgres ne sont pas
-  joignables depuis Internet ; Postgres et le worker n'ont pas d'accès
-  sortant. Caddy remplace tout `X-Forwarded-For` fourni par le client.
+  joignables depuis Internet ; Postgres n'a pas d'accès sortant. Caddy remplace tout `X-Forwarded-For` fourni par le client.
 - Conteneurs en lecture seule, toutes capacités retirées (sauf liaison des
   ports 80/443 pour Caddy), `no-new-privileges`.
 - Images tirées par digest, provenance vérifiable :

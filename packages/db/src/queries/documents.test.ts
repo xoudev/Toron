@@ -129,7 +129,14 @@ describe('en-tête d’un document modifiable après création', () => {
     });
     expect(before?.reviewOverdue).toBe(true);
     expect(before?.ownerUserId).toBeNull();
-    expect(ref).toEqual({ title: 'Test — PSSI à revoir', ownerUserId: null, reviewDue: '2020-01-15' });
+    expect(ref).toEqual({
+      title: 'Test — PSSI à revoir',
+      ownerUserId: null,
+      reviewDue: '2020-01-15',
+      classification: 'interne',
+      allowedUserIds: [],
+      archivedAt: null,
+    });
     expect(after?.title).toBe('Test — PSSI revue');
     expect(after?.ownerUserId).toBe(DEMO.userClaire);
     expect(after?.reviewDue).toBe('2099-01-15');

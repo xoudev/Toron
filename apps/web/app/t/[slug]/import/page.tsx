@@ -32,8 +32,8 @@ export default async function ImportPage({ params }: { params: Promise<{ slug: s
           <div>
             <h1>Importer depuis Excel</h1>
             <p className="sub">
-              Assistant de migration en 4 étapes : chaque ligne rejetée porte sa cause et sa
-              correction, jamais un « 12 erreurs » sans détail.
+              Reprenez vos fichiers Excel en quatre étapes. Si une ligne est refusée, Toron explique pourquoi et
+              comment la corriger.
             </p>
           </div>
         </div>

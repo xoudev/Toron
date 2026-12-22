@@ -74,7 +74,8 @@ export default async function QuestionnairesPage({ params }: { params: Promise<{
           <div>
             <h1>Questionnaires &amp; modèles</h1>
             <p className="sub">
-              Évaluez vos fournisseurs via lien public sans compte, répondez aux RFP sécurité de vos clients, et gérez vos modèles réutilisables.
+              Envoyez un questionnaire à vos fournisseurs par simple lien, sans compte à créer, et répondez à ceux de
+              vos clients avec vos réponses déjà validées.
             </p>
           </div>
         </div>

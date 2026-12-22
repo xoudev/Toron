@@ -164,7 +164,7 @@
   height: 22px;
   padding: 0 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1;
   font-weight: 600;
   border: 1px solid var(--border);
@@ -221,7 +221,7 @@
   font-weight: 600;
 }
 .scope-card-meta {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-2);
 }
 .scope-card .ds-refchips {
@@ -245,7 +245,7 @@
 .perm-matrix {
   width: 100%;
   border-collapse: collapse;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .perm-matrix th,
 .perm-matrix td {
@@ -255,11 +255,8 @@
   white-space: nowrap;
 }
 .perm-matrix th {
-  font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--text-3);
   white-space: normal;
   line-height: 1.25;
@@ -284,12 +281,9 @@
   height: 21px;
   padding: 0 5px;
   border-radius: 5px;
-  font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
   border: 1px solid transparent;
 }
 .perm-cell-btn {
@@ -326,7 +320,7 @@
   white-space: nowrap;
 }
 .perm-role-badge {
-  font-size: 8px;
+  font-size: 11px;
   padding: 1px 4px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--accent) 14%, transparent);
@@ -340,7 +334,7 @@
   height: 16px;
   border-radius: 4px;
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1;
 }
 .perm-role-del:hover {
@@ -380,7 +374,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px 16px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-2);
 }
 
@@ -410,17 +404,17 @@
   height: var(--ctrl-h, 36px);
   min-height: var(--ctrl-h, 36px);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--field-bg);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius-m);
   padding: 0 10px;
 }
 .invite-mail {
   display: block;
   margin-top: 4px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-2);
 }
 .invite-mail--warn {
@@ -436,8 +430,8 @@
   font: inherit;
   font-size: 12px;
   color: var(--text);
-  background-color: var(--surface-2);
-  border: 1px solid var(--border);
+  background-color: var(--field-bg);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius-m);
   height: var(--ctrl-h-sm, 30px);
   min-height: var(--ctrl-h-sm, 30px);
@@ -503,7 +497,7 @@
   font-weight: 600;
 }
 .journal-chain code {
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .journal-chain-result {
   display: grid;

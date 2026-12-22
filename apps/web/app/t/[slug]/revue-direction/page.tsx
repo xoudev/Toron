@@ -79,16 +79,15 @@ export default async function RevueDirectionPage({ params }: { params: Promise<{
       <Topbar
         crumbRoot="Système de management"
         crumbCurrent="Revue de direction"
-        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>CLAUSE 9.3 · UNE SEULE REVUE</span><ThemeToggle /></>}
+        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>Clause 9.3, une seule revue</span><ThemeToggle /></>}
       />
       <main className="app-page">
         <div className="page-head">
           <div>
             <h1>Revue de direction</h1>
             <p className="sub">
-              Une seule revue couvre le SMSI (27001) et le QMS (9001). L’ordre du jour est
-              auto-généré à partir de vos données ; chaque décision se convertit en action tracée,
-              et le procès-verbal est scellé (poinçon SHA-256).
+              Une seule revue pour la sécurité (ISO 27001) et la qualité (ISO 9001). Toron prépare l’ordre du jour à partir
+              de vos données, transforme les décisions en actions et scelle le procès-verbal.
             </p>
           </div>
         </div>

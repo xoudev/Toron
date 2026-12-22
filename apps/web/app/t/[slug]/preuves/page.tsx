@@ -39,7 +39,7 @@ export default async function PreuvesPage({ params }: { params: Promise<{ slug: 
         actions={
           <>
             <span className="topbar-crumb" style={{ marginRight: 4 }}>
-              {evidences.length} PREUVE{evidences.length > 1 ? 'S' : ''}
+              {evidences.length} preuve{evidences.length > 1 ? 's' : ''}
             </span>
             <ExportCsvLink slug={slug} registre="preuves" />
             <ThemeToggle />

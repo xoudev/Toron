@@ -8,17 +8,14 @@ const STORAGE_KEY = 'toron-theme';
 
 /**
  * Bascule clair/sombre : attribut data-theme sur <html>, préférence
- * mémorisée localement. Le sombre est le défaut produit.
+ * mémorisée localement. Sans choix enregistré, le thème suit l’appareil
+ * (voir themeInit dans app/layout.tsx).
  */
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [theme, setTheme] = useState<'dark' | 'light'>('light');
 
   useEffect(() => {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    if (stored === 'light' || stored === 'dark') {
-      setTheme(stored);
-      document.documentElement.setAttribute('data-theme', stored);
-    }
+    setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
   }, []);
 
   const toggle = useCallback(() => {

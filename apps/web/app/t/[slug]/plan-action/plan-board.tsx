@@ -369,19 +369,19 @@ function TableView({
                               target="_blank"
                               rel="noreferrer"
                               className="ds-chip accent"
-                              style={{ textDecoration: 'none', fontSize: 10.5 }}
+                              style={{ textDecoration: 'none', fontSize: 11.5 }}
                               onClick={(e) => e.stopPropagation()}
                               title={`Ouvrir ${a.externalTicketKey}`}
                             >
                               {ticketProviderShort(a.externalTicketProvider)} · {a.externalTicketKey} ↗
                             </a>
                           ) : (
-                            <span className="ds-chip accent" style={{ fontSize: 10.5 }}>
+                            <span className="ds-chip accent" style={{ fontSize: 11.5 }}>
                               {ticketProviderShort(a.externalTicketProvider)} · {a.externalTicketKey}
                             </span>
                           )}
                           {a.externalTicketStatus ? (
-                            <span className="ds-muted" style={{ fontSize: 10.5 }}>
+                            <span className="ds-muted" style={{ fontSize: 11.5 }}>
                               {a.externalTicketStatus}
                             </span>
                           ) : null}
@@ -433,7 +433,7 @@ function KanbanView({ actions, onOpen }: { actions: ActionSummary[]; onOpen: (id
                   <span className={`prio prio--${a.priority}`}>{PRIORITY_LABEL[a.priority]}</span>
                   <span className="origin-tag">{ORIGIN_LABEL[a.originType] ?? a.originType}</span>
                   {a.externalTicketKey ? (
-                    <span className="ds-chip accent" style={{ fontSize: 10 }}>
+                    <span className="ds-chip accent" style={{ fontSize: 11 }}>
                       {ticketProviderShort(a.externalTicketProvider)} · {a.externalTicketKey}
                     </span>
                   ) : null}

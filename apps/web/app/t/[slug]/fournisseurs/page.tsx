@@ -44,7 +44,7 @@ export default async function FournisseursPage({ params }: { params: Promise<{ s
       <Topbar
         crumbRoot="Système de management"
         crumbCurrent="Fournisseurs"
-        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>{suppliers.length} TIERS</span><ExportCsvLink slug={slug} registre="fournisseurs" />
+        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>{suppliers.length} tiers</span><ExportCsvLink slug={slug} registre="fournisseurs" />
             <ThemeToggle /></>}
       />
       <main className="app-page">
@@ -52,8 +52,8 @@ export default async function FournisseursPage({ params }: { params: Promise<{ s
           <div>
             <h1>Tiers & fournisseurs</h1>
             <p className="sub">
-              Registre avec tiering, évaluation, attestations et clauses contractuelles. Vos
-              fournisseurs critiques (T1) portent une part de votre conformité : l’effet cascade.
+              Vos fournisseurs, ce qu’ils représentent pour vous et ce qu’ils vous garantissent : évaluation,
+              attestations et clauses du contrat. Les plus critiques (T1) sont à suivre de près.
             </p>
           </div>
         </div>

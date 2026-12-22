@@ -721,9 +721,9 @@ export function AutomationBoard({
         <div>
           <h1>Automatisations & Workflows</h1>
           <p className="sub">
-            Construisez des chaînes visuelles QUAND -&gt; SI -&gt; ALORS sur vos données SMSI : actions correctives
-            dédupliquées, tickets Jira / GitHub / Linear et alertes Slack, Teams ou Mattermost. Les workflows actifs
-            s’exécutent toutes les heures.
+            Construisez des enchaînements « quand, si, alors » pour ne plus rien relancer à la main : créer une
+            action, ouvrir un ticket Jira, GitHub ou Linear, prévenir sur Slack, Teams ou Mattermost. Toron vérifie
+            les conditions toutes les heures.
           </p>
         </div>
         <div className="page-head-actions">
@@ -741,7 +741,7 @@ export function AutomationBoard({
                 body: 'Ajoutez une ou plusieurs conditions sur les champs métier (ex. CVSS >= 9, Compte privilégié = Oui, Criticité = T1) avec logique ET / OU.',
               },
               {
-                title: '3. Chaîner des étapes ALORS (Plan d’action + Jira + ChatOps)',
+                title: '3. Enchaîner les étapes (plan d’action, Jira, messagerie)',
                 body: 'Enchaînez librement plusieurs étapes : ouvrir une action P1/P2/P3, créer un ticket Jira / GitHub / Linear rattaché automatiquement à cette action, notifier le RSSI ou poster une alerte Slack / Teams / Mattermost.',
               },
               {
@@ -1020,7 +1020,7 @@ export function AutomationBoard({
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span className="badge badge--accent">QUAND</span>
+                    <span className="badge badge--accent">Quand</span>
                     <strong style={{ fontSize: 13.5 }}>Déclencheur SMSI</strong>
                   </div>
                   <span className="ds-chip">{WORKFLOW_TRIGGER_META[draftDef.trigger].category}</span>
@@ -1108,7 +1108,7 @@ export function AutomationBoard({
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                             <span className="badge badge--warn">
-                              {cIdx === 0 ? 'SI' : draftDef.matchMode === 'all' ? 'ET SI' : 'OU SI'}
+                              {cIdx === 0 ? 'Si' : draftDef.matchMode === 'all' ? 'Et si' : 'Ou si'}
                             </span>
                             <span className="ds-muted">Condition filtrante #{cIdx + 1}</span>
                           </div>
@@ -1246,7 +1246,7 @@ export function AutomationBoard({
                                       : ''
                               }`}
                             >
-                              ALORS · Étape {sIdx + 1}
+                              Alors · Étape {sIdx + 1}
                             </span>
                             <span className="ds-chip">{WORKFLOW_STEP_META[step.kind].badge}</span>
                           </div>
@@ -1374,7 +1374,7 @@ export function AutomationBoard({
                             </label>
 
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, alignItems: 'center' }}>
-                              <span className="ds-muted" style={{ fontSize: 11 }}>
+                              <span className="ds-muted" style={{ fontSize: 11.5 }}>
                                 Variables :
                               </span>
                               {variableChips.map((tok) => (
@@ -1382,7 +1382,7 @@ export function AutomationBoard({
                                   key={tok}
                                   type="button"
                                   className="ds-chip"
-                                  style={{ cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: 10.5 }}
+                                  style={{ cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: 11.5 }}
                                   onClick={() => appendVarToStepField(sIdx, 'titleTemplate', tok)}
                                 >
                                   {tok}
@@ -1612,7 +1612,7 @@ export function AutomationBoard({
                             </label>
 
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, alignItems: 'center' }}>
-                              <span className="ds-muted" style={{ fontSize: 11 }}>
+                              <span className="ds-muted" style={{ fontSize: 11.5 }}>
                                 Variables :
                               </span>
                               {variableChips.slice(0, 5).map((tok) => (
@@ -1620,7 +1620,7 @@ export function AutomationBoard({
                                   key={tok}
                                   type="button"
                                   className="ds-chip"
-                                  style={{ cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: 10.5 }}
+                                  style={{ cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: 11.5 }}
                                   onClick={() => appendVarToStepField(sIdx, 'messageTemplate', tok)}
                                 >
                                   {tok}
@@ -1708,7 +1708,7 @@ export function AutomationBoard({
                   }}
                 >
                   <span className="ds-muted" style={{ fontWeight: 600 }}>
-                    + Ajouter une étape ALORS :
+                    + Ajouter une étape :
                   </span>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                     <button
@@ -1834,7 +1834,7 @@ export function AutomationBoard({
                               }}
                             >
                               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                <span className="ds-id" style={{ fontSize: 10 }}>{it.ref}</span>
+                                <span className="ds-id" style={{ fontSize: 11 }}>{it.ref}</span>
                                 <strong
                                   style={{
                                     fontSize: 12,
@@ -1847,7 +1847,7 @@ export function AutomationBoard({
                                   {it.title}
                                 </strong>
                               </div>
-                              <span className="ds-muted" style={{ fontSize: 11 }}>{it.meta}</span>
+                              <span className="ds-muted" style={{ fontSize: 11.5 }}>{it.meta}</span>
                             </div>
                           ))}
                         </div>
@@ -2180,7 +2180,7 @@ export function AutomationBoard({
                     <thead>
                       <tr>
                         <th>Workflow</th>
-                        <th style={{ width: 340 }}>Flux QUAND -&gt; SI -&gt; ALORS</th>
+                        <th style={{ width: 340 }}>Enchaînement</th>
                         <th style={{ width: 146 }}>Exécutions</th>
                         <th style={{ width: 102 }}>État</th>
                         <th style={{ width: 214, textAlign: 'right' }}>Actions</th>
@@ -2259,7 +2259,7 @@ export function AutomationBoard({
                                   <span className="ds-mono" style={{ color: 'var(--text)' }}>
                                     {rule.runCount} exécution{rule.runCount > 1 ? 's' : ''}
                                   </span>
-                                  <span className="ds-muted" style={{ fontSize: 11 }}>
+                                  <span className="ds-muted" style={{ fontSize: 11.5 }}>
                                     {rule.lastRunAt ? formatDateTime(rule.lastRunAt) : 'Jamais'}
                                   </span>
                                 </div>

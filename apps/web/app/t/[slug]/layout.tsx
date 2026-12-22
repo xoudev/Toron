@@ -1,5 +1,5 @@
-import { accessLabel, urgentWorkCount, workKindEnabled } from '@toron/core';
-import { countUnreadNotifications, getBootstrapAdminStatus, listMyWork, withTenant } from '@toron/db';
+import { accessLabel, urgentWorkCount } from '@toron/core';
+import { countUnreadNotifications, getBootstrapAdminStatus, withTenant } from '@toron/db';
 import { AppShell, BrandMark, NotificationsProvider } from '@toron/ui';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -16,6 +16,7 @@ import { ToriAssistant } from '@/components/tori-assistant';
 import { appDb, authDb } from '@/lib/db';
 import { todayParis } from '@/lib/format';
 import { normalizeLocale, tNav } from '@/lib/i18n';
+import { getMyWork } from '@/lib/my-work';
 import { getOrganisationOverview } from '@/lib/organisation-overview';
 import { getTenantContext } from '@/lib/tenant-context-cache';
 
@@ -81,11 +82,9 @@ export default async function TenantLayout({
   const cookieStore = await cookies();
   const locale = normalizeLocale(cookieStore.get('toron-locale')?.value);
   const overview = await getOrganisationOverview(ctx.tenantId);
-  const [{ myWork, unread }, bootstrapStatus] = await Promise.all([
-    withTenant(appDb().db, ctx.tenantId, async (tx) => ({
-      myWork: await listMyWork(tx, ctx.userId),
-      unread: await countUnreadNotifications(tx, ctx.userId),
-    })),
+  const [myWork, unread, bootstrapStatus] = await Promise.all([
+    getMyWork(ctx.tenantId, ctx.userId),
+    withTenant(appDb().db, ctx.tenantId, (tx) => countUnreadNotifications(tx, ctx.userId)),
     getBootstrapAdminStatus(authDb().db),
   ]);
   const showBootstrapBanner =
@@ -105,7 +104,7 @@ export default async function TenantLayout({
             tenantBrandColor={overview.profile.brandColor}
             userName={ctx.userName}
             userRole={accessLabel(ctx.access)}
-            urgentWork={urgentWorkCount(myWork.filter((i) => workKindEnabled(i.kind, overview.disabledModules)), todayParis())}
+            urgentWork={urgentWorkCount(myWork, todayParis())}
             disabledModules={overview.disabledModules}
             locale={locale}
             footerActions={

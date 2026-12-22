@@ -41,7 +41,7 @@ export default async function ActifsPage({ params }: { params: Promise<{ slug: s
         actions={
           <>
             <span className="topbar-crumb" style={{ marginRight: 4 }}>
-              {assets.length} ACTIF{assets.length > 1 ? 'S' : ''}
+              {assets.length} actif{assets.length > 1 ? 's' : ''}
             </span>
             <ExportCsvLink slug={slug} registre="actifs" />
             <ThemeToggle />
@@ -53,8 +53,8 @@ export default async function ActifsPage({ params }: { params: Promise<{ slug: s
           <div>
             <h1>Cartographie des actifs</h1>
             <p className="sub">
-              Inventaire matériel, logiciel, données et flux, coté DICP. Synchronisation CMDB,
-              import IaC ou CSV comme porte d’entrée ; chaque actif se relie aux risques du registre.
+              Tout ce que votre organisation doit protéger : matériel, logiciels, données et échanges. Chaque actif
+              se relie aux risques qui le concernent. Commencez par un import CSV ou une synchronisation.
             </p>
           </div>
           <div className="page-head-actions">

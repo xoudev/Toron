@@ -73,7 +73,8 @@ export default async function AuditsPage({ params }: { params: Promise<{ slug: s
           <div>
             <h1>Audits internes &amp; Data Room PBC</h1>
             <p className="sub">
-              Programme d’audit, constats convertibles en actions correctives et suivi des pièces PBC.
+              Préparez vos audits, notez les constats et transformez-les en actions. Les pièces demandées par
+              l’auditeur se suivent ici aussi.
             </p>
           </div>
         </div>

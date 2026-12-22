@@ -68,7 +68,6 @@ export function Sidebar({
   tenantDetail,
   tenantLogoUrl,
   tenantBrandColor,
-  envStatusLabel = 'AUTO-HÉBERGÉ · RLS ACTIF',
   groups,
   userName,
   userRole,
@@ -78,7 +77,6 @@ export function Sidebar({
   tenantDetail: string;
   tenantLogoUrl?: string | null;
   tenantBrandColor?: string | null;
-  envStatusLabel?: string;
   groups: NavGroup[];
   userName: string;
   userRole: string;
@@ -92,7 +90,6 @@ export function Sidebar({
             <BrandMark size={22} />
           </span>
           <span className="sidebar-wordmark">TORON</span>
-          <span className="sidebar-env-tag">GRC</span>
         </div>
 
         <div className="sidebar-tenant">
@@ -123,12 +120,9 @@ export function Sidebar({
             <details className="nav-group" key={group.title} open={defaultOpen}>
               <summary className="nav-group-title">
                 <span>{group.title}</span>
-                <span className="nav-group-meta">
-                  <span className="nav-group-count">{group.items.length}</span>
-                  <svg className="nav-group-chevron" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
-                    <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </span>
+                <svg className="nav-group-chevron" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+                  <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
               </summary>
               <div className="nav-group-list">
                 {group.items.map((item) => (
@@ -141,10 +135,6 @@ export function Sidebar({
       </nav>
 
       <div className="sidebar-foot">
-        <div className="eu-note">
-          <span className="eu-note-dot" />
-          <span>{envStatusLabel}</span>
-        </div>
         <div className="sidebar-user">
           <span className="sidebar-user-avatar">{initials(userName)}</span>
           <span className="sidebar-user-meta">

@@ -40,7 +40,7 @@ export default async function ControlesPage({ params }: { params: Promise<{ slug
       <Topbar
         crumbRoot="Pilotage"
         crumbCurrent="Contrôles internes"
-        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>{active.length} CONTRÔLE{active.length > 1 ? 'S' : ''} ACTIF{active.length > 1 ? 'S' : ''}</span><ExportCsvLink slug={slug} registre="controles" /><ThemeToggle /></>}
+        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>{active.length} contrôle{active.length > 1 ? 's' : ''} actif{active.length > 1 ? 's' : ''}</span><ExportCsvLink slug={slug} registre="controles" /><ThemeToggle /></>}
       />
       <main className="app-page">
         <div className="page-head">

@@ -64,7 +64,7 @@ export default async function RisquesPage({ params }: { params: Promise<{ slug: 
         actions={
           <>
             <span className="topbar-crumb" style={{ marginRight: 4 }}>
-              {risks.length} RISQUE{risks.length > 1 ? 'S' : ''}
+              {risks.length} risque{risks.length > 1 ? 's' : ''}
             </span>
             <PageGuide
               id="risques"
@@ -95,7 +95,8 @@ export default async function RisquesPage({ params }: { params: Promise<{ slug: 
           <div>
             <h1>Registre des risques</h1>
             <p className="sub">
-              Matrice personnalisable, cotation brute et nette, options de traitement et acceptations formelles.
+              Ce qui pourrait mal tourner, avec sa gravité et sa vraisemblance avant et après vos mesures. Décidez pour
+              chaque risque : le réduire, le transférer, l’éviter ou l’accepter.
             </p>
           </div>
         </div>

@@ -28,15 +28,15 @@ export default async function CalendrierPage({ params }: { params: Promise<{ slu
       <Topbar
         crumbRoot="Pilotage"
         crumbCurrent="Calendrier SMSI"
-        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>{events.length} ÉCHÉANCE{events.length > 1 ? 'S' : ''}</span><ThemeToggle /></>}
+        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>{events.length} échéance{events.length > 1 ? 's' : ''}</span><ThemeToggle /></>}
       />
       <main className="app-page">
         <div className="page-head">
           <div>
             <h1>Calendrier annuel SMSI & GRC</h1>
             <p className="sub">
-              Toutes vos échéances de conformité agrégées automatiquement : revues documentaires, renouvellements de preuves,
-              audits, exercices PCA/PRA, revues de direction, SLA vulnérabilités et délais RGPD (DSAR).
+              Toutes vos échéances de conformité au même endroit : documents à revoir, preuves à renouveler, audits,
+              exercices de continuité, revues de direction, vulnérabilités et demandes de personnes concernées.
             </p>
           </div>
         </div>

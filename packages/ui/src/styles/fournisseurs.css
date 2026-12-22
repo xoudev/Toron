@@ -56,20 +56,20 @@
 }
 .sup-table .ds-chip {
   padding: 2px 7px;
-  font-size: 11px;
+  font-size: 11.5px;
 }
 .sup-table .nc-status {
   padding: 2px 7px;
-  font-size: 11px;
+  font-size: 11.5px;
 }
 .sup-table .sup-rating {
-  font-size: 11px;
+  font-size: 11.5px;
   padding: 2px 7px;
   gap: 5px;
 }
 .sup-send-btn {
   padding: 0 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -80,7 +80,7 @@
   justify-content: center;
   gap: 6px;
   height: var(--pill-h, 22px);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1;
   font-weight: 600;
   padding: 0 9px;
@@ -104,7 +104,7 @@
 .sup-due {
   display: block;
   margin-top: 3px;
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--warn);
 }
 
@@ -167,22 +167,20 @@
 .sup-list small {
   display: block;
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12px;
   margin-top: 2px;
 }
 .sup-blocking {
   color: var(--danger);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
 /* ── Questionnaire ───────────────────────────────────────────────────── */
 .sup-theme {
   margin: 18px 0 6px;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--text-3);
 }
 .sup-question {
@@ -269,7 +267,7 @@
   padding: 1px 7px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--text-2);
   white-space: nowrap;
 }
@@ -381,10 +379,8 @@
   white-space: pre-line;
 }
 .sup-supplier-comment span {
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--text-3);
 }
 @media (max-width: 560px) {
@@ -438,10 +434,8 @@
   white-space: pre-line;
 }
 .portal-message span {
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--text-3);
 }
 .portal-head .portal-hint {
@@ -453,10 +447,8 @@
 }
 .portal-theme {
   margin: 18px 0 6px;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--text-3);
 }
 .portal-question {
@@ -489,7 +481,7 @@
   border-radius: 50%;
   border: 1px solid var(--border);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--text-2);
 }
 .portal-question.is-answered .portal-num {

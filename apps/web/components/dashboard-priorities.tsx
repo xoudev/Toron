@@ -32,7 +32,7 @@ export function DashboardPriorities({
     <article className="cockpit-panel cockpit-triage">
       <div className="cockpit-panel-head">
         <div className="cockpit-head-title">
-          <h2>Priorités de la semaine</h2>
+          <h2>À surveiller dans l’organisation</h2>
           <span className={`cockpit-count${items.length === 0 ? ' is-zero' : ''}`}>
             {items.length}
           </span>
@@ -90,7 +90,7 @@ export function DashboardPriorities({
                   <span className="triage-tag">{p.tag}</span>
                   <span className="triage-num mono">{p.n}</span>
                   <span className="triage-label">{p.label}</span>
-                  <span className="triage-arrow mono" aria-hidden="true">→</span>
+                  <span className="triage-arrow" aria-hidden="true">→</span>
                 </a>
               </li>
             ))}

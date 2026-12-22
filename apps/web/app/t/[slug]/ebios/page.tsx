@@ -69,7 +69,8 @@ export default async function EbiosPage({ params }: { params: Promise<{ slug: st
           <div>
             <h1>Ateliers EBIOS RM</h1>
             <p className="sub">
-              Méthode ANSSI complète et réversible en 5 ateliers, reliée au registre des risques.
+              L’analyse de risques de l’ANSSI, guidée en cinq ateliers. Vous pouvez revenir en arrière à tout moment,
+              et ajouter les scénarios retenus à votre registre des risques.
             </p>
           </div>
         </div>

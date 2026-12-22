@@ -1,12 +1,10 @@
-import { groupWork, urgentWorkCount, workKindEnabled } from '@toron/core';
-import { listMyWork, withTenant } from '@toron/db';
+import { groupWork, urgentWorkCount } from '@toron/core';
 import { ThemeToggle, Topbar } from '@toron/ui';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
-import { appDb } from '@/lib/db';
 import { todayParis } from '@/lib/format';
-import { getOrganisationOverview } from '@/lib/organisation-overview';
+import { getMyWork } from '@/lib/my-work';
 import { getTenantContext } from '@/lib/tenant-context-cache';
 
 import { WorkList } from './work-list';
@@ -21,9 +19,7 @@ export default async function MonTravailPage({ params }: { params: Promise<{ slu
   if (ctx.verdict !== 'autorise') redirect(`/t/${slug}`);
 
   const today = todayParis();
-  const { disabledModules } = await getOrganisationOverview(ctx.tenantId);
-  const items = (await withTenant(appDb().db, ctx.tenantId, (tx) => listMyWork(tx, ctx.userId)))
-    .filter((i) => workKindEnabled(i.kind, disabledModules));
+  const items = await getMyWork(ctx.tenantId, ctx.userId);
   const urgent = urgentWorkCount(items, today);
 
   return (
@@ -34,7 +30,7 @@ export default async function MonTravailPage({ params }: { params: Promise<{ slu
         actions={
           <>
             <span className="topbar-crumb" style={{ marginRight: 4 }}>
-              {items.length} ÉLÉMENT{items.length > 1 ? 'S' : ''}
+              {items.length} élément{items.length > 1 ? 's' : ''}
             </span>
             <ThemeToggle />
           </>

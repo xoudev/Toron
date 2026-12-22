@@ -1,23 +1,9 @@
 'use client';
 
-import {
-  WORK_KINDS, WORK_KIND_META, WORK_URGENCY_LABEL, dueLabel, type WorkGroup, type WorkKind, type WorkUrgency,
-} from '@toron/core';
+import { WORK_KINDS, WORK_KIND_META, WORK_URGENCY_LABEL, type WorkGroup, type WorkKind } from '@toron/core';
 import { useMemo, useState } from 'react';
 
-import { frDate } from '@/lib/format';
-
-// Une action ou une non-conformité sans échéance est un manque à corriger ;
-// un processus ou un contrôle n'en porte pas par nature.
-const DATED_KINDS: ReadonlySet<WorkKind> = new Set(['action', 'nc', 'incident', 'audit']);
-
-const TONE: Record<WorkUrgency, string> = {
-  en_retard: 'danger',
-  cette_semaine: 'warn',
-  ce_mois: 'neutral',
-  plus_tard: 'neutral',
-  sans_echeance: 'muted',
-};
+import { WORK_TONE, WorkRow } from '@/components/work-row';
 
 export function WorkList({ slug, today, groups, total }: { slug: string; today: string; groups: WorkGroup[]; total: number }) {
   const [kind, setKind] = useState<WorkKind | null>(null);
@@ -60,27 +46,13 @@ export function WorkList({ slug, today, groups, total }: { slug: string; today: 
 
       {shown.map((g) => (
         <section key={g.urgency} className="work-group" aria-labelledby={`work-${g.urgency}`}>
-          <h2 id={`work-${g.urgency}`} className={`work-group-title tone--${TONE[g.urgency]}`}>
+          <h2 id={`work-${g.urgency}`} className={`work-group-title tone--${WORK_TONE[g.urgency]}`}>
             {WORK_URGENCY_LABEL[g.urgency]} <span className="mono">{g.items.length}</span>
           </h2>
           <ul className="card work-items">
             {g.items.map((i) => (
               <li key={`${i.kind}-${i.id}`}>
-                <a href={`/t/${slug}${WORK_KIND_META[i.kind].path}?ouvrir=${i.id}`}>
-                  <span className="ds-chip">{WORK_KIND_META[i.kind].label}</span>
-                  <span className="work-title">
-                    <b>{i.title}</b>
-                    <small>{i.detail}</small>
-                  </span>
-                  {i.due ? (
-                    <span className={`work-due tone--${TONE[g.urgency]}`}>
-                      {dueLabel(i.due, today)}
-                      <small className="mono">{frDate(i.due)}</small>
-                    </span>
-                  ) : DATED_KINDS.has(i.kind) ? (
-                    <span className="work-due">Échéance à fixer</span>
-                  ) : <span />}
-                </a>
+                <WorkRow slug={slug} today={today} item={i} />
               </li>
             ))}
           </ul>

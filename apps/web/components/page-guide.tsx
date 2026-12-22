@@ -90,7 +90,7 @@ export function PageGuide({
                   <div className="page-guide-step-body">
                     <div className="page-guide-step-head">
                       <strong>{cleanTitle}</strong>
-                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--text-3)', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: 'var(--text-3)', cursor: 'pointer', whiteSpace: 'nowrap' }}>
                         <input type="checkbox" checked={checked} onChange={() => toggleStep(i)} />
                         Fait
                       </label>
@@ -110,7 +110,7 @@ export function PageGuide({
                           minWidth: 0,
                         }}
                       >
-                        <code className="ds-mono" style={{ flex: 1, minWidth: 0, fontSize: 11, overflowX: 'auto' }}>{step.snippet}</code>
+                        <code className="ds-mono" style={{ flex: 1, minWidth: 0, fontSize: 11.5, overflowX: 'auto' }}>{step.snippet}</code>
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"
@@ -127,7 +127,7 @@ export function PageGuide({
             })}
           </ol>
           <div className="dialog-actions" style={{ marginTop: 14 }}>
-            <span className="ds-mono" style={{ marginRight: 'auto', fontSize: 11 }}>
+            <span className="ds-mono" style={{ marginRight: 'auto', fontSize: 11.5 }}>
               {done.size}/{steps.length} étape{steps.length > 1 ? 's' : ''} validée{done.size > 1 ? 's' : ''}
             </span>
             <button type="button" className="btn btn-primary btn-sm" onClick={() => setOpen(false)}>Fermer</button>

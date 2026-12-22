@@ -7,16 +7,16 @@
 
 :root {
   /* Thème clair : Alabaster éditorial */
-  --rail: #e5e3da;
-  --bg: #eeede6;
-  --surface: #f9f8f4;
-  --surface-2: #e6e4dc;
-  --surface-3: #dcd9ce;
-  --border: #d4d1c5;
-  --border-strong: #8f8d82;
-  --text: #0b0e12;
-  --text-2: #434b56;
-  --text-3: #5b6470;
+  --rail: #efece3;
+  --bg: #f8f6f0;
+  --surface: #ffffff;
+  --surface-2: #f3f0e8;
+  --surface-3: #e8e4d9;
+  --border: #e2ddd0;
+  --border-strong: #8f8b7e;
+  --text: #1a1f26;
+  --text-2: #4a525d;
+  --text-3: #5f6772;
   --accent: #3e5900;
   --accent-strong: #2e4300;
   --on-accent: #f9f8f4;
@@ -39,6 +39,9 @@
   --ctrl-h-sm: 30px;
   --ctrl-h-row: 28px;
   --pill-h: 22px;
+  /* Champs de saisie : blancs et bordés, pour ne pas ressembler à un bouton désactivé. */
+  --field-bg: #ffffff;
+  --field-border: #b9b3a3;
   --focus: #3e5900;
   --shadow: 0 1px 2px rgba(11, 14, 18, 0.05), 0 6px 18px rgba(11, 14, 18, 0.04);
   --shadow-lg: 0 22px 54px rgba(11, 14, 18, 0.16);
@@ -52,9 +55,9 @@
   --mono: var(--font-mono);
 
   /* Rayons et densité instrumentale */
-  --radius-s: 5px;
-  --radius-m: 8px;
-  --radius-l: 12px;
+  --radius-s: 6px;
+  --radius-m: 10px;
+  --radius-l: 14px;
 
   /* Masques SVG pour contrôles de formulaire personnalisés */
   --icon-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.2 6.4 4.8 9 9.8 3.2'/%3E%3C/svg%3E");
@@ -68,16 +71,16 @@
 [data-theme='dark'] {
   --icon-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a6b0bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
   /* Thème sombre : Nocturnal Ink + Acid Volt */
-  --rail: #050709;
-  --bg: #090b0e;
-  --surface: #0f1318;
-  --surface-2: #151b22;
-  --surface-3: #1c242e;
-  --border: #1f2733;
-  --border-strong: #323e4f;
+  --rail: #11151a;
+  --bg: #161b21;
+  --surface: #1d232b;
+  --surface-2: #262d37;
+  --surface-3: #303945;
+  --border: #2f3844;
+  --border-strong: #5a6879;
   --text: #f2f1ec;
-  --text-2: #a6b0bd;
-  --text-3: #8592a2;
+  --text-2: #b6bfca;
+  --text-3: #97a3b1;
   --accent: #d8ff3e;
   --accent-strong: #e6ff7a;
   --on-accent: #090b0e;
@@ -95,12 +98,14 @@
   --risk-med: #f6c453;
   --risk-high: #fb923c;
   --risk-crit: #ff6b57;
+  --field-bg: #262d37;
+  --field-border: #46525f;
   --focus: #d8ff3e;
-  --shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 10px 30px rgba(0, 0, 0, 0.34);
-  --shadow-lg: 0 28px 72px rgba(0, 0, 0, 0.72);
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 6px 18px rgba(0, 0, 0, 0.18);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.48);
   --surface-highlight: rgba(255, 255, 255, 0.06);
   --crown-glow: rgba(216, 255, 62, 0.055);
-  --scrim: rgba(4, 6, 9, 0.76);
+  --scrim: rgba(8, 11, 15, 0.66);
 
   color-scheme: dark;
 }

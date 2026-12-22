@@ -155,7 +155,7 @@ export function DocsExplorer({
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span className={`pill ${METHOD_COLOR[ep.method]}`} style={{ fontSize: 10.5, minWidth: 52, justifyContent: 'center' }}>
+                      <span className={`pill ${METHOD_COLOR[ep.method]}`} style={{ fontSize: 11.5, minWidth: 52, justifyContent: 'center' }}>
                         {ep.method}
                       </span>
                       <code className="ds-mono" style={{ fontSize: 12, color: 'var(--text)' }}>{ep.path}</code>

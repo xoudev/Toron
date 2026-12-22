@@ -242,18 +242,18 @@ export function RiskRegister({
       {/* Matrice filtrante */}
       <div className="card" style={{ padding: 15, marginBottom: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
-          <span className="drawer-section-label" style={{ margin: 0 }}>Matrice {scale.size}×{scale.size} · cotation nette (G × V)</span>
+          <span className="drawer-section-label" style={{ margin: 0 }}>Risques restants, par gravité et vraisemblance</span>
           {filter || facet ? (
             <button type="button" className="ds-chip accent" onClick={() => { setFilter(null); setFacet(null); }}>
               Filtre : {filter ? `G${filter.g}×V${filter.v}` : ''}{filter && facet ? ' · ' : ''}{facetLabel} (effacer)
             </button>
           ) : (
-            <span className="ds-mono" style={{ marginLeft: 'auto' }}>Cliquez une case ou un niveau pour filtrer</span>
+            <span className="ds-muted" style={{ marginLeft: 'auto', fontSize: 12.5 }}>Cliquez une case ou un niveau pour filtrer</span>
           )}
         </div>
         <div className="risk-overview">
         <div className="risk-overview-matrix">
-          <div className="matrix-axis-y">GRAVITÉ</div>
+          <div className="matrix-axis-y">Gravité</div>
           <div style={{ flex: 1, minWidth: 0, overflowX: 'auto' }}>
             <div className="risk-matrix" style={{ gridTemplateColumns: `20px repeat(${scale.size}, minmax(52px,1fr))`, minWidth: 300 }}>
               {levels.slice().reverse().map((g) => (
@@ -264,7 +264,7 @@ export function RiskRegister({
                 <span className="matrix-corner" key={v} style={{ textAlign: 'center' }} title={scale.vLabels[v - 1]}>{v}</span>
               ))}
             </div>
-            <div style={{ textAlign: 'center', marginTop: 8, paddingLeft: 22 }} className="ds-mono">VRAISEMBLANCE</div>
+            <div style={{ textAlign: 'center', marginTop: 8, paddingLeft: 22 }} className="ds-muted">Vraisemblance</div>
             {scale.gLabels.length > 0 ? (
               <p className="risk-mut-hint" style={{ marginTop: 8 }}>
                 Gravité : {scale.gLabels.map((l, i) => `${i + 1} ${l}`).join(' · ')}
@@ -365,14 +365,14 @@ export function RiskRegister({
                     <td>
                       <div className="ds-primary">{r.title}</div>
                       {r.acceptanceState === 'acceptee' ? (
-                        <span className="ds-accept-badge">ACCEPTÉ{r.acceptanceExpiresAt ? ` · ${fmtDate(r.acceptanceExpiresAt)}` : ''}</span>
+                        <span className="ds-accept-badge">Accepté{r.acceptanceExpiresAt ? ` · ${fmtDate(r.acceptanceExpiresAt)}` : ''}</span>
                       ) : r.acceptanceState === 'en_attente' ? (
-                        <span className="ds-accept-badge pending">ACCEPTATION EN ATTENTE</span>
+                        <span className="ds-accept-badge pending">Acceptation en attente</span>
                       ) : r.acceptanceState === 'expiree' ? (
-                        <span className="ds-accept-badge pending">REVALIDATION REQUISE</span>
+                        <span className="ds-accept-badge pending">À revalider</span>
                       ) : null}
                       {treatmentPlanNeedsAttention(r.treatmentPlan) ? (
-                        <span className="ds-accept-badge pending">{r.treatmentPlan === 'en_retard' ? 'PLAN EN RETARD' : r.treatmentPlan === 'a_recoter' ? 'À RECOTER' : 'TRAITEMENT À PLANIFIER'}</span>
+                        <span className="ds-accept-badge pending">{r.treatmentPlan === 'en_retard' ? 'Plan en retard' : r.treatmentPlan === 'a_recoter' ? 'À recoter' : 'Traitement à planifier'}</span>
                       ) : null}
                     </td>
                     <td className="ds-muted">{r.businessValue ?? '-'}</td>
@@ -1019,7 +1019,7 @@ function RiskScaleConfigDialog({ slug, scale, onClose }: { slug: string; scale: 
                     key={v}
                     type="button"
                     className={`matrix-cell band--${band}`}
-                    style={{ height: 40, fontSize: 10.5, fontWeight: 600 }}
+                    style={{ height: 40, fontSize: 11.5, fontWeight: 600 }}
                     onClick={() => cycleCell(g - 1, v - 1)}
                     title={`G${g} × V${v} : ${BAND_LABEL[band]} (cliquer pour changer)`}
                   >

@@ -37,16 +37,16 @@ export default async function DerogationsPage({ params }: { params: Promise<{ sl
       <Topbar
         crumbRoot="Système de management"
         crumbCurrent="Dérogations"
-        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>{active} EN VIGUEUR</span><ExportCsvLink slug={slug} registre="derogations" /><ThemeToggle /></>}
+        actions={<><span className="topbar-crumb" style={{ marginRight: 4 }}>{active} en vigueur</span><ExportCsvLink slug={slug} registre="derogations" /><ThemeToggle /></>}
       />
       <main className="app-page">
         <div className="page-head">
           <div>
             <h1>Dérogations</h1>
             <p className="sub">
-              Les écarts tolérés à une règle : politique, contrôle, procédure : avec leur justification, leurs mesures
-              compensatoires et une échéance. Une autre personne que le demandeur statue ; au-delà de douze mois, on
-              renouvelle et on statue à nouveau.
+              Les écarts que vous tolérez à une règle, avec leur justification, leurs mesures de compensation et une
+              date de fin. La personne qui demande ne peut pas décider elle-même, et une dérogation dure au plus
+              douze mois avant d’être réexaminée.
             </p>
           </div>
         </div>

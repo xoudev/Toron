@@ -50,7 +50,7 @@ export function AuditBoard({ slug, canManage, canRecord, audits, frameworks, sco
                   <td className="ds-mono">{fmt(a.plannedAt)}</td>
                   <td><div className="ds-owner"><span className="ds-avatar">{initials(a.leadName)}</span><span>{a.leadName ?? '-'}</span></div></td>
                   <td className="ds-mono">{a.findingCount}{a.ncCount > 0 ? <span style={{ color: 'var(--danger)' }}> · {a.ncCount} NC</span> : null}</td>
-                  <td><span className={`nc-status ncs--${a.status === 'clos' ? 'efficace' : a.status === 'en_cours' ? 'en_traitement' : 'ouverte'}`}>{STATUS_LABEL[a.status]}</span></td>
+                  <td><span className={`nc-status ncs--${a.status === 'clos' ? 'efficace' : a.status === 'en_cours' ? 'en_traitement' : 'planifiee'}`}>{STATUS_LABEL[a.status]}</span></td>
                 </tr>
               ))}
             </tbody>
@@ -85,7 +85,7 @@ function AuditDrawer({ slug, auditId, canManage, canRecord, onClose }: { slug: s
   const header = (
     <>
       <span className="ds-id" id="aud-title">{refCode('AUD', d.id)}</span>
-      <span className={`nc-status ncs--${d.status === 'clos' ? 'efficace' : d.status === 'en_cours' ? 'en_traitement' : 'ouverte'}`}>{STATUS_LABEL[d.status]}</span>
+      <span className={`nc-status ncs--${d.status === 'clos' ? 'efficace' : d.status === 'en_cours' ? 'en_traitement' : 'planifiee'}`}>{STATUS_LABEL[d.status]}</span>
     </>
   );
 

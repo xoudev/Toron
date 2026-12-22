@@ -833,7 +833,7 @@ export function ToriAssistant({
               />
               <div className="tori-composer-bar">
                 <span className="tori-privacy-note">
-                  {en ? '100% local · RBAC & RLS enforced' : '100 % local · RBAC & RLS actifs'}
+                  {en ? '100% local, limited to what you can see' : '100 % local, limité à ce que vous pouvez voir'}
                 </span>
                 <button
                   type="submit"

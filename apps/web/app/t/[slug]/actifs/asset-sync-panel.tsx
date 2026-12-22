@@ -464,7 +464,7 @@ export function AssetSyncPanel({
           <span
             style={{
               fontFamily: 'var(--font-mono, ui-monospace, monospace)',
-              fontSize: 10.5,
+              fontSize: 11.5,
               padding: '1px 6px',
               borderRadius: 999,
               background: 'color-mix(in srgb, currentColor 18%, transparent)',
@@ -818,7 +818,7 @@ export function AssetSyncPanel({
                           <div
                             className="ds-mono"
                             style={{
-                              fontSize: 11,
+                              fontSize: 11.5,
                               color: 'var(--text-3)',
                               marginTop: 6,
                               wordBreak: 'break-all',
@@ -986,7 +986,7 @@ export function AssetSyncPanel({
                                 <td>
                                   <div style={{ fontWeight: 600 }}>{item.name}</div>
                                   {item.description ? (
-                                    <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                                    <div style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
                                       {item.description}
                                     </div>
                                   ) : null}

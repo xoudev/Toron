@@ -26,3 +26,10 @@ regexes = [
   '''^cle-de-test-du-courriel-0123456789abcdef$''',
   '''^JetonDInvitation-0123456789_abcdefghijklmno$''',
 ]
+
+# Valeur exacte : le mot « key » devant un identifiant avec une année
+# ressemble à une clé d'API pour la règle générique.
+[[allowlists]]
+description = "Identifiant d'un audit du jeu de démonstration Nullsec Corp"
+regexTarget = "secret"
+regexes = ['''^certification-2027$''']

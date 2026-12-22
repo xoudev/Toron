@@ -16,7 +16,7 @@ import {
 } from '@toron/core';
 
 import type { IntegrationRuntime } from './runtime.ts';
-import { safeFetch, type SafeFetchInit } from './safe-fetch.ts';
+import { OutboundError, safeFetch, type SafeFetchInit } from './safe-fetch.ts';
 
 const REQUEST_TIMEOUT_MS = 12_000;
 const USER_AGENT = 'Toron-GRC-AssetSync/1.0';
@@ -775,12 +775,6 @@ export async function runAssetDiscovery(rt: IntegrationRuntime, input: AssetDisc
         return { ok: false, message: 'Type de connecteur inconnu.' };
     }
   } catch (err) {
-    const msg =
-      err instanceof Error && err.name === 'TimeoutError'
-        ? 'Délai dépassé (12 s) lors de la connexion à la source distante.'
-        : err instanceof Error
-          ? err.message
-          : 'Erreur réseau lors de la découverte d’actifs.';
-    return { ok: false, message: msg };
+    return { ok: false, message: err instanceof OutboundError ? err.message : 'Erreur réseau lors de la découverte d’actifs.' };
   }
 }

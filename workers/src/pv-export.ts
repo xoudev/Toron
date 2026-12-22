@@ -17,6 +17,8 @@ import {
 import { buildReviewAgenda, isModuleEnabled } from '@toron/core';
 import { compilePv, randomVerifySlug, sha256Hex, type PvModel } from '@toron/typst';
 
+import { recordExportFailure } from './export-failure.ts';
+
 const DATE_FORMAT = new Intl.DateTimeFormat('fr-FR', {
   dateStyle: 'long',
   timeStyle: 'short',
@@ -135,8 +137,7 @@ export async function processPvExport(
       sealExport(tx, { exportId: job.id, pdf, sha256, verifySlug: slug }),
     );
   } catch (err) {
-    const message = err instanceof Error ? err.message.slice(0, 400) : 'Erreur inconnue';
-    await withTenant(db, job.tenantId, (tx) => failExport(tx, job.id, message)).catch(() => {});
+    await recordExportFailure(db, job, err);
     throw err;
   }
 }

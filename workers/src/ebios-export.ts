@@ -10,6 +10,8 @@ import {
 import { EBIOS_WORKSHOPS, KILL_CHAIN_PHASES, LIKELIHOOD_LABEL } from '@toron/core';
 import { compileEbios, randomVerifySlug, sha256Hex, type EbiosModel } from '@toron/typst';
 
+import { recordExportFailure } from './export-failure.ts';
+
 const DATE_FORMAT = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Paris' });
 
 /**
@@ -62,8 +64,7 @@ export async function processEbiosExport(db: Db, job: ClaimedExport, publicBaseU
 
     await withTenant(db, job.tenantId, (tx) => sealExport(tx, { exportId: job.id, pdf, sha256, verifySlug: slug }));
   } catch (err) {
-    const message = err instanceof Error ? err.message.slice(0, 400) : 'Erreur inconnue';
-    await withTenant(db, job.tenantId, (tx) => failExport(tx, job.id, message)).catch(() => {});
+    await recordExportFailure(db, job, err);
     throw err;
   }
 }

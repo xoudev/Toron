@@ -8,6 +8,7 @@ import { processSoaExport } from './soa-export.ts';
 import { processPvExport } from './pv-export.ts';
 import { processEbiosExport } from './ebios-export.ts';
 import { processBoardExport } from './board-export.ts';
+import { exportFailureReason } from './export-failure.ts';
 import { parseWorkerEnv, type WorkerConfig } from './env.ts';
 import { errorCode } from './mail/log.ts';
 import { runSchedulerPass } from './scheduler.ts';
@@ -45,13 +46,13 @@ async function exportLoop(): Promise<void> {
         } catch (err) {
           console.error('[worker] export en échec', {
             id: job.id,
-            // Jamais le détail du compilateur : il cite la source, donc des titres et des noms.
-            cause: err instanceof Error ? err.message.split(' : ')[0] : 'erreur inconnue',
+            cause: exportFailureReason(err),
+            code: errorCode(err),
           });
         }
       }
     } catch (err) {
-      console.error('[worker] boucle', { cause: err instanceof Error ? err.message : String(err) });
+      console.error('[worker] boucle', { code: errorCode(err) });
     }
     // Enchaîne s'il y avait du travail, sinon attend avant de re-sonder.
     if (!processedSomething) await sleep(config.pollMs);

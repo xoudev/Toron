@@ -15,10 +15,12 @@ allowBuilds:
 # Correctifs de sécurité imposés aux dépendances transitives : next épingle
 # postcss 8.4.31 (GHSA-r28c-9q8g-f849, GHSA-6g55-p6wh-862q) et accepte sharp
 # 0.34 (vulnérabilités libvips/libheif) ; sharp 0.35.5 corrige librsvg
-# (GHSA-wq5f-xc86-pv6w). À retirer quand next les remonte.
+# (GHSA-wq5f-xc86-pv6w) ; semver 7.8.6 corrige un ReDoS (GHSA-rfgr-cjwv-66j6)
+# remonté par sharp. À retirer quand next les remonte.
 overrides:
   postcss: ^8.5.28
   sharp: ^0.35.5
+  semver: ^7.8.6
   cross-spawn: ^7.1.1
   vite: ^7.3.7
   undici: ^8.12.2

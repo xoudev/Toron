@@ -30,14 +30,13 @@ import {
   parseTerraformStateAssets,
   renderWorkflowTemplate,
   retrieveRagChunks,
-  stripHtmlToPlainText,
-  validateLocalAiEndpoint,
   type RagChunk,
 } from './competitive-suite.ts';
+import { htmlToPlainText } from './document-html.ts';
 
 describe('competitive-suite (Sovereign RAG, UAR, EU AI Act, Workflows, CMDB, Ticketing)', () => {
   it('strips HTML and chunks long text with overlap', () => {
-    const plain = stripHtmlToPlainText('<h1>PSSI</h1><p>Chiffrement AES-256 &amp; TLS 1.3.</p>');
+    const plain = htmlToPlainText('<h1>PSSI</h1><p>Chiffrement AES-256 &amp; TLS 1.3.</p>');
     expect(plain).toContain('PSSI');
     expect(plain).toContain('Chiffrement AES-256 & TLS 1.3.');
     const chunks = chunkPlainText('A '.repeat(500), 300, 50);
@@ -159,13 +158,6 @@ describe('competitive-suite (Sovereign RAG, UAR, EU AI Act, Workflows, CMDB, Tic
     expect(prompt).toContain('[RSK-002] Ransomware ERP');
     expect(prompt).toContain('[VUL-004] CVE-2026-9999');
     expect(prompt).toContain('[INC-001] Fuite API [NIS 2 important]');
-  });
-
-  it('validates local AI endpoint URLs with SSRF protection', () => {
-    expect(validateLocalAiEndpoint('http://127.0.0.1:11434').ok).toBe(true);
-    expect(validateLocalAiEndpoint('http://ollama:11434').ok).toBe(true);
-    expect(validateLocalAiEndpoint('http://169.254.169.254/latest').ok).toBe(false);
-    expect(validateLocalAiEndpoint('http://user:pass@127.0.0.1:11434').ok).toBe(false);
   });
 
   it('parses UAR CSV with semicolon, comma, quoted values, and header skipping', () => {

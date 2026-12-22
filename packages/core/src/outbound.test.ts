@@ -73,6 +73,17 @@ describe('validateOutboundUrl', () => {
   });
 });
 
+describe('hôtes joignables en HTTP', () => {
+  const AI = { allowLocal: false, privateHosts: ['ollama'], httpHosts: ['ollama'] };
+
+  it('n’ouvre HTTP qu’aux hôtes désignés, sans rendre joignable une adresse interdite', () => {
+    expect(validateOutboundUrl('http://ollama:11434', AI).ok).toBe(true);
+    expect(validateOutboundUrl('http://autre:11434', AI).ok).toBe(false);
+    expect(validateOutboundUrl('http://exemple.fr', AI).ok).toBe(false);
+    expect(validateOutboundUrl('http://169.254.169.254', { ...AI, privateHosts: ['169.254.169.254'], httpHosts: ['169.254.169.254'] }).ok).toBe(false);
+  });
+});
+
 describe('addressAllowed', () => {
   it('refuse un nom public qui pointe vers une adresse privée', () => {
     expect(addressAllowed('attaque.exemple.fr', '10.0.0.5', STRICT_OUTBOUND_POLICY)).toBe(false);

@@ -7,6 +7,7 @@
  */
 
 import type { DocCalloutTone } from './document-ast.ts';
+import { trimChars } from './slug.ts';
 import type {
   DocumentClassification,
   DocumentFontPreset,
@@ -465,10 +466,10 @@ function sanitizeFilenameSegment(raw: string, maxLen: number): string {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-zA-Z0-9.-]+/g, '-')
-    .replace(/-{2,}/g, '-')
-    .replace(/^[-.]+|[-.]+$/g, '');
-  if (!ascii) return '';
-  return ascii.slice(0, maxLen).replace(/-+$/, '');
+    .split('-')
+    .filter(Boolean)
+    .join('-');
+  return trimChars(trimChars(ascii, '-.').slice(0, maxLen), '-');
 }
 
 /**

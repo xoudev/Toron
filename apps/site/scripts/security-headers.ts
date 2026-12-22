@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 /** Limite Cloudflare Pages : 2 000 caractères par ligne du fichier `_headers`. */
 export const MAX_HEADER_LINE_LENGTH = 2000;
 
-const SCRIPT_TAG = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
+const SCRIPT_TAG = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi;
 // `(?:^|\s)` évite de confondre `data-src=` avec un vrai `src=`.
 const SRC_ATTRIBUTE = /(?:^|\s)src\s*=/i;
 

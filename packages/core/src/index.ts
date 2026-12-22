@@ -1,5 +1,5 @@
 export { appError, type AppError } from './errors.ts';
-export { slugifyTenantName } from './slug.ts';
+export { asciiSlug, slugifyTenantName, trimChars } from './slug.ts';
 export * from './organisation.ts';
 export * from './onboarding.ts';
 export * from './work.ts';
@@ -155,14 +155,12 @@ export {
   TEMPLATE_CATEGORY_LABEL,
   templateCatalogByKey,
   buildProcessDocumentHtml,
-  htmlToMarkdown,
   canEditVersion,
   canSubmitForReview,
   canApproveVersion,
   nextSemver,
   reviewOverdue,
   documentTemplate,
-  hardenDocumentHtml,
   type DocumentType,
   type DocumentVersionStatus,
   type DocumentClassification,
@@ -192,6 +190,14 @@ export {
   type DocTableRow,
   type DocBlock,
 } from './document-ast.ts';
+export {
+  DROPPED_DOCUMENT_TAGS,
+  hardenDocumentHtml,
+  htmlToMarkdown,
+  htmlToPlainText,
+  isAllowedDocumentTag,
+  safeDocumentAttribute,
+} from './document-html.ts';
 export {
   A4_WIDTH_MM,
   A4_HEIGHT_MM,

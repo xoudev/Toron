@@ -23,6 +23,10 @@ describe('inlineScriptHashes', () => {
     expect(inlineScriptHashes('<script data-src="/x.js">alert(1)</script>')).toEqual([ALERT_HASH]);
   });
 
+  it('reconnaît une balise fermante qui porte des attributs, comme le navigateur', () => {
+    expect(inlineScriptHashes('<script>a()</script data-x><script>b()</script>')).toEqual([...inlineScriptHashes('<script>a()</script>'), ...inlineScriptHashes('<script>b()</script>')]);
+  });
+
   it('traite chaque script inline séparément', () => {
     expect(inlineScriptHashes('<script>alert(1)</script>\n<script id="b">alert(1)</script>')).toHaveLength(2);
   });

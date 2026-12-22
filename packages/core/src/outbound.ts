@@ -12,6 +12,8 @@ export interface OutboundPolicy {
   allowLocal: boolean;
   /** Noms internes autorisés par l'exploitant (OUTBOUND_PRIVATE_HOSTS). */
   privateHosts: readonly string[];
+  /** Hôtes joignables aussi en HTTP. Réservé aux services internes sans TLS désignés par l'exploitant. */
+  httpHosts?: readonly string[];
 }
 
 export const STRICT_OUTBOUND_POLICY: OutboundPolicy = { allowLocal: false, privateHosts: [] };
@@ -134,10 +136,13 @@ export function parsePrivateHosts(raw: string | null | undefined): string[] {
     .filter((h) => /^(\*\.)?[a-z0-9_-]+(\.[a-z0-9_-]+)*$/.test(h) || classifyAddress(h) !== null);
 }
 
-function isPrivateHostAllowed(host: string, policy: OutboundPolicy): boolean {
-  if (policy.allowLocal) return true;
+function hostListed(host: string, hosts: readonly string[]): boolean {
   const bare = host.replace(/^\[|\]$/g, '');
-  return policy.privateHosts.some((h) => (h.startsWith('*.') ? bare.endsWith(h.slice(1)) : bare === h));
+  return hosts.some((h) => (h.startsWith('*.') ? bare.endsWith(h.slice(1)) : bare === h));
+}
+
+function isPrivateHostAllowed(host: string, policy: OutboundPolicy): boolean {
+  return policy.allowLocal || hostListed(host, policy.privateHosts);
 }
 
 /** L'adresse résolue pour cet hôte est-elle joignable selon la politique ? */
@@ -172,7 +177,7 @@ export function validateOutboundUrl(raw: string, policy: OutboundPolicy = STRICT
     return { ok: false, reason: 'Adresse réservée ou de métadonnées cloud : elle n’est jamais joignable depuis Toron.' };
   }
   if (kind === 'privee' && !isPrivateHostAllowed(host, policy)) return { ok: false, reason: PRIVATE_ADDRESS_REASON };
-  if (parsed.protocol === 'http:' && !(policy.allowLocal && kind === 'privee')) {
+  if (parsed.protocol === 'http:' && !(policy.allowLocal && kind === 'privee') && !hostListed(host, policy.httpHosts ?? [])) {
     return { ok: false, reason: 'L’URL doit utiliser HTTPS (https://…).' };
   }
   return { ok: true, url: parsed.toString() };

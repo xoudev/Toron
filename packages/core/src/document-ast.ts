@@ -182,22 +182,22 @@ function sanitizeHref(href: string | undefined): string | undefined {
   return undefined;
 }
 
-function parseStyleDeclarations(style: string | undefined): Record<string, string> {
-  const out: Record<string, string> = {};
+function parseStyleDeclarations(style: string | undefined): ReadonlyMap<string, string> {
+  const out = new Map<string, string>();
   if (!style) return out;
   for (const part of style.split(';')) {
     const colon = part.indexOf(':');
     if (colon === -1) continue;
     const key = part.slice(0, colon).trim().toLowerCase();
     const val = part.slice(colon + 1).trim();
-    if (key && val) out[key] = val;
+    if (key && val) out.set(key, val);
   }
   return out;
 }
 
-function extractAlign(attrs: Record<string, string>): DocAlign | undefined {
-  const styles = parseStyleDeclarations(attrs.style);
-  const raw = (styles['text-align'] ?? attrs.align ?? '').trim().toLowerCase();
+function extractAlign(attrs: ReadonlyMap<string, string>): DocAlign | undefined {
+  const styles = parseStyleDeclarations(attrs.get('style'));
+  const raw = (styles.get('text-align') ?? attrs.get('align') ?? '').trim().toLowerCase();
   if (raw === 'left' || raw === 'center' || raw === 'right' || raw === 'justify') {
     return raw;
   }
@@ -206,21 +206,21 @@ function extractAlign(attrs: Record<string, string>): DocAlign | undefined {
 
 // ── Arbre DOM léger et linéaire O(n) ─────────────────────────────────────
 
-type HtmlNode = HtmlElement | HtmlText;
+export type HtmlNode = HtmlElement | HtmlText;
 
-interface HtmlText {
+export interface HtmlText {
   nodeType: 'text';
   value: string;
 }
 
-interface HtmlElement {
+export interface HtmlElement {
   nodeType: 'element';
   tag: string;
-  attrs: Record<string, string>;
+  attrs: ReadonlyMap<string, string>;
   children: HtmlNode[];
 }
 
-const VOID_TAGS = new Set([
+export const VOID_TAGS: ReadonlySet<string> = new Set([
   'area',
   'base',
   'br',
@@ -237,16 +237,6 @@ const VOID_TAGS = new Set([
   'wbr',
 ]);
 
-/** Position qui suit la prochaine balise fermante `tag` (minuscules), ou la fin du texte. */
-function indexAfterClosingTag(html: string, tag: string, from: number): number {
-  const closeRe = /<\s*\/\s*([a-z][a-z0-9:-]*)\s*>/gi;
-  closeRe.lastIndex = from;
-  for (let m = closeRe.exec(html); m; m = closeRe.exec(html)) {
-    if (m[1]!.toLowerCase() === tag) return closeRe.lastIndex;
-  }
-  return html.length;
-}
-
 const IGNORED_RAW_TAGS = new Set([
   'script',
   'style',
@@ -259,6 +249,16 @@ const IGNORED_RAW_TAGS = new Set([
   'math',
   'head',
 ]);
+
+/** Position qui suit la prochaine balise fermante `tag`, attributs compris (« </script x> » ferme aussi), ou la fin du texte. */
+function indexAfterClosingTag(html: string, tag: string, from: number): number {
+  const closeRe = /<\s*\/\s*([a-z]+)(?=[\s/>])/gi;
+  closeRe.lastIndex = from;
+  let match = closeRe.exec(html);
+  while (match && match[1]!.toLowerCase() !== tag) match = closeRe.exec(html);
+  const end = match ? html.indexOf('>', closeRe.lastIndex) : -1;
+  return end === -1 ? html.length : end + 1;
+}
 
 const INLINE_TAGS = new Set([
   'a',
@@ -288,19 +288,24 @@ const AUTO_CLOSE_SIBLINGS: Record<string, Set<string>> = {
   tr: new Set(['tr']),
 };
 
-function parseAttributes(rawAttrs: string): Record<string, string> {
-  const attrs: Record<string, string> = {};
+function parseAttributes(rawAttrs: string): ReadonlyMap<string, string> {
+  const attrs = new Map<string, string>();
   const re = /([a-zA-Z_:][a-zA-Z0-9_.:-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
   for (const m of rawAttrs.matchAll(re)) {
     const name = m[1]!.toLowerCase();
     const rawVal = m[2] ?? m[3] ?? m[4] ?? '';
-    attrs[name] = decodeHtmlEntities(rawVal);
+    // Comme un navigateur : la première occurrence d'un attribut l'emporte.
+    if (!attrs.has(name)) attrs.set(name, decodeHtmlEntities(rawVal));
   }
   return attrs;
 }
 
-function parseHtmlTree(html: string): HtmlNode[] {
-  const root: HtmlElement = { nodeType: 'element', tag: 'root', attrs: {}, children: [] };
+// Au-delà, les balises sont mises à plat : un document réel ne dépasse pas une
+// vingtaine de niveaux, et l'analyse reste linéaire sur une imbrication hostile.
+const MAX_DEPTH = 200;
+
+export function parseHtmlTree(html: string): HtmlNode[] {
+  const root: HtmlElement = { nodeType: 'element', tag: 'root', attrs: new Map(), children: [] };
   const stack: HtmlElement[] = [root];
   const len = html.length;
   let i = 0;
@@ -410,7 +415,7 @@ function parseHtmlTree(html: string): HtmlNode[] {
     const el: HtmlElement = { nodeType: 'element', tag, attrs, children: [] };
     stack[stack.length - 1]!.children.push(el);
 
-    if (!selfClosing && !VOID_TAGS.has(tag)) {
+    if (!selfClosing && !VOID_TAGS.has(tag) && stack.length < MAX_DEPTH) {
       stack.push(el);
     }
   }
@@ -454,7 +459,7 @@ function buildRun(text: string, marks: InlineMarks): InlineRun {
 
 function mergeMarksFromElement(el: HtmlElement, base: InlineMarks): InlineMarks {
   const next: InlineMarks = { ...base };
-  const styles = parseStyleDeclarations(el.attrs.style);
+  const styles = parseStyleDeclarations(el.attrs.get('style'));
 
   switch (el.tag) {
     case 'strong':
@@ -485,14 +490,14 @@ function mergeMarksFromElement(el: HtmlElement, base: InlineMarks): InlineMarks 
       break;
     case 'mark': {
       const hl =
-        normalizeCssColor(styles['background-color']) ??
-        normalizeCssColor(el.attrs['data-color']) ??
+        normalizeCssColor(styles.get('background-color')) ??
+        normalizeCssColor(el.attrs.get('data-color')) ??
         '#fef08a';
       next.highlight = hl;
       break;
     }
     case 'a': {
-      const safe = sanitizeHref(el.attrs.href);
+      const safe = sanitizeHref(el.attrs.get('href'));
       if (safe) next.href = safe;
       break;
     }
@@ -500,23 +505,23 @@ function mergeMarksFromElement(el: HtmlElement, base: InlineMarks): InlineMarks 
       break;
   }
 
-  const fg = normalizeCssColor(styles.color);
+  const fg = normalizeCssColor(styles.get('color'));
   if (fg) next.color = fg;
 
-  const bg = normalizeCssColor(styles['background-color']);
+  const bg = normalizeCssColor(styles.get('background-color'));
   if (bg && el.tag !== 'mark') next.highlight = bg;
 
-  const fw = styles['font-weight']?.toLowerCase();
+  const fw = styles.get('font-weight')?.toLowerCase();
   if (fw === 'bold' || fw === 'bolder' || (fw !== undefined && Number(fw) >= 600)) {
     next.bold = true;
   }
 
-  const fs = styles['font-style']?.toLowerCase();
+  const fs = styles.get('font-style')?.toLowerCase();
   if (fs === 'italic' || fs === 'oblique') {
     next.italic = true;
   }
 
-  const td = styles['text-decoration']?.toLowerCase() ?? styles['text-decoration-line']?.toLowerCase();
+  const td = styles.get('text-decoration')?.toLowerCase() ?? styles.get('text-decoration-line')?.toLowerCase();
   if (td) {
     if (td.includes('underline')) next.underline = true;
     if (td.includes('line-through')) next.strike = true;
@@ -666,12 +671,12 @@ function extractParagraphGroup(nodes: readonly HtmlNode[]): InlineRun[][] {
 
 function parseListBlock(el: HtmlElement): DocBlock | null {
   const isTaskList =
-    el.attrs['data-type']?.toLowerCase() === 'tasklist' ||
+    el.attrs.get('data-type')?.toLowerCase() === 'tasklist' ||
     el.children.some(
       (c) =>
         c.nodeType === 'element' &&
         c.tag === 'li' &&
-        (c.attrs['data-type']?.toLowerCase() === 'taskitem' || c.attrs['data-checked'] !== undefined),
+        (c.attrs.get('data-type')?.toLowerCase() === 'taskitem' || c.attrs.get('data-checked') !== undefined),
     );
   const kind: DocListKind = isTaskList ? 'task' : el.tag === 'ol' ? 'ordered' : 'bullet';
   const items: DocListItem[] = [];
@@ -679,8 +684,8 @@ function parseListBlock(el: HtmlElement): DocBlock | null {
   const findCheckboxChecked = (nodes: readonly HtmlNode[]): boolean | undefined => {
     for (const n of nodes) {
       if (n.nodeType === 'element') {
-        if (n.tag === 'input' && n.attrs.type?.toLowerCase() === 'checkbox') {
-          return Object.prototype.hasOwnProperty.call(n.attrs, 'checked');
+        if (n.tag === 'input' && n.attrs.get('type')?.toLowerCase() === 'checkbox') {
+          return n.attrs.has('checked');
         }
         const nested = findCheckboxChecked(n.children);
         if (nested !== undefined) return nested;
@@ -701,7 +706,7 @@ function parseListBlock(el: HtmlElement): DocBlock | null {
     if (normalized.length === 0) continue;
 
     if (kind === 'task') {
-      const checkedAttr = child.attrs['data-checked']?.toLowerCase();
+      const checkedAttr = child.attrs.get('data-checked')?.toLowerCase();
       const checked =
         checkedAttr === 'true'
           ? true
@@ -734,11 +739,11 @@ function parseTableBlock(el: HtmlElement): DocBlock | null {
         if (cellEls.length === 0) continue;
         const isHeader = inThead || cellEls.every((c) => c.tag === 'th');
         const cells: DocTableCell[] = cellEls.map((cellEl) => {
-          const cellStyles = parseStyleDeclarations(cellEl.attrs.style);
+          const cellStyles = parseStyleDeclarations(cellEl.attrs.get('style'));
           const bg =
-            normalizeCssColor(cellStyles['background-color']) ??
-            normalizeCssColor(cellEl.attrs['data-background-color']) ??
-            normalizeCssColor(cellEl.attrs.bgcolor);
+            normalizeCssColor(cellStyles.get('background-color')) ??
+            normalizeCssColor(cellEl.attrs.get('data-background-color')) ??
+            normalizeCssColor(cellEl.attrs.get('bgcolor'));
 
           let align = extractAlign(cellEl.attrs);
           if (!align) {
@@ -746,7 +751,7 @@ function parseTableBlock(el: HtmlElement): DocBlock | null {
             if (firstP) align = extractAlign(firstP.attrs);
           }
 
-          const rawColspan = Number.parseInt(cellEl.attrs.colspan ?? '', 10);
+          const rawColspan = Number.parseInt(cellEl.attrs.get('colspan') ?? '', 10);
           const colspan = Number.isFinite(rawColspan) && rawColspan > 1 ? rawColspan : undefined;
 
           const paragraphs = extractParagraphGroup(cellEl.children);
@@ -775,9 +780,9 @@ function parseTableBlock(el: HtmlElement): DocBlock | null {
 
 function parseCodeBlock(el: HtmlElement): DocBlock | null {
   const codeEl = el.children.find((c): c is HtmlElement => c.nodeType === 'element' && c.tag === 'code');
-  const classStr = `${codeEl?.attrs.class ?? ''} ${el.attrs.class ?? ''}`;
+  const classStr = `${codeEl?.attrs.get('class') ?? ''} ${el.attrs.get('class') ?? ''}`;
   const langMatch = /(?:^|\s)language-([a-zA-Z0-9_+-]+)/.exec(classStr);
-  const language = langMatch?.[1] ?? codeEl?.attrs['data-language'] ?? el.attrs['data-language'] ?? undefined;
+  const language = langMatch?.[1] ?? codeEl?.attrs.get('data-language') ?? el.attrs.get('data-language') ?? undefined;
   const raw = extractRawCodeText(codeEl ? codeEl.children : el.children);
   const code = raw.replace(/\n$/, '');
   if (!code.trim()) return null;
@@ -799,9 +804,9 @@ function emitParagraphOrImages(nodes: readonly HtmlNode[], align: DocAlign | und
   for (const node of nodes) {
     if (node.nodeType === 'element' && node.tag === 'img') {
       flushParagraph();
-      const src = node.attrs.src?.trim();
+      const src = node.attrs.get('src')?.trim();
       if (isSafeRasterDataUrl(src)) {
-        const alt = node.attrs.alt?.trim();
+        const alt = node.attrs.get('alt')?.trim();
         out.push(alt ? { type: 'image', src: src!, alt } : { type: 'image', src: src! });
       }
       continue;
@@ -831,7 +836,7 @@ function convertNodesToBlocks(nodes: readonly HtmlNode[], out: DocBlock[]): void
     // Saut de page explicite
     if (
       (tag === 'div' || tag === 'hr') &&
-      (attrs['data-page-break'] === 'true' || Object.prototype.hasOwnProperty.call(attrs, 'data-page-break'))
+      (attrs.get('data-page-break') === 'true' || attrs.has('data-page-break'))
     ) {
       flushLoose();
       out.push({ type: 'pageBreak' });
@@ -839,11 +844,11 @@ function convertNodesToBlocks(nodes: readonly HtmlNode[], out: DocBlock[]): void
     }
 
     // Encadré callout structuré
-    if (tag === 'div' && Object.prototype.hasOwnProperty.call(attrs, 'data-callout')) {
+    if (tag === 'div' && attrs.has('data-callout')) {
       flushLoose();
-      const rawTone = attrs['data-callout']?.trim().toLowerCase() as DocCalloutTone;
+      const rawTone = attrs.get('data-callout')?.trim().toLowerCase() as DocCalloutTone;
       const tone: DocCalloutTone = CALLOUT_TONES.has(rawTone) ? rawTone : 'info';
-      const title = attrs['data-callout-title']?.trim() || undefined;
+      const title = attrs.get('data-callout-title')?.trim() || undefined;
       const paragraphs = extractParagraphGroup(node.children);
       if (title || paragraphs.length > 0) {
         out.push(title ? { type: 'callout', tone, title, paragraphs } : { type: 'callout', tone, paragraphs });
@@ -859,9 +864,9 @@ function convertNodesToBlocks(nodes: readonly HtmlNode[], out: DocBlock[]): void
 
     if (tag === 'img') {
       flushLoose();
-      const src = attrs.src?.trim();
+      const src = attrs.get('src')?.trim();
       if (isSafeRasterDataUrl(src)) {
-        const alt = attrs.alt?.trim();
+        const alt = attrs.get('alt')?.trim();
         out.push(alt ? { type: 'image', src: src!, alt } : { type: 'image', src: src! });
       }
       continue;

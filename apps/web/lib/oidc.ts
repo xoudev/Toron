@@ -2,7 +2,7 @@ import 'server-only';
 
 import { createHash, randomBytes } from 'node:crypto';
 
-import { validateOutboundUrl, type OutboundPolicy } from '@toron/core';
+import { trimTrailingSlashes, validateOutboundUrl, type OutboundPolicy } from '@toron/core';
 import { OutboundError, safeFetch } from '@toron/integrations';
 import { createRemoteJWKSet, customFetch, jwtVerify } from 'jose';
 
@@ -36,7 +36,7 @@ export function trustOidcIssuer(policy: OutboundPolicy, issuerUrl: string): Outb
 
 export function validateOidcIssuerUrl(raw: string, policy: OutboundPolicy): { ok: true; url: string } | { ok: false; reason: string } {
   const check = validateOutboundUrl(raw, policy);
-  return check.ok ? { ok: true, url: raw.trim().replace(/\/+$/, '') } : check;
+  return check.ok ? { ok: true, url: trimTrailingSlashes(raw.trim()) } : check;
 }
 
 export interface OidcDiscovery {
